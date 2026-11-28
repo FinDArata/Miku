@@ -2,6 +2,50 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.1.9",
+      "items": [
+        {
+          "icon": "eye",
+          "title": {
+            "en": "A day, up close",
+            "zh-Hans": "一天，看得更清",
+            "hi": "एक दिन, पास से",
+            "es": "Un día, de cerca",
+            "ar": "يوم، عن قرب",
+            "fr": "Une journée, de près",
+            "bn": "একটা দিন, কাছ থেকে",
+            "pt-BR": "Um dia, de perto",
+            "ru": "День крупным планом",
+            "id": "Satu hari, dari dekat",
+            "de": "Ein Tag aus der Nähe",
+            "tr": "Bir gün, yakından",
+            "ko": "하루, 자세히",
+            "ja": "ひと日を、じっくり",
+            "th": "หนึ่งวัน ใกล้ชิดขึ้น",
+            "zh-Hant": "一天，看得更清"
+          },
+          "detail": {
+            "en": "Click a day and its events fill the page — scrollable, with the month one ‹ away.",
+            "zh-Hans": "点击某一天，那天的日程铺满页面——可滚动，一个月历 ‹ 就能返回。",
+            "hi": "किसी दिन पर क्लिक करें और उसके इवेंट पूरे पेज पर आएँ — स्क्रॉल करने योग्य, महीना ‹ से वापस।",
+            "es": "Haz clic en un día y sus eventos llenan la página: con desplazamiento, el mes a un ‹.",
+            "ar": "انقر على يوم لتملأ أحداثه الصفحة — قابلة للتمرير، والشهر بنقرة ‹.",
+            "fr": "Cliquez sur un jour et ses événements remplissent la page — défilants, le mois à un ‹.",
+            "bn": "কোনো দিনে ক্লিক করলে তার ইভেন্ট পুরো পেজ ভরে — স্ক্রলযোগ্য, মাস এক ‹ দূরে।",
+            "pt-BR": "Clique num dia e os eventos dele preenchem a página — com rolagem, o mês a um ‹.",
+            "ru": "Нажмите на день — его события займут страницу: прокрутка, месяц в одном ‹.",
+            "id": "Klik satu hari dan acara-acaranya penuh di halaman — bisa digulir, bulan satu ‹ lagi.",
+            "de": "Klick auf einen Tag und seine Termine füllen die Seite — scrollbar, der Monat ein ‹ weg.",
+            "tr": "Bir güne tıkla, etkinlikleri sayfayı doldursun — kaydırılabilir, ay bir ‹ uzakta.",
+            "ko": "날짜를 클릭하면 그날의 일정이 페이지를 채워요 — 스크롤 가능, 달은 ‹ 하나면 돼요.",
+            "ja": "日付をクリックするとその予定がページいっぱいに。スクロールでき、‹ で月に戻ります。",
+            "th": "คลิกที่วันแล้วกิจกรรมของวันนั้นจะเต็มหน้า — เลื่อนดูได้ กลับเดือนแค่ ‹ เดียว",
+            "zh-Hant": "點擊某一天，那天的行程鋪滿頁面——可捲動，一個月曆 ‹ 就能返回。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.1.8",
       "items": [
         {

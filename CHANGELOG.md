@@ -1,5 +1,12 @@
 # Changelog — Miku
 
+## 0.1.9 — 2026-11-29
+
+### A day, up close
+
+- Clicking a day in the Calendar opens the day: its events (Miku's own with their remove, Google's with their badge) take the area the grid used, in a list that scrolls — the island keeps its size, the month is one ‹ away. No more squinting at two short lines under the grid.
+- The feed fetch leaves a line in the log (`ics: HTTP … bytes … events`), so an address that answers with an HTML page instead of a calendar — and looks like an empty month — can be told from a genuinely quiet one. A live Google feed was fetched through the parser's own path while building this: 27 events, December's holidays among them.
+
 ## 0.1.8 — 2026-11-28
 
 ### The settings tests, caught up

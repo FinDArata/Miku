@@ -59,10 +59,23 @@ pub async fn ics_fetch(url: Option<String>) -> Result<Vec<IcsEvent>, String> {
     let response = net::client(&url).get(url).send().await.map_err(|e| e.to_string())?;
     let status = response.status();
     let body = net::read_capped(response, MAX_BODY).await?;
+    let events = parse_ics(&String::from_utf8_lossy(&body));
+    // A wrong or expired address answers 200 with an HTML page, not an error —
+    // the page would just show nothing. Leave a line so a silent empty can be
+    // told from a genuinely quiet calendar. The address itself never lands here.
+    crate::log::line(format!(
+        "ics: HTTP {} {} bytes {} events from the calendar feed",
+        status.as_u16(),
+        body.len(),
+        events.len()
+    ));
+    if let Some(first) = events.first() {
+        crate::log::line(format!("ics: first event on {}", first.date));
+    }
     if !status.is_success() {
         return Err(format!("HTTP {}", status.as_u16()));
     }
-    Ok(parse_ics(&String::from_utf8_lossy(&body)))
+    Ok(events)
 }
 
 /// Turns the feed into the events the window (PAST_DAYS back, FUTURE_DAYS
@@ -494,5 +507,19 @@ mod tests {
         assert_eq!(out.len(), 4);
         assert_eq!(out[2].date, "2026-01-04");
         assert_eq!(out[2].time, None);
+    }
+
+    #[test]
+    fn parses_a_real_google_feed() {
+        // The shapes a Google private address writes: X-WR- props, a folded
+        // DESCRIPTION (the space and its rest), an escaped comma, CLASS and
+        // TRANSP — copied from a live Holidays feed.
+        let ics = "BEGIN:VCALENDAR\r\nPRODID:-//Google Inc//Google Calendar 70.9054//EN\r\nVERSION:2.0\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Holidays in Indonesia\r\nX-WR-TIMEZONE:UTC\r\nX-WR-CALDESC:Holidays and Observances in Indonesia\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261225\r\nDTSTAMP:20261128T194757Z\r\nUID:20261224_x@google.com\r\nCLASS:PUBLIC\r\nCREATED:20250923T084852Z\r\nDESCRIPTION:Observance\\nTo hide observances\\, go to Google Calendar Setting\r\n s > Holidays in Indonesia\r\nLAST-MODIFIED:20250923T084852Z\r\nSEQUENCE:0\r\nSTATUS:CONFIRMED\r\nSUMMARY:Christmas Eve\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261225\r\nDTEND;VALUE=DATE:20261226\r\nDTSTAMP:20261128T194757Z\r\nUID:20261225_3nem0hgilicrad5rvaa1sgdli8@google.com\r\nCLASS:PUBLIC\r\nCREATED:20250923T084852Z\r\nDESCRIPTION:Public holiday\r\nLAST-MODIFIED:20250923T084852Z\r\nSEQUENCE:0\r\nSTATUS:CONFIRMED\r\nSUMMARY:Christmas Day\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nEND:VCALENDAR";
+        let events = parse_ics(ics);
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].date, "2026-12-24");
+        assert_eq!(events[0].title, "Christmas Eve");
+        assert_eq!(events[1].date, "2026-12-25");
+        assert_eq!(events[1].title, "Christmas Day");
     }
 }

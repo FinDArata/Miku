@@ -707,7 +707,8 @@ export function buildDeck(actions: ViewActions): ViewHost {
   }
 
   /** The month the Calendar page shows, the day picked, the add form open,
-   * the Google link form open and the link it holds while being typed. */
+   * the Google link form open and the link it holds while being typed, and
+   * whether the picked day's view is out. */
   let calY = new Date().getFullYear();
   let calM = new Date().getMonth();
   let calDay: string | null = null;
@@ -716,6 +717,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
   let calLinkDraft = "";
   let calLinkError = "";
   let calLinkBusy = false;
+  let calDayView = false;
 
   /**
    * The Calendar page (core/calendar.ts, core/gcal.ts): the month's grid,
@@ -746,6 +748,8 @@ export function buildDeck(actions: ViewActions): ViewHost {
         }
         calAdding = false;
         calLinking = false;
+        // The click opens the day: its events take the area the grid uses.
+        calDayView = true;
         render();
       });
       return c;
@@ -768,6 +772,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
       calDay = today;
       calAdding = false;
       calLinking = false;
+      calDayView = false;
       render();
     });
 
@@ -916,6 +921,30 @@ export function buildDeck(actions: ViewActions): ViewHost {
     const empty = gSet === false ? t("Link Google Calendar to see its events here.")
       : gSet === true && Gcal.error() ? `${t("Google Calendar")}: ${Gcal.error()}`
       : t("Nothing on this day.");
+    // The day view: the picked day's events take the area the grid uses —
+    // the island keeps its size, the month is one ‹ away.
+    if (calDayView) {
+      const backMonth = h("button", { class: "dk-arrow", title: t("Back"), "aria-label": t("Back"), text: "‹" });
+      backMonth.addEventListener("click", () => {
+        calDayView = false;
+        render();
+      });
+      return h("div", { class: "cal-page" },
+        head,
+        h("div", { class: "cal-bar" },
+          backMonth,
+          h("div", { class: "cal-month", text: new Date(`${picked}T12:00`).toLocaleDateString(language(), { weekday: "long", day: "numeric", month: "long" }) }),
+          h("div", { class: "grow" }),
+          plus,
+          back),
+        ...(calLinking
+          ? [linkForm]
+          : listed.length
+            ? [h("div", { class: "cal-list" }, ...listed)]
+            : calAdding ? [] : [say(empty)]),
+        ...(calLinking ? [] : form ? [form] : []),
+      );
+    }
     return h("div", { class: "cal-page" },
       head,
       h("div", { class: "cal-bar" }, nav(-1), month, nav(1), h("div", { class: "grow" }), back),
@@ -1011,7 +1040,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
       }
       case "notif": return `notif|${lang}|${NoticeHistory.unreadCount()}|${NoticeHistory.getFilter()}|${[...unfolded].join()}|${NoticeHistory.isClearing()}|${State.settings.noticeRomanize !== false}|${NoticeHistory.version()}|${Math.floor(Date.now() / 60_000)}`;
       case "shelf": return `shelf|${lang}|${Shelf.filter}|${Shelf.clearing}|${Catch.layoutKey()}|${Catch.hovering}|${Catch.barShown}|${Catch.copyCount.done}|${Catch.copyCount.count}|${Shelf.version()}|${JSON.stringify(Catch.ghosts())}`;
-      case "calendar": return `calendar|${lang}|${calY}|${calM}|${calDay ?? ""}|${calAdding}|${calLinking}|${calLinkError}|${Calendar.version()}|${Gcal.version()}|${Gcal.present() ?? "?"}|${Gcal.error() ?? ""}|${Math.floor(Date.now() / 60_000)}`;
+      case "calendar": return `calendar|${lang}|${calY}|${calM}|${calDay ?? ""}|${calAdding}|${calLinking}|${calLinkError}|${calDayView}|${Calendar.version()}|${Gcal.version()}|${Gcal.present() ?? "?"}|${Gcal.error() ?? ""}|${Math.floor(Date.now() / 60_000)}`;
     }
   }
 
