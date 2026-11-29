@@ -12,12 +12,15 @@ import { registerVoiceHandlers } from "./island/voice";
 import { applySpotify, registerSpotifyHandlers } from "./island/spotify";
 import { registerWhatsAppHandlers } from "./island/whatsapp";
 import { SPOTIFY_ID } from "./core/spotify";
+import * as Gmail from "./core/gmail";
+import type { GmailMail, GmailSnapshot } from "./core/gmail";
 import { voiceLevel } from "./mochi/music";
 import { FlowBridge } from "./core/flow";
 import { nextMilestone, STREAK_MILESTONES, WORD_MILESTONES } from "./mochi/session";
 import { Recap } from "./recap/recap";
 import { Updates } from "./island/update";
 import { WhatsNew } from "./whats-new/controller";
+import { Briefing } from "./island/briefing";
 import { onLanguageChange, resolveLanguage, setLanguage, systemLanguages } from "./i18n/i18n";
 import { watchSkin } from "./theme/sync";
 
@@ -195,6 +198,11 @@ async function main() {
   // the step, once).
   void onEvent<string>("pc-read", (app) => island.pcRead(app));
   void onEvent("agent-seen", () => island.agentSeen());
+  // Gmail's unread, read-only (src-tauri/src/gmail.rs): the watch looks a
+  // minute apart; its counts feed the briefing, an arrival grows a card.
+  void onEvent<GmailSnapshot>("gmail-status", (s) => Gmail.apply(s));
+  void onEvent<string>("gmail-error", (e) => Gmail.fail(e));
+  void onEvent<{ count: number; mail: GmailMail | null }>("gmail-new", (n) => island.gmailNew(n));
   // New versions: Rust offers the card, the island opens it when nothing else waits.
   await Updates.register(island);
   // Rust may have read Spotify before this page listened: ask once.
@@ -241,9 +249,11 @@ async function main() {
   island.onGreetingDone = () => {
     checkRecap();
     whatsNew();
+    void Briefing.launch(island);
     void milestone();
   };
   window.setTimeout(whatsNew, 8000);
+  window.setTimeout(() => void Briefing.launch(island), 8000);
   window.setTimeout(milestone, 8000);
   island.onWake = checkRecap;
   await onEvent<null>("recap-check", checkRecap);

@@ -16,6 +16,7 @@ import {
 import { Sound } from "../core/sound";
 import { State, type Ritual } from "../core/state";
 import { withMode } from "../core/approval-modes";
+import * as Soon from "../core/soon";
 import { SPOTIFY_ID, Spotify, currentArtwork, formatTime, islandDances, desktopDances, spotifyPosition, type SpotifyState } from "../core/spotify";
 import { CHIBI_H, CHIBI_W, drawChibi } from "../mochi/chibi";
 import { cachedSong, fetchSong, knownMissing } from "../lyrics/fetch";
@@ -541,6 +542,10 @@ export class Island {
       openApproval: () => this.alert(State.pendingApproval?.questions ? "question" : "approval"),
       openAgents: (agentId) => {
         openDeckOn("agents", agentId);
+        this.setView("overview");
+      },
+      openCalendar: () => {
+        openDeckOn("calendar");
         this.setView("overview");
       },
       relayout: () => {
@@ -1540,6 +1545,16 @@ export class Island {
     return this.notices.welcome(() => void Bridge.openSettingsOn("home"));
   }
 
+  /** The morning's one card, after the greeting (island/briefing.ts). */
+  briefing(): boolean {
+    return this.notices.briefing();
+  }
+
+  /** Mail landed while you were at the PC (gmail.rs's watch). */
+  gmailNew(n: { count: number; mail: { from: string; subject: string } | null }) {
+    this.notices.gmail(n);
+  }
+
   /** An agent's app came to the front: the "finished" notice is seen. */
   agentSeen() {
     this.notices.agentSeen();
@@ -1591,6 +1606,8 @@ export class Island {
     // Without a strip to click, hovering the top edge peeks at the compact island.
     this.fsm.peeks = !this.closedShows;
     const track = Spotify.state.track;
+    // Today's next event, for the "soonest" style and the quarter-hour takeover.
+    const ev = Soon.nextTimedEvent(new Date());
     const content: ClosedContent | null = State.mode === "hidden" || this.collapsed
       ? closedContent(style, {
         now: new Date(),
@@ -1598,6 +1615,7 @@ export class Island {
         planUsage: State.planUsage,
         music: State.spotifyPlaying && track ? { title: track.title, artist: track.artist } : null,
         weather: State.weatherBrief,
+        soonest: ev ? { text: Soon.capsuleText(ev), minutes: ev.minutes } : null,
       })
       : null;
     // The equaliser moves only while a song plays; without one it lies still.
@@ -2241,6 +2259,11 @@ export class Island {
   private updateClock() {
     this.updateClosed();
     this.notices?.sync();
+    // An event five minutes away, when no card is up yet: its card grows out
+    // of the capsule (notices.soon refuses while the island is open, and the
+    // next tick tries again — an imminent event is never dropped silently).
+    const due = Soon.dueCard(new Date());
+    if (due && this.notices?.soon(due)) Soon.markTold(due);
     const on = State.mode === "compact" && State.settings.showClock;
     this.clockEl.style.opacity = on ? "1" : "0";
     // The compact island is only as wide as the notch now: when the plan

@@ -23,6 +23,11 @@ pub const KNOWN_KEYS: &[&str] = &[
     // The Calendar page's Google side: the calendar's private iCal address,
     // set from the island's own form (core/gcal.ts, src-tauri/src/ics.rs).
     "gcal-ics-url",
+    // Gmail's unread, read-only over IMAP (src-tauri/src/gmail.rs): the
+    // account and an app password, set from the island's Settings form. The
+    // island never reads them back — only `secret_present`, like every key.
+    "gmail-user",
+    "gmail-app-password",
     "stripe-api-key",
     "resend-api-key",
     "notion-api-key",

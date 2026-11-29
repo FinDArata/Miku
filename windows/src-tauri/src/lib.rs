@@ -12,6 +12,7 @@ mod desktop;
 mod dock;
 mod files;
 mod flow;
+mod gmail;
 mod github;
 mod hooks;
 mod i18n;
@@ -1335,6 +1336,7 @@ pub fn run() {
             lyrics::lyrics_prefs,
             lyrics::lyrics_fetch,
             ics::ics_fetch,
+            gmail::gmail_check,
             open_chat_app,
             widgets::widget_system,
             widgets::widget_weather,
@@ -1470,6 +1472,11 @@ pub fn run() {
             pipe::start(handle.clone());
             integrations::start(handle.clone());
             mail::start(handle.clone());
+            // Gmail's unread, read-only over IMAP, a look a minute while the
+            // account is linked (gmail.rs): arrivals grow a card out of the
+            // capsule, the briefing reads the count. Linux too — IMAP has no
+            // Windows-only corner.
+            gmail::start(handle.clone());
             // Lyrics are on by default, and the island draws them from the
             // Music pill's events: without that pill declared at launch there
             // are no events at all, and the top pill would sit empty.

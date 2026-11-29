@@ -16,6 +16,8 @@ import { Bridge } from "../core/bridge";
 import { Sound } from "../core/sound";
 import { State, type ApprovalInfo } from "../core/state";
 import { lastTextStep } from "../core/diff";
+import type { SoonEvent } from "../core/soon";
+import { briefingLine, composeBriefing, daypart } from "../core/briefing";
 import type { ViewActions } from "../views/views";
 import { WhatsApp, preview, type WaConversation } from "../core/whatsapp";
 import { CHIBI_H, CHIBI_W, drawChibi, type ChibiPose } from "../mochi/chibi";
@@ -58,6 +60,8 @@ export interface NoticeHost {
   openApproval(): void;
   /** Opens the island's deck on the Agents page, on this agent. */
   openAgents(agentId?: string): void;
+  /** Opens the island's deck on the Calendar page (the morning card). */
+  openCalendar(): void;
   /** The room changed: window size and click area follow. */
   relayout(): void;
   /** What a permission or question card answers with (the island's own actions). */
@@ -355,6 +359,93 @@ export class Notices {
       h("div", { class: "nt-msg", text: last ? preview(last, conv.isGroup) : "" }),
       h("div", { class: "nt-acts" }, input, send, later),
     ], true);
+  }
+
+  /**
+   * The morning's one card (island/briefing.ts decides when): the day's
+   * events and the chats waiting, one line under the hour's word. Nothing to
+   * say means no card, and false here — the controller tries a few more
+   * times, the island may still be loading its numbers.
+   */
+  briefing(): boolean {
+    if (State.mode === "expanded" || this.shownNotice) return false;
+    const b = composeBriefing();
+    if (!b) return false;
+    const hello = daypart() === "morning" ? t("Good morning") : daypart() === "afternoon" ? t("Good afternoon") : t("Good evening");
+    const line = briefingLine(b);
+    const later = h("button", { class: "nt-btn s", text: t("OK") });
+    later.addEventListener("click", () => this.close());
+    const calendar = h("button", { class: "nt-btn p", text: t("Calendar") });
+    calendar.addEventListener("click", () => {
+      this.close();
+      this.host.openCalendar();
+    });
+    return this.open("#39c5bb", "happy", [
+      h("div", { class: "nt-src", style: "color:#39c5bb" },
+        appIcon("miku", "#39c5bb"), h("span", { text: hello })),
+      h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: line })),
+      h("div", { class: "nt-acts" }, calendar, later),
+    ]);
+  }
+
+  /**
+   * The next event on the calendar is five minutes away: what it is, and the
+   * join link its Google description carried (core/soon.ts). It goes to the
+   * plain notice's slot for its sound, and to the Notif page like the rest.
+   */
+  soon(ev: SoonEvent): boolean {
+    const color = "#39c5bb";
+    const starts = ev.minutes > 0 ? t("Starts in {minutes} min.", { minutes: ev.minutes }) : t("It starts now.");
+    Sound.notify("notice", "app-notice");
+    void NoticeHistory.add({ kind: "pc", app: "calendar", color, label: t("Calendar"), who: ev.title, text: starts });
+    const later = h("button", { class: "nt-btn s", text: t("Later") });
+    later.addEventListener("click", () => this.close());
+    // The description's Meet, Zoom or Teams address: the whole point of the card.
+    const join = ev.joinUrl ? h("button", { class: "nt-btn p", text: t("Join") }) : null;
+    join?.addEventListener("click", () => {
+      void Bridge.openUrl(ev.joinUrl!);
+      this.close();
+    });
+    return this.open(color, "happy", [
+      h("div", { class: "nt-src", style: `color:${color}` },
+        appIcon("calendar", color), h("span", { text: t("Calendar") }),
+        h("span", { class: "nt-time", text: ev.time })),
+      h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: ev.title })),
+      h("div", { class: "nt-msg nt-dim", text: starts }),
+      h("div", { class: "nt-acts" }, ...(join ? [join] : []), later),
+    ]);
+  }
+
+  /**
+   * Mail landed while you were at the PC (src-tauri/src/gmail.rs's watch):
+   * who wrote and what it says, a button for the inbox itself. Like the
+   * other arrivals it goes to the Notif page, and its sound is the plain
+   * notice's slot — the one Settings already lets you pick.
+   */
+  gmail(n: { count: number; mail: { from: string; subject: string } | null }): boolean {
+    const color = "#ea4335";
+    Sound.notify("notice", "app-notice");
+    const from = n.mail?.from || t("Gmail");
+    const subject = n.mail?.subject || "";
+    void NoticeHistory.add({ kind: "pc", app: "gmail", color, label: t("Gmail"), who: from, text: subject });
+    const later = h("button", { class: "nt-btn s", text: t("Later") });
+    later.addEventListener("click", () => this.close());
+    const open = h("button", { class: "nt-btn p", text: t("Open Gmail") });
+    open.addEventListener("click", () => {
+      void Bridge.openUrl("https://mail.google.com/");
+      this.close();
+    });
+    return this.open(color, "happy", [
+      h("div", { class: "nt-src", style: `color:${color}` },
+        appIcon("gmail", color), h("span", { text: t("Gmail") }),
+        h("span", { class: "nt-time", text: t("just now") })),
+      h("div", { class: "nt-who" },
+        h("span", { class: "nt-av", style: `--c:${color}`, text: from.slice(0, 1).toUpperCase() }),
+        h("span", { class: "nt-name", text: from })),
+      h("div", { class: "nt-msg", text: subject }),
+      ...(n.count > 1 ? [h("div", { class: "nt-msg nt-dim", text: tn("one new email", "{count} new emails", n.count) })] : []),
+      h("div", { class: "nt-acts" }, open, later),
+    ]);
   }
 
   /**

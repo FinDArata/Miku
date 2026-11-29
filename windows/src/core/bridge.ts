@@ -7,6 +7,7 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { Settings } from "./state";
 import type { GcalEntry } from "./gcal";
+import type { GmailSnapshot } from "./gmail";
 /** A window the dock shows (dock.rs): the page treats `hwnd` as opaque. */
 export interface DockWindow {
   hwnd: number;
@@ -255,6 +256,10 @@ export const Bridge = {
   /** Google Calendar's private iCal feed, fetched and parsed on the Rust side
    * (src-tauri/src/ics.rs); the URL itself stays in the Credential Manager. */
   icsFetch: (url?: string) => callOrThrow<GcalEntry[]>("ics_fetch", { url: url ?? null }),
+  /** One IMAP look at Gmail's unread, read-only (src-tauri/src/gmail.rs); the
+   * account and its app password stay in the Credential Manager. The watch
+   * looks on its own — this is the Settings form's check after saving. */
+  gmailCheck: () => callOrThrow<GmailSnapshot>("gmail_check"),
 
   /** Tray → Pause. Stops the integration pollers, not just the island. */
   setPaused: (paused: boolean) => call<void>("set_paused", { paused }),

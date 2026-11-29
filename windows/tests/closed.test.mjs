@@ -50,6 +50,34 @@ test("what plays, with its note; the time when nothing plays", () => {
   assert.equal(closedContent("music", input({ music: { title: "Intro", artist: "" } })).text, "Intro");
 });
 
+test("the next event: its own style, and the quarter-hour takeover", () => {
+  const soon = { text: "14:30 Standup · 5m", minutes: 5 };
+  // The soonest style shows today's next event however far it is,
+  // and the time when the day holds nothing ahead.
+  assert.equal(closedContent("soonest", input({ soonest: soon })).text, "14:30 Standup · 5m");
+  assert.equal(closedContent("soonest", input()).text, "20:28");
+  // The time-like styles give way to it in the last quarter hour…
+  assert.equal(closedContent("time", input({ soonest: soon })).text, "14:30 Standup · 5m");
+  const both = closedContent("datetime", input({ soonest: soon }));
+  assert.equal(both.text, "14:30 Standup · 5m");
+  const mochi = closedContent("mochi", input({ soonest: soon }));
+  assert.equal(mochi.text, "14:30 Standup · 5m");
+  assert.equal(mochi.eq, undefined);
+  // …and not a minute past it.
+  const far = { text: soon.text, minutes: 20 };
+  assert.equal(closedContent("time", input({ soonest: far })).text, "20:28");
+  // A deliberate pick keeps its say, and a song keeps the capsule on the music.
+  const planUsage = {
+    fiveHour: { usedPct: 48, resetsAt: NOW.getTime() + 3_600_000 },
+    sevenDay: { usedPct: 20, resetsAt: NOW.getTime() + 86_400_000 },
+    updatedAt: NOW.getTime(),
+  };
+  assert.equal(closedContent("claude", input({ soonest: soon, planUsage })).text, "Claude 48%");
+  const singing = closedContent("mochi", input({ soonest: soon, music: { title: "Midnight City", artist: "M83" } }));
+  assert.equal(singing.text, "Midnight City");
+  assert.equal(singing.eq, true);
+});
+
 test("the island is as wide as its line, within bounds", () => {
   assert.equal(closedWidth(0), CLOSED_MIN_W);
   assert.equal(closedWidth(Number.NaN), CLOSED_MIN_W);

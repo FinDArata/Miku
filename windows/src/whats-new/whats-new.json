@@ -2,6 +2,128 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.1.12",
+      "items": [
+        {
+          "icon": "clock",
+          "title": {
+            "en": "The next event, in the capsule",
+            "zh-Hans": "胶囊里的下一个日程",
+            "hi": "कैप्सूल में अगली घटना",
+            "es": "El próximo evento, en la cápsula",
+            "ar": "الحدث التالي في الكبسولة",
+            "fr": "Le prochain événement, dans la capsule",
+            "bn": "ক্যাপসুলে পরের ইভেন্ট",
+            "pt-BR": "O próximo evento, na cápsula",
+            "ru": "Следующее событие, в капсуле",
+            "id": "Acara berikutnya, di kapsul",
+            "de": "Das nächste Ereignis, in der Kapsel",
+            "tr": "Kapsülde sıradaki etkinlik",
+            "ko": "캡슐 속 다음 일정",
+            "ja": "カプセルに次の予定",
+            "th": "กิจกรรมถัดไปในแคปซูล",
+            "zh-Hant": "膠囊裡的下一個行程"
+          },
+          "detail": {
+            "en": "The capsule can show today's next event — and, five minutes before, say it louder, with Join.",
+            "zh-Hans": "收起的岛可以显示今天的下一个日程，五分钟前更大声提醒——描述里带链接就有“加入”。",
+            "hi": "बंद द्वीप आज की अगली घटना दिखा सकता है, पाँच मिनट पहले और ऊँचा स्वर में — विवरण में लिंक हो तो Join।",
+            "es": "Muestra el próximo evento de hoy; cinco minutos antes avisa más fuerte — con Unirse si hay un enlace.",
+            "ar": "تظهر الحدث التالي لليوم وتعلن بصوت أعلى قبل خمس دقائق — مع زر انضم إذا حمل الوصف رابطاً.",
+            "fr": "La capsule peut montrer le prochain événement et le dire plus fort cinq minutes avant — avec Rejoindre.",
+            "bn": "বন্ধ দ্বীপ আজকের পরের ইভেন্ট দেখাতে পারে, পাঁচ মিনিট আগে আরও জোরে — বিবরণে লিংক থাকলে Join।",
+            "pt-BR": "A cápsula pode mostrar o próximo evento de hoje e avisar mais alto cinco minutos antes — com Participar.",
+            "ru": "Капсула может показать следующее событие дня и сказать громче за пять минут — с кнопкой Join.",
+            "id": "Kapsul bisa menampilkan acara berikutnya hari ini — lima menit sebelum, lebih keras, ada Gabung.",
+            "de": "Die Kapsel kann das nächste Ereignis des Tages zeigen, fünf Minuten vorher lauter — mit Teilnehmen.",
+            "tr": "Kapsül bugünün sıradaki etkinliğini gösterebilir, beş dakika önce gürçe söyler — Katıl düğmesiyle.",
+            "ko": "닫힌 섬은 오늘의 다음 일정을 보여주고, 5분 전엔 더 크게 말해요 — 설명에 링크가 있으면 참여 버튼까지.",
+            "ja": "閉じた島は今日の次の予定を示せて、5分前にはさらに声を上げます——説明にリンクがあれば参加ボタン付き。",
+            "th": "เกาะที่พับแล้วชี้กิจกรรมถัดไปของวันนี้ได้ และบอกให้ชัดขึ้นก่อน 5 นาที — พร้อมปุ่มเข้าร่วมเมื่อคำอธิบายมีลิงก์",
+            "zh-Hant": "收合的島可以顯示今天的下一個行程，五分鐘前更大聲提醒——描述裡帶連結就有「加入」。"
+          }
+        },
+        {
+          "icon": "bell",
+          "title": {
+            "en": "Good morning",
+            "zh-Hans": "早安",
+            "hi": "सुप्रभात",
+            "es": "Buenos días",
+            "ar": "صباح الخير",
+            "fr": "Bonjour",
+            "bn": "শুভ সকাল",
+            "pt-BR": "Bom dia",
+            "ru": "Доброе утро",
+            "id": "Selamat pagi",
+            "de": "Guten Morgen",
+            "tr": "Günaydın",
+            "ko": "좋은 아침이에요",
+            "ja": "おはよう",
+            "th": "สวัสดีตอนเช้า",
+            "zh-Hant": "早安"
+          },
+          "detail": {
+            "en": "One card after the greeting: today's events, mail and chats, a button straight to the calendar.",
+            "zh-Hans": "问候之后的一张卡：今天的日程、邮件和消息，一键直达日历。",
+            "hi": "अभिवादन के बाद एक कार्ड: आज की घटनाएँ, मेल और चैट, कैलेंडर तक सीधा बटन।",
+            "es": "Una tarjeta tras el saludo: los eventos de hoy, el correo y los chats, un botón directo al calendario.",
+            "ar": "بطاقة واحدة بعد التحية: أحداث اليوم والبريد والمحادثات، وزر مباشر إلى التقويم.",
+            "fr": "Une carte après le salut : événements du jour, mail et discussions, un bouton droit vers le calendrier.",
+            "bn": "অভিবাদনের পরে একটা কার্ড: আজকের ইভেন্ট, মেইল ও চ্যাট, ক্যালেন্ডারে সরাসরি বোতাম।",
+            "pt-BR": "Um cartão após o cumprimento: os eventos de hoje, e-mails e chats, um botão direto ao calendário.",
+            "ru": "Одна карточка после приветствия: события дня, почта и чаты, кнопка прямо в календарь.",
+            "id": "Satu kartu setelah sapaan: acara hari ini, email dan pesan, tombol langsung ke kalender.",
+            "de": "Eine Karte nach dem Gruß: die Termine des Tages, Mail und Chats, ein Knopf direkt zum Kalender.",
+            "tr": "Selamlamadan sonra bir kart: günün etkinlikleri, mail ve sohbetler, takvime giden tek düğme.",
+            "ko": "인사 뒤에 카드 한 장: 오늘의 일정, 메일과 메시지, 달력으로 바로 가는 버튼.",
+            "ja": "挨拶のあとに一枚のカード——今日の予定とメール、メッセージ、カレンダーへ直行するボタン。",
+            "th": "การ์ดเดียวหลังทักทาย: กิจกรรมวันนี้ อีเมลและข้อความ พร้อมปุ่มตรงไปปฏิทิน",
+            "zh-Hant": "問候之後的一張卡：今天的行程、郵件和訊息，一鍵直達日曆。"
+          }
+        },
+        {
+          "icon": "shield",
+          "title": {
+            "en": "Gmail, read-only",
+            "zh-Hans": "Gmail，只读",
+            "hi": "Gmail, केवल पढ़ने के लिए",
+            "es": "Gmail, solo lectura",
+            "ar": "Gmail، للقراءة فقط",
+            "fr": "Gmail, en lecture seule",
+            "bn": "Gmail, শুধু পড়ার জন্য",
+            "pt-BR": "Gmail, somente leitura",
+            "ru": "Gmail, только чтение",
+            "id": "Gmail, hanya baca",
+            "de": "Gmail, nur lesend",
+            "tr": "Gmail, yalnızca okuma",
+            "ko": "Gmail, 읽기 전용",
+            "ja": "Gmail、読み取り専用",
+            "th": "Gmail แบบอ่านอย่างเดียว",
+            "zh-Hant": "Gmail，唯讀"
+          },
+          "detail": {
+            "en": "Link Gmail with an app password; mail landing while you are at the PC grows a card — bodies stay on Google.",
+            "zh-Hans": "用应用专用密码连接你的 Gmail；人在电脑前收到的邮件会变成卡片——邮件正文从不离开 Google。",
+            "hi": "ऐप पासवर्ड से Gmail जोड़ें; पीसी पर आया मेल कार्ड बनता है — सामग्री Google नहीं छोड़ती।",
+            "es": "Conecta Gmail con una contraseña de app; el correo nuevo crece como tarjeta — el cuerpo queda en Google.",
+            "ar": "اربط Gmail بكلمة مرور تطبيق؛ البريد الذي يصل وأنت أمام الحاسوب يظهر كبطاقة — المحتوى لا يترك Google أبداً.",
+            "fr": "Reliez Gmail avec un mot de passe d'application ; le mail reçu devient une carte, le corps reste chez Google.",
+            "bn": "অ্যাপ পাসওয়ার্ড দিয়ে Gmail যুক্ত করুন; পিসিতে আসা মেইল কার্ড হয় — ভেতরটা Google ছাড়ে না।",
+            "pt-BR": "Conecte o Gmail com uma senha de app; e-mail novo vira cartão — o corpo fica no Google.",
+            "ru": "Подключите Gmail паролем приложения; новое письмо станет карточкой — тела остаются у Google.",
+            "id": "Sambungkan Gmail dengan sandi aplikasi; email baru tumbuh jadi kartu — isinya tak pernah keluar dari Google.",
+            "de": "Verbinde Gmail mit einem App-Passwort; neue Mail wächst als Karte — Inhalte bleiben bei Google.",
+            "tr": "Gmail'i bir uygulama şifresiyle bağla; yeni mail kart olur — içerikler Google'da kalır.",
+            "ko": "앱 비밀번호로 Gmail을 연결해요; PC 앞에 있을 때 온 메일은 카드로 나타나요 — 본문은 절대 Google을 떠나지 않아요.",
+            "ja": "アプリパスワードでGmailをつなぐ——PCの前にいるとき届いたメールはカードになり、本文はGoogleから出ません。",
+            "th": "เชื่อม Gmail ด้วยรหัสผ่านแอป; อีเมลที่มาตอนคุณอยู่หน้าพีซีจะเป็นการ์ด — เนื้อหาไม่เคยออกจาก Google",
+            "zh-Hant": "用應用程式密碼連接你的 Gmail；人在電腦前收到的郵件會長出卡片——郵件內文從不離開 Google。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.1.9",
       "items": [
         {

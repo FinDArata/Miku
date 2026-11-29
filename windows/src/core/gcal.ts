@@ -18,6 +18,8 @@ export interface GcalEntry {
   /** "HH:mm", absent for an all-day event. */
   time?: string;
   title: string;
+  /** The event's description, where the join link lives (Meet, Zoom, Teams). */
+  desc?: string;
 }
 
 const KEY = "miku.calendar.gcal";

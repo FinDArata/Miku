@@ -1167,6 +1167,7 @@ function generalSection(): HTMLElement {
     h("option", { value: "datetime", text: t("The date and the time") }),
     h("option", { value: "claude", text: t("Claude usage") }),
     h("option", { value: "music", text: t("What's playing") }),
+    h("option", { value: "soonest", text: t("The next event") }),
     h("option", { value: "empty", text: t("Nothing, just the island") }),
     h("option", { value: "hidden", text: t("Hide the island") }),
   );
@@ -1214,6 +1215,7 @@ function generalSection(): HTMLElement {
     h("div", { class: "row" }, soundsFolder, reloadSounds, customCount),
     h("div", { class: "hint", text: t("Drop a file named like one of Miku's sounds (finish.wav, approval.mp3, greet.m4a…) in the sounds folder to replace it, then Reload.") }),
     ...notifySoundRows(),
+    ...gmailSection(),
     // Required by the voice library's terms: the credit has to be somewhere a
     // user can find it. `scripts/voice-cues.mjs` writes the cues made with it.
     anchor("general.voicecredit", h("div", { class: "hint" },
@@ -1300,6 +1302,93 @@ function generalSection(): HTMLElement {
  * (core/sound.ts NOTIFY_SLOTS) — Miku's usual one, none, any of her sounds,
  * or a file of the user's own, copied into the sounds folder as `<slot>.<ext>`.
  */
+/**
+ * Settings → General → Gmail: the account and an app password, read-only
+ * (src-tauri/src/gmail.rs). New mail grows a card out of the capsule and the
+ * morning line counts it; the keys go to the Credential Manager like every
+ * other one, and a save that Gmail refuses says so here. The look the Save
+ * button makes is the watch's own — nothing here talks to Google itself.
+ */
+function gmailSection(): HTMLElement[] {
+  const user = h("input", {
+    type: "email",
+    autocomplete: "off",
+    spellcheck: "false",
+    style: "flex:1 1 auto;min-width:0",
+  }) as HTMLInputElement;
+  const pass = h("input", {
+    type: "password",
+    autocomplete: "new-password",
+    spellcheck: "false",
+    style: "flex:1 1 auto;min-width:0",
+  }) as HTMLInputElement;
+  const saveBtn = h("button", { class: "primary", text: t("Save") });
+  const clearBtn = h("button", { class: "danger", text: t("Remove") });
+  const feedback = h("div", {});
+
+  const refresh = async () => {
+    const [hasUser, hasPass] = await Promise.all([
+      Bridge.secretPresent("gmail-user"),
+      Bridge.secretPresent("gmail-app-password"),
+    ]);
+    user.placeholder = hasUser ? `••••••  ${t("(stored)")}` : "nama@gmail.com";
+    pass.placeholder = hasPass ? `••••••••••••  ${t("(stored)")}` : "xxxx xxxx xxxx xxxx";
+    clearBtn.style.display = hasUser || hasPass ? "" : "none";
+  };
+  void refresh();
+
+  saveBtn.addEventListener("click", async () => {
+    const address = user.value.trim();
+    // Google writes the app password in groups of four ("abcd efgh ijkl
+    // mnop"): the spaces are display, not part of it — they never go to IMAP.
+    const key = pass.value.replace(/\s+/g, "");
+    if (!address && !key) return;
+    const ok = (msg: string) => {
+      clear(feedback);
+      feedback.append(h("div", { class: "notice ok", text: msg }));
+    };
+    const err = (msg: string) => {
+      clear(feedback);
+      feedback.append(h("div", { class: "notice err", text: msg }));
+    };
+    try {
+      // A field left empty keeps what is already stored: update one at a time.
+      if (address) await Bridge.secretSet("gmail-user", address);
+      if (key) await Bridge.secretSet("gmail-app-password", key);
+      user.value = "";
+      pass.value = "";
+      // The check answers in the watch's own words — a refused login says so.
+      await Bridge.gmailCheck();
+      ok(t("Linked. New mail shows as a card."));
+      await refresh();
+    } catch (e) {
+      err(String(e).replace(/^Error:\s*/, ""));
+      await refresh();
+    }
+  });
+
+  clearBtn.addEventListener("click", async () => {
+    try {
+      await Bridge.secretClear("gmail-user");
+      await Bridge.secretClear("gmail-app-password");
+      clear(feedback);
+      feedback.append(h("div", { class: "notice ok", text: t("Key removed.") }));
+      await refresh();
+    } catch (e) {
+      clear(feedback);
+      feedback.append(h("div", { class: "notice err", text: t("Could not remove: {error}", { error: String(e) }) }));
+    }
+  });
+
+  return [
+    anchor("general.gmail", h("div", { class: "subhead", text: t("Gmail") })),
+    h("div", { class: "row" }, h("label", { text: t("Your Gmail address") }), user),
+    h("div", { class: "row" }, h("label", { text: t("App password") }), pass, saveBtn, clearBtn),
+    h("div", { class: "hint", text: t("Read-only, over IMAP with an app password — not your usual one, from Google Account → Security → 2-Step Verification. New mail grows a card; the morning line counts it.") }),
+    feedback,
+  ];
+}
+
 function notifySoundRows(): HTMLElement[] {
   const names: Record<NotifySlot, string> = {
     line: "LINE", whatsapp: "WhatsApp", discord: "Discord", agent: t("Agents"), notice: t("Other notices"),

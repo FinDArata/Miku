@@ -40,6 +40,9 @@ pub struct IcsEvent {
     /// "HH:mm" in the local day, absent for an all-day event.
     pub time: Option<String>,
     pub title: String,
+    /// The description, as written: this is where the join link lives (a
+    /// Meet, Zoom or Teams address). Absent when the event has none.
+    pub description: Option<String>,
 }
 
 /// Fetches and parses the calendar now. The URL may come in (the Calendar
@@ -79,8 +82,9 @@ pub async fn ics_fetch(url: Option<String>) -> Result<Vec<IcsEvent>, String> {
 }
 
 /// Turns the feed into the events the window (PAST_DAYS back, FUTURE_DAYS
-/// ahead) asks for. Properties the page does not draw — DESCRIPTION,
-/// LOCATION, ATTENDEE — are simply skipped.
+/// ahead) asks for. Properties nothing draws or answers — LOCATION,
+/// ATTENDEE — are simply skipped; DESCRIPTION rides along, the join link's
+/// home.
 fn parse_ics(text: &str) -> Vec<IcsEvent> {
     let (from, to) = window();
     let mut out: Vec<IcsEvent> = Vec::new();
@@ -94,6 +98,7 @@ fn parse_ics(text: &str) -> Vec<IcsEvent> {
             ("BEGIN", "VEVENT") => cur = Current::default(),
             ("END", "VEVENT") => out.extend(cur.take(from, to)),
             ("SUMMARY", v) => cur.summary = Some(unescape(v)),
+            ("DESCRIPTION", v) => cur.description = Some(unescape(v)),
             ("STATUS", v) if v.eq_ignore_ascii_case("CANCELLED") => cur.cancelled = true,
             ("DTSTART", v) => cur.start = Some(Dt::parse(v)),
             ("RRULE", v) => cur.rrule = Some(v.to_string()),
@@ -133,6 +138,7 @@ fn unfolded(text: &str) -> String {
 #[derive(Default)]
 struct Current {
     summary: Option<String>,
+    description: Option<String>,
     start: Option<Dt>,
     rrule: Option<String>,
     exdates: Vec<String>,
@@ -162,10 +168,11 @@ impl Current {
                 day_number(&dash(d.get(..8).unwrap_or(d)))
             })
             .collect();
+        let description = self.description.take();
         match self.rrule.take().map(|r| Rule::parse(&r)) {
-            Some(rule) => expand(&start, epoch, &rule, &exdates, title, from, to),
+            Some(rule) => expand(&start, epoch, &rule, &exdates, title, description, from, to),
             None if epoch >= from && epoch <= to && !exdates.contains(&epoch) => {
-                vec![IcsEvent { date: start.day, time: start.clock, title: title.to_string() }]
+                vec![IcsEvent { date: start.day, time: start.clock, title: title.to_string(), description }]
             }
             None => Vec::new(),
         }
@@ -282,6 +289,7 @@ fn expand(
     rule: &Rule,
     exdates: &HashSet<i64>,
     title: &str,
+    description: Option<String>,
     from: i64,
     to: i64,
 ) -> Vec<IcsEvent> {
@@ -312,7 +320,12 @@ fn expand(
         if keep {
             seen += 1;
             if day >= from && !exdates.contains(&day) {
-                out.push(IcsEvent { date: day_string(day), time: start.clock.clone(), title: title.to_string() });
+                out.push(IcsEvent {
+                    date: day_string(day),
+                    time: start.clock.clone(),
+                    title: title.to_string(),
+                    description: description.clone(),
+                });
             }
         }
         day += 1;
@@ -489,7 +502,7 @@ mod tests {
         let epoch = days_from_civil(2026, 1, 6);
         let start = Dt { day: "2026-01-06".into(), clock: Some("09:00".into()), epoch: Some(epoch) };
         let rule = Rule::parse("FREQ=WEEKLY;BYDAY=TU,TH");
-        let out = expand(&start, epoch, &rule, &HashSet::new(), "Rapat", days_from_civil(2026, 1, 1), days_from_civil(2026, 1, 31));
+        let out = expand(&start, epoch, &rule, &HashSet::new(), "Rapat", None, days_from_civil(2026, 1, 1), days_from_civil(2026, 1, 31));
         assert_eq!(out.len(), 8); // the 1st is before the start: 6, 8, 13, 15, 20, 22, 27, 29
         assert_eq!(out[0].date, "2026-01-06");
         assert_eq!(out[1].date, "2026-01-08");
@@ -502,11 +515,23 @@ mod tests {
         let start = Dt { day: "2026-01-01".into(), clock: None, epoch: Some(epoch) };
         let rule = Rule::parse("FREQ=DAILY;COUNT=5");
         let ex: HashSet<i64> = [days_from_civil(2026, 1, 3)].into_iter().collect();
-        let out = expand(&start, epoch, &rule, &ex, "Harian", epoch, days_from_civil(2026, 1, 31));
+        let out = expand(&start, epoch, &rule, &ex, "Harian", None, epoch, days_from_civil(2026, 1, 31));
         // COUNT=5 makes January 1..5; the 3rd is excluded.
         assert_eq!(out.len(), 4);
         assert_eq!(out[2].date, "2026-01-04");
         assert_eq!(out[2].time, None);
+    }
+
+    #[test]
+    fn carries_the_description() {
+        // A folded, escaped DESCRIPTION is where a personal event keeps its
+        // join link — the capsule's Join button reads it from here.
+        let ics = "BEGIN:VEVENT\r\nSUMMARY:Rapat desain\r\nDTSTART:20261202T140000\r\nDESCRIPTION:Ngobrol soal warna\\, lalu join: https://meet.google.com/abc-defg-hij\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Berdiri\r\nDTSTART:20261203T090000\r\nRRULE:FREQ=DAILY;COUNT=3\r\nDESCRIPTION:Zoom: https://zoom.us/j/123456789\r\nEND:VEVENT";
+        let events = parse_ics(ics);
+        assert_eq!(events.len(), 4);
+        assert_eq!(events[0].description.as_deref(), Some("Ngobrol soal warna, lalu join: https://meet.google.com/abc-defg-hij"));
+        // Every occurrence of a rule carries the same description.
+        assert!(events[1..].iter().all(|e| e.description.as_deref() == Some("Zoom: https://zoom.us/j/123456789")));
     }
 
     #[test]

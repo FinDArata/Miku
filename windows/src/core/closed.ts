@@ -9,9 +9,11 @@
 
 import { dominantPct, planColor, type PlanUsage } from "./plan";
 
-export type ClosedIsland = "mochi" | "time" | "datetime" | "claude" | "music" | "empty" | "hidden";
+export type ClosedIsland = "mochi" | "time" | "datetime" | "claude" | "music" | "soonest" | "empty" | "hidden";
 
-export const CLOSED_ISLANDS: readonly ClosedIsland[] = ["mochi", "time", "datetime", "claude", "music", "empty", "hidden"];
+export const CLOSED_ISLANDS: readonly ClosedIsland[] = [
+  "mochi", "time", "datetime", "claude", "music", "soonest", "empty", "hidden",
+];
 
 /** A value this build doesn't know (written by a newer one) reads as the default. */
 export function closedIsland(value: unknown): ClosedIsland {
@@ -50,6 +52,10 @@ export interface ClosedInputs {
   music: { title: string; artist: string } | null;
   /** The weather in a few characters ("☁ 27°"), once the deck has read it. */
   weather?: string | null;
+  /** Today's next timed event, as core/soon.ts reads it: "14:30 Standup · 25m"
+   *  with its minutes away. The "soonest" style shows it however far it is;
+   *  the time-like styles give way to it in the last quarter hour. */
+  soonest?: { text: string; minutes: number } | null;
 }
 
 function time(now: Date, locale?: string): string {
@@ -64,11 +70,17 @@ function time(now: Date, locale?: string): string {
  */
 export function closedContent(style: ClosedIsland, input: ClosedInputs): ClosedContent | null {
   const plain = (text: string): ClosedContent => ({ text, dot: null, note: false });
+  // An event in the last quarter hour outranks the time-like styles: the
+  // capsule says what is coming (the card says it louder, five minutes
+  // before). A deliberate pick — the usage, the song, nothing, hidden —
+  // keeps its say; a song playing keeps the capsule on the music.
+  const soon = input.soonest && input.soonest.minutes <= 15 ? input.soonest.text : null;
   switch (style) {
     case "hidden":
     case "empty":
       return null;
     case "mochi": {
+      if (soon && !input.music?.title) return plain(soon);
       // The synth strip (docs/mockups/notch-combined.png): Miku, an equaliser
       // and one short thing — the song when one plays, else the time.
       const m = input.music;
@@ -78,8 +90,9 @@ export function closedContent(style: ClosedIsland, input: ClosedInputs): ClosedC
       return { text, dot: null, note: false, eq: true };
     }
     case "time":
-      return plain(time(input.now, input.locale));
+      return plain(soon ?? time(input.now, input.locale));
     case "datetime": {
+      if (soon) return plain(soon);
       const date = input.now.toLocaleDateString(input.locale, { weekday: "short", day: "numeric", month: "short" });
       return plain(`${date}  ${time(input.now, input.locale)}`);
     }
@@ -92,6 +105,11 @@ export function closedContent(style: ClosedIsland, input: ClosedInputs): ClosedC
       const m = input.music;
       if (!m || !m.title) return plain(time(input.now, input.locale));
       return { text: m.artist ? `${m.title} · ${m.artist}` : m.title, dot: null, note: true };
+    }
+    case "soonest": {
+      // Today's next event however far it is, the time while the day is done.
+      if (input.soonest) return plain(input.soonest.text);
+      return plain(time(input.now, input.locale));
     }
   }
 }

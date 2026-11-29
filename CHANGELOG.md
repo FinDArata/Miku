@@ -1,5 +1,23 @@
 # Changelog — Miku
 
+## 0.1.12 — 2026-11-29
+
+### The calendar speaks up
+
+- A new closed-island style, **The next event**: today's next timed event — Miku's own and Google's together — as `14:30 Standup · 25m`, and the time when the day is done. The time-like styles also give way to it in the last quarter hour; a deliberate pick (the usage, the song, nothing, hidden) keeps its say, and a song playing keeps the capsule on the music.
+- Five minutes before an event starts, a card grows out of the capsule — once per event, and tried again while the island is busy, so an imminent event is never dropped silently. When the event's Google description carries a Meet, Zoom or Teams address, the card grows a **Join** button: the ICS parser keeps the DESCRIPTION now, folded and escaped, and on every occurrence of a repeating event.
+- All-day events never speak: nothing starts in five minutes on a whole day.
+
+### Good morning
+
+- One card after the launch greeting, when the island is quiet and nothing else waits: the hour's word — morning, afternoon, evening — over one line of today's events with their first time, Gmail's unread arrivals and the chats waiting, and a **Calendar** button that opens the deck on the day. A quiet morning shows nothing at all.
+
+### Gmail, read-only
+
+- Settings → General → **Gmail**: your address and an app password (Google Account → Security → 2-Step Verification → App passwords — Google writes it in groups of four, and the spaces never reach IMAP). The keys live in the Credential Manager like every other one, and **Save** runs one real IMAP look: a refused login says so in the form, in its own words.
+- The watch looks a minute apart. EXAMINE opens the inbox read-only and BODY.PEEK reads the FROM and SUBJECT header lines only — the bodies never leave Google's server, and nothing here can mark a mail read or write anything. New mail (a UID above the watcher's mark; the first look only sets the mark, so a mailbox already full of unread never replays) grows a card out of the capsule — who wrote, what it says, **Open Gmail** — into the Notif page, and into the morning line's count.
+- Rust speaks IMAP through the small, frozen `imap` crate over the OS's own TLS, so Linux builds read Gmail too.
+
 ## 0.1.9 — 2026-11-29
 
 ### A day, up close

@@ -44,6 +44,18 @@ lopdf = { version = "0.46", default-features = false }
 # walk, since nothing in this pill reads a disk or a socket.
 # "disk" and "network" for the widget deck's PC page (widgets.rs).
 sysinfo = { version = "0.33", default-features = false, features = ["system", "multithread", "disk", "network"] }
+# Gmail's unread, read-only over IMAP with an app password (gmail.rs): the
+# protocol client, frozen and small (last stable in 2021 — IMAP itself is done),
+# over the OS's own TLS through native-tls (schannel on Windows; Linux builds
+# already need libssl-dev). Read-only by construction: EXAMINE and BODY.PEEK
+# only, nothing ever writes back. Apache-2.0/MIT.
+imap = "2.4"
+# Under the IMAP client's TLS only — imap 2.4 has no rustls feature. The same
+# crate WhatsApp's gateway and the calendar's fetch reach for elsewhere.
+native-tls = "0.2"
+# Decoding the encoded-words a subject line wears (=?utf-8?B?…?=, gmail.rs).
+# Already in the tree through the IMAP client itself. MIT/Apache-2.0.
+base64 = "0.13"
 
 # music.rs's tests build a mock app: the `test` module only exists when tauri is
 # compiled with its `test` feature, which a dev-dependency turns on for tests.
