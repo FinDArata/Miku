@@ -8942,22 +8942,22 @@
       "th": "คำพูด",
       "zh-Hant": "語音"
     },
-    "Dictation, the island and how Miku behaves.": {
-      "zh-Hans": "听写、小岛，以及 Miku 的行为。",
-      "hi": "डिक्टेशन, आइलैंड और मिकु कैसे व्यवहार करती है।",
-      "es": "El dictado, la isla y cómo se comporta Miku.",
-      "ar": "الإملاء والجزيرة وكيف تتصرّف ميكو.",
-      "fr": "La dictée, l’îlot et le comportement de Miku.",
-      "bn": "ডিক্টেশন, আইল্যান্ড আর মিকু কেমন ব্যবহার করে।",
-      "pt-BR": "O ditado, a ilha e como a Miku se comporta.",
-      "ru": "Диктовка, островок и то, как ведёт себя Мику.",
-      "id": "Dikte, pulau, dan tingkah laku Miku.",
-      "de": "Das Diktat, die Insel und wie Miku sich verhält.",
-      "tr": "Dikte, ada ve Miku’nun davranışı.",
-      "ko": "받아쓰기, 아일랜드, 그리고 미쿠의 행동.",
-      "ja": "ディクテーション、アイランド、ミクのふるまい。",
-      "th": "การบอกให้พิมพ์ เกาะ และพฤติกรรมของมิกุ",
-      "zh-Hant": "口述輸入、島嶼，以及 Miku 的行為。"
+    "Dictation and how Miku behaves.": {
+      "zh-Hans": "听写，以及 Miku 的行为。",
+      "hi": "डिक्टेशन और मिकु कैसे व्यवहार करती है।",
+      "es": "El dictado y cómo se comporta Miku.",
+      "ar": "الإملاء وكيف تتصرّف ميكو.",
+      "fr": "La dictée et le comportement de Miku.",
+      "bn": "ডিক্টেশন আর মিকু কেমন ব্যবহার করে।",
+      "pt-BR": "O ditado e como a Miku se comporta.",
+      "ru": "Диктовка и то, как ведёт себя Мику.",
+      "id": "Dikte dan tingkah laku Miku.",
+      "de": "Das Diktat und wie Miku sich verhält.",
+      "tr": "Dikte ve Miku’nun davranışı.",
+      "ko": "받아쓰기, 그리고 미쿠의 행동.",
+      "ja": "ディクテーションと、ミクのふるまい。",
+      "th": "การบอกให้พิมพ์ และพฤติกรรมของมิกุ",
+      "zh-Hant": "口述輸入，以及 Miku 的行為。"
     },
     "The pills, the agents, the chat and the keys.": {
       "zh-Hans": "药丸、智能体、聊天和密钥。",

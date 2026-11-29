@@ -2,6 +2,128 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.1.14",
+      "items": [
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Settings, in one place",
+            "zh-Hans": "设置，各归一处",
+            "hi": "सेटिंग्स, एक जगह",
+            "es": "Ajustes, en un solo lugar",
+            "ar": "الإعدادات في مكان واحد",
+            "fr": "Réglages, en un seul endroit",
+            "bn": "সেটিংস, এক জায়গায়",
+            "pt-BR": "Ajustes, em um só lugar",
+            "ru": "Настройки в одном месте",
+            "id": "Pengaturan, satu tempat",
+            "de": "Einstellungen, an einem Ort",
+            "tr": "Ayarlar, tek yerde",
+            "ko": "설정, 한 곳에",
+            "ja": "設定、ひとつに",
+            "th": "การตั้งค่า ที่เดียว",
+            "zh-Hant": "設定，各歸其所"
+          },
+          "detail": {
+            "en": "Settings holds the dictation's keys, microphone and history again. The island's settings have their own page.",
+            "zh-Hans": "听写的按键、麦克风和历史重新出现在设置里。小岛的设置有自己的页面。",
+            "hi": "डिक्टेशन की कुंजियाँ, माइक और इतिहास फिर सेटिंग्स में हैं। आइलैंड की सेटिंग्स अपने पेज पर हैं।",
+            "es": "Los ajustes del dictado vuelven a Ajustes: teclas, micrófono e historial. Los de la isla tienen su página.",
+            "ar": "مفاتيح الإملاء والمايك والسجل تعود إلى الإعدادات. وإعدادات الجزيرة لها صفحتها.",
+            "fr": "Les réglages de la dictée reviennent : touches, micro, historique. Ceux de l'îlot ont leur page.",
+            "bn": "ডিক্টেশনের কী, মাইক্রোফোন ও ইতিহাস আবার সেটিংসে। আইল্যান্ডের সেটিংসের নিজের পেজ।",
+            "pt-BR": "As opções do ditado voltam aos Ajustes: teclas, microfone e histórico. As da ilha têm página própria.",
+            "ru": "Переключатели диктовки снова в настройках: клавиши, микрофон, история. У островка — своя страница.",
+            "id": "Sakelar dikte kembali di Pengaturan: tombol, mikrofon, riwayat. Punya pulau ada halamannya sendiri.",
+            "de": "Die Schalter des Diktats kehren zurück: Tasten, Mikrofon, Verlauf. Die der Insel haben ihre eigene Seite.",
+            "tr": "Diktenin anahtarları, mikrofonu ve geçmişi yeniden Ayarlar'da. Adanın kendi sayfası var.",
+            "ko": "받아쓰기의 키, 마이크, 기록이 다시 설정에 있어요. 아일랜드 설정은 별도 페이지에.",
+            "ja": "ディクテーションのキー、マイク、履歴が設定に戻りました。アイランドの設定は専用ページに。",
+            "th": "ปุ่มบอกให้พิมพ์ ไมค์ และประวัติ กลับมาอยู่ในการตั้งค่าแล้ว ส่วนของเกาะมีหน้าของตัวเอง",
+            "zh-Hant": "聽寫的按鍵、麥克風與歷史重新出現在設定裡。島嶼的設定有自己的頁面。"
+          }
+        },
+        {
+          "icon": "mic",
+          "title": {
+            "en": "OK Miku draws again",
+            "zh-Hans": "OK Miku 回来了",
+            "hi": "OK Miku फिर से",
+            "es": "OK Miku vuelve",
+            "ar": "OK Miku تعود",
+            "fr": "OK Miku revient",
+            "bn": "OK Miku ফিরে এল",
+            "pt-BR": "OK Miku volta",
+            "ru": "OK Miku снова здесь",
+            "id": "OK Miku kembali",
+            "de": "OK Miku zeichnet wieder",
+            "tr": "OK Miku geri geldi",
+            "ko": "OK Miku 돌아왔어요",
+            "ja": "OK Miku が戻った",
+            "th": "OK Miku กลับมาแล้ว",
+            "zh-Hant": "OK Miku 回來了"
+          },
+          "detail": {
+            "en": "The island's OK Miku tab shows the wake word, the answering voice and the ElevenLabs key again.",
+            "zh-Hans": "小岛的 OK Miku 页再次显示唤醒词、回答的声音和 ElevenLabs 密钥。",
+            "hi": "आइलैंड का OK Miku टैब जागने का शब्द, जवाब देने की आवाज़ और ElevenLabs कुंजी दिखाता है।",
+            "es": "La pestaña OK Miku muestra otra vez la palabra de activación, la voz que responde y la clave ElevenLabs.",
+            "ar": "تبويب OK Miku في الجزيرة يعرض مجددًا كلمة الاستيقاظ والصوت الذي يجيب ومفتاح ElevenLabs.",
+            "fr": "L'onglet OK Miku de l'îlot montre à nouveau le mot d'éveil, la voix qui répond et la clé ElevenLabs.",
+            "bn": "আইল্যান্ডের OK Miku ট্যাব আবার জাগার শব্দ, উত্তরের কণ্ঠ আর ElevenLabs কী দেখায়।",
+            "pt-BR": "A aba OK Miku da ilha mostra de novo a palavra de ativação, a voz que responde e a chave ElevenLabs.",
+            "ru": "Вкладка OK Miku островка снова показывает слово пробуждения, отвечающий голос и ключ ElevenLabs.",
+            "id": "Tab OK Miku di pulau kembali menampilkan kata panggil, suara yang menjawab, dan kunci ElevenLabs.",
+            "de": "Der OK-Miku-Reiter der Insel zeigt wieder das Weckwort, die Antwortstimme und den ElevenLabs-Schlüssel.",
+            "tr": "Adanın OK Miku sekmesi yine çağırma sözünü, cevap veren sesi ve ElevenLabs anahtarını gösteriyor.",
+            "ko": "아일랜드의 OK Miku 탭이 깨우는 말, 대답하는 목소리, ElevenLabs 키를 다시 보여줘요.",
+            "ja": "アイランドの OK Miku タブが、起こす言葉・答える声・ElevenLabs キーをまた表示します。",
+            "th": "แท็บ OK Miku ของเกาะแสดงคำเรียก เสียงตอบ และคีย์ ElevenLabs อีกครั้ง",
+            "zh-Hant": "島嶼的 OK Miku 頁籤再次顯示喚醒詞、回答的聲音和 ElevenLabs 金鑰。"
+          }
+        },
+        {
+          "icon": "bell",
+          "title": {
+            "en": "The Mail tabs fill in",
+            "zh-Hans": "邮件的页签填上了",
+            "hi": "मेल टैब भर गए",
+            "es": "Las pestañas de Correo",
+            "ar": "تبويبات البريد تكتمل",
+            "fr": "Les onglets Mail se remplissent",
+            "bn": "মেলের ট্যাব ভরে গেল",
+            "pt-BR": "As abas do Mail",
+            "ru": "Вкладки Почты ожили",
+            "id": "Tab Mail terisi",
+            "de": "Die Mail-Reiter füllen sich",
+            "tr": "Mail sekmeleri doldu",
+            "ko": "메일 탭이 채워졌어요",
+            "ja": "メールのタブが埋まる",
+            "th": "แท็บ Mail เต็มขึ้น",
+            "zh-Hant": "郵件的頁籤填上了"
+          },
+          "detail": {
+            "en": "Overview, Rules, Banned words and VIP show under Mail again — no more header over nothing.",
+            "zh-Hans": "概览、规则、禁用词和 VIP 重新显示在邮件下面——不再是空壳标题。",
+            "hi": "ओवरव्यू, नियम, बैन शब्द और VIP फिर मेल के नीचे दिखते हैं — अब खाली शीर्षक नहीं।",
+            "es": "Resumen, Reglas, Palabras vetadas y VIP vuelven a mostrarse en Correo — adiós al título vacío.",
+            "ar": "نظرة عامة والقواعد والكلمات المحظورة والمميزون تظهر تحت البريد مجددًا — لا عنوان فارغ بعد الآن.",
+            "fr": "Aperçu, Règles, Mots bannis et VIP réapparaissent sous Mail — fini le titre sans rien dessous.",
+            "bn": "ওভারভিউ, রুলস, নিষিদ্ধ শব্দ আর VIP আবার মেলের নিচে দেখায় — খালি শিরোনাম আর নেই।",
+            "pt-BR": "Resumo, Regras, Palavras banidas e VIP voltam a aparecer no Mail — adeus título vazio.",
+            "ru": "Обзор, Правила, Запрещённые слова и VIP снова видны в Почте — пустых заголовков больше нет.",
+            "id": "Ringkasan, Aturan, Kata terlarang, dan VIP tampil lagi di Mail — tak ada lagi judul tanpa isi.",
+            "de": "Übersicht, Regeln, Verbotene Wörter und VIP erscheinen wieder unter Mail — vorbei das leere Band.",
+            "tr": "Genel bakış, Kurallar, Yasak kelimeler ve VIP yine Mail'in altında — boş başlık yok artık.",
+            "ko": "개요, 규칙, 금지 단어, VIP가 메일 아래에 다시 나타나요 — 빈 제목은 이제 없어요.",
+            "ja": "概要・ルール・禁止ワード・VIP がメールの下にまた表示されます。空の見出しはもうありません。",
+            "th": "ภาพรวม กฎ คำต้องห้าม และ VIP แสดงใต้ Mail อีกครั้ง — ไม่มีหัวข้อเปล่าอีกต่อไป",
+            "zh-Hant": "概覽、規則、禁用詞和 VIP 重新顯示在郵件下面——不再是空殼標題。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.1.13",
       "items": [
         {

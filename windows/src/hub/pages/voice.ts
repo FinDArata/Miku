@@ -5,7 +5,7 @@ import { h, clear } from "../../views/dom";
 import { t } from "../../i18n/i18n";
 import { Bridge } from "../../core/bridge";
 import type { VoiceOutput } from "../../core/flow";
-import type { HubContext } from "../shell";
+import type { FlowPageOpts, HubContext } from "../shell";
 import { anchor, button, card, divider, label, row, segmented, toggle } from "../ui";
 import { modelsControl } from "./flowsettings";
 
@@ -40,10 +40,14 @@ function elevenKey(): HTMLElement {
   return box;
 }
 
-export async function voicePage(page: HTMLElement, ctx: HubContext) {
+export async function voicePage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
   const status = await ctx.refresh();
   const prefs = status.prefs;
-  page.append(ctx.hero("voice", "OK Miku", t("Say « OK Miku », then ask anything: add a pill, play music, the weather, an email to prepare.")));
+  // Drawn as the island's "OK Miku" tab the band is already on the page; on
+  // its own (the tests, a future standalone id) it wears its own hero.
+  if (!opts?.bandless) {
+    page.append(ctx.hero("voice", "OK Miku", t("Say « OK Miku », then ask anything: add a pill, play music, the weather, an email to prepare.")));
+  }
 
   const ready = status.models.parakeet.state === "ready";
   page.append(label(t("Listening")));

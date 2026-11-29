@@ -1,5 +1,14 @@
 # Changelog — Miku
 
+## 0.1.14 — 2026-11-29
+
+### The pages that arrived silent
+
+- **Settings holds the dictation's switches again** — the keys, the microphone, the voice model, the Notetaker's summaries and the history draw under Settings at last; they had shipped a header over a blank body since 0.0.8. The island's settings retire from that page: their General lives on **The island**, where the rest of the island's switches always were — and the island tab the page carried was only ever a copy of it.
+- **OK Miku draws again** — the island's OK Miku tab shows the wake word, the voice that answers and the ElevenLabs key. It too had arrived empty every time it was opened.
+- **The Mail tabs draw again** — Overview, Rules, Banned words and VIP fill in under Mail instead of standing there blank.
+- Old deep links keep their bearings: a `hub-page` for `settings` lands on Settings, and `islandSettings` lands on the island's General. A new test opens every page the window can show, so a tab that paints a header over nothing now fails the suite instead of waiting to be clicked.
+
 ## 0.1.13 — 2026-11-29
 
 ### In the order you look

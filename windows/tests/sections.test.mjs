@@ -35,13 +35,15 @@ test("a section id and each of its tab ids resolve to that section", () => {
     ["mail", "mail", null],
     ["mailRules", "mail", "mailRules"],
     ["settingsView", "settingsView", null],
-    ["flowsettings", "settingsView", "flowsettings"],
     ["words", "words", null],
     ["notes", "notes", null],
-    // Old ids that moved into a page still resolve to their host.
+    // Old ids that moved into a page still resolve to their host. The
+    // Settings page's island tab went away: its ids draw where it lives now.
     ["dictionary", "words", null],
     ["snippets", "words", null],
     ["insights", "notes", null],
+    ["flowsettings", "settingsView", null],
+    ["islandSettings", "notch", "general"],
   ];
   for (const [id, sectionId, tabId] of cases) {
     const got = sectionOf(id);

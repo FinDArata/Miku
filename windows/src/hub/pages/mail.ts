@@ -8,7 +8,7 @@ import {
   MAIL_BLUE, MAIL_FIELDS, MailBridge, fieldTitle, journalLine, nameOf, reasonLine, ruleLine, ruleName,
   type MailAction, type MailField, type MailSettings, type TriageView,
 } from "../../core/mail";
-import type { HubContext } from "../shell";
+import type { FlowPageOpts, HubContext } from "../shell";
 import { emptyState } from "../hero";
 import { button, card, divider, icon, iconButton, label, row, select, toggle } from "../ui";
 
@@ -54,10 +54,14 @@ function autoSortHint(view: TriageView, redraw: () => void): HTMLElement | null 
 
 // ── Overview ─────────────────────────────────────────────────────────────────
 
-export async function mailOverviewPage(page: HTMLElement, ctx: HubContext) {
+export async function mailOverviewPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
   const view = await load();
-  page.append(ctx.hero("mailOverview", t("Overview"),
-    t("Miku sorts your Outlook inboxes: VIPs first, then banned words, then your rules. It never deletes a message.")));
+  // Drawn as a Mail tab the band and the tabs are already on the page; on its
+  // own it wears its own hero.
+  if (!opts?.bandless) {
+    page.append(ctx.hero("mailOverview", t("Overview"),
+      t("Miku sorts your Outlook inboxes: VIPs first, then banned words, then your rules. It never deletes a message.")));
+  }
   const redraw = () => ctx.navigate("mailOverview");
 
   const sortCard = card(row(t("Sort new messages automatically"),
@@ -129,11 +133,13 @@ export async function mailOverviewPage(page: HTMLElement, ctx: HubContext) {
 
 type Kind = "junk" | "important" | "read" | "move";
 
-export async function mailRulesPage(page: HTMLElement, ctx: HubContext) {
+export async function mailRulesPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
   const view = await load();
   const redraw = () => ctx.navigate("mailRules");
-  page.append(ctx.hero("mailRules", t("Rules"),
-    t("If a message matches, Miku does the action. The first rule that matches wins; VIPs and banned words come before.")));
+  if (!opts?.bandless) {
+    page.append(ctx.hero("mailRules", t("Rules"),
+      t("If a message matches, Miku does the action. The first rule that matches wins; VIPs and banned words come before.")));
+  }
   const hint = autoSortHint(view, redraw);
   if (hint) page.append(hint);
 
@@ -250,18 +256,22 @@ function chipsPage(
   draw();
 }
 
-export async function mailBannedPage(page: HTMLElement, ctx: HubContext) {
+export async function mailBannedPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
   const view = await load();
-  page.append(ctx.hero("mailBanned", t("Banned words"),
-    t("A message whose sender, subject or text holds one of these words or addresses goes straight to Junk. Whole words only: “sale” does not catch “Salesforce”.")));
+  if (!opts?.bandless) {
+    page.append(ctx.hero("mailBanned", t("Banned words"),
+      t("A message whose sender, subject or text holds one of these words or addresses goes straight to Junk. Whole words only: “sale” does not catch “Salesforce”.")));
+  }
   chipsPage(page, ctx, view, "mailBanned", "banned", t("A word, a phrase or an address"),
     t("No banned words. Add a word, or click “Always ignore this sender” on a message in the island."), "#FF453A");
 }
 
-export async function mailVIPPage(page: HTMLElement, ctx: HubContext) {
+export async function mailVIPPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
   const view = await load();
-  page.append(ctx.hero("mailVIP", t("VIP"),
-    t("Messages from these addresses or domains are always flagged important, and no rule ever moves them.")));
+  if (!opts?.bandless) {
+    page.append(ctx.hero("mailVIP", t("VIP"),
+      t("Messages from these addresses or domains are always flagged important, and no rule ever moves them.")));
+  }
   chipsPage(page, ctx, view, "mailVIP", "vip", t("paul@client.com or @client.com"),
     t("No VIPs yet. Add an address, or a whole domain with @."), "#F5A524");
 }

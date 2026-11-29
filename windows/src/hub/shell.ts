@@ -67,13 +67,6 @@ const MAIL_TABS: PageTab[] = [
   { id: "mailVIP", title: () => t("VIP") },
 ];
 
-const SETTINGS_TABS: PageTab[] = [
-  { id: "flowsettings", title: () => t("Dictation") },
-  // Not "general": that id is one of the island's tabs, and an id belongs to
-  // one section only. This one draws the same settings from this page.
-  { id: "islandSettings", title: () => t("The island") },
-];
-
 export const FLOW_PAGES: PageDef[] = [
   { id: "wardrobe", icon: "star", title: () => t("Wardrobe") },
   { id: "dictation", icon: "mic", title: () => t("Dictation") },
@@ -83,12 +76,11 @@ export const FLOW_PAGES: PageDef[] = [
   // Dictionary and Snippets: both are about the words Miku keeps for you.
   { id: "words", icon: "book", title: () => t("Words") },
   { id: "styles", icon: "text", title: () => t("Styles") },
-  // The flow's own settings and the island's: one page, two tabs. Two sidebar
-  // rows called "Settings" and "General" was the confusing part.
+  // The flow's own settings: how the dictation behaves. The island's settings
+  // have their own page ("The island"), so a switch is found in one place only.
   {
     id: "settingsView", icon: "sliders", title: () => t("Settings"),
-    subtitle: () => t("Dictation, the island and how Miku behaves."),
-    tabs: () => SETTINGS_TABS,
+    subtitle: () => t("Dictation and how Miku behaves."),
   },
 ];
 
@@ -136,6 +128,10 @@ const MOVED: Partial<Record<PageId, PageId>> = {
   dictionary: "words",
   snippets: "words",
   insights: "notes",
+  // The Settings page once held the island's settings as a second tab; those
+  // ids stay valid for deep links, they just draw where the settings live now.
+  flowsettings: "settingsView",
+  islandSettings: "general",
 };
 
 /** The section and tab a page id belongs to. */
@@ -160,13 +156,18 @@ export interface HubContext {
   setPrefs(change: (p: FlowPrefs) => void): Promise<void>;
   /** The band of a page, its Mochis walking. */
   hero(page: PageId, title: string, subtitle: string | null, actions?: HTMLElement[], compact?: boolean): HTMLElement;
-  /** Draws the island's own settings (Settings → the island tab). */
-  renderIslandSettings(container: HTMLElement): Promise<void>;
   /** Set by a page: called when the page is left. */
   onLeave?: () => void;
 }
 
-export type FlowPageRenderer = (container: HTMLElement, ctx: HubContext) => void | Promise<void>;
+/** Extra ways a page can be asked to draw. `bandless`: the section's band and
+ * its tabs are already on the page, so the page draws its body only — its own
+ * hero would repeat the band right above it. */
+export interface FlowPageOpts {
+  bandless?: boolean;
+}
+
+export type FlowPageRenderer = (container: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) => void | Promise<void>;
 
 export interface HubOptions {
   version: string;
@@ -251,7 +252,6 @@ export async function startHub(root: HTMLElement, opts: HubOptions) {
       await FlowBridge.setPrefs(next);
     },
     hero: (page, title, subtitle, actions = [], compact = false) => hero(page, title, subtitle, actions, compact),
-    renderIslandSettings: (container) => opts.renderNotch("islandSettings", container),
   };
 
   function drawStatus() {
@@ -338,7 +338,14 @@ export async function startHub(root: HTMLElement, opts: HubOptions) {
         }
         const container = h("div", { id: "settings-root" });
         page_.append(container);
-        await opts.renderNotch(drawId, container);
+        // A tab that is a flow page (OK Miku, the Mail tabs) draws its body
+        // under the band, without the hero it would repeat. The island's own
+        // sections come from the settings renderer. Both land in the container.
+        if (renderer) {
+          await renderer(container, ctx, { bandless: true });
+        } else {
+          await opts.renderNotch(drawId, container);
+        }
       }
     } catch (err) {
       // A page that cannot build says so instead of standing there blank.
@@ -535,8 +542,10 @@ export async function startHub(root: HTMLElement, opts: HubOptions) {
 
   void onEvent<string>("hub-page", (page) => {
     const id = (page === "settings" ? "flowsettings" : page) as PageId;
-    if (!DRAWN.some((p) => p.id === id)) return;
-    void show(id);
+    // An old id draws where it lives now, so "settings" still lands on Settings.
+    const target = MOVED[id] ?? id;
+    if (!DRAWN.some((p) => p.id === target)) return;
+    void show(target);
     menu.open();
   });
   // The window's X: to the tray, or quit Miku altogether.

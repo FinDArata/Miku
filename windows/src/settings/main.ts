@@ -2018,9 +2018,6 @@ async function render() {
   clear(root);
   const sections: Partial<Record<PageId, () => HTMLElement[]>> = {
     general: () => [generalSection()],
-    // The Settings page's "The island" tab draws the general settings, under a
-    // band that belongs to Settings rather than to the island's own page.
-    islandSettings: () => [generalSection()],
     pills: () => [pillsSection(connected), ...whatsappSections()],
     agents: () => [claudeSection(status), agentsSection(agents), approvalsSection(settings.approvalModes ?? {}, (modes) => {
       settings.approvalModes = modes;

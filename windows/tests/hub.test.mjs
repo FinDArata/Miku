@@ -160,3 +160,40 @@ test("the menu's bubbles sit at equal steps along the arc, ends included", async
   assert.ok(Math.min(...gaps) / Math.max(...gaps) > 0.9, `gaps ${gaps.map((g) => g.toFixed(1))}`);
   assert.ok(spots[0][0] < 0 && spots[8][0] > 100, "the arc still reaches past both sides of her");
 });
+
+// A tab whose page has a renderer of its own (OK Miku, the Mail tabs) used to
+// draw a band and a tab row over an empty body: the shell routed it to the
+// island's renderer, which has no section for it. Every id a tab can show
+// must paint something, whoever draws it.
+test("every page id a section or tab can show paints a body", async () => {
+  // The window's real wiring: the ids FLOW_PAGE_RENDERERS registers draw
+  // themselves; the island's renderer handles the sections its map lists.
+  const flowIds = [
+    "home", "wardrobe", "dictation", "notes", "words", "styles", "settingsView",
+    "voice", "mailOverview", "mailRules", "mailBanned", "mailVIP",
+  ];
+  const islandArms = ["general", "pills", "agents", "chat", "shortcuts"];
+  const root = dom.root();
+  await startHub(root, {
+    version: "test",
+    flowPages: Object.fromEntries(flowIds.map((id) => [id, (container) => {
+      container.append(h("div", { text: `body:${id}` }));
+    }])),
+    renderNotch: async (page, container) => {
+      if (!islandArms.includes(page)) return;
+      container.append(h("div", { text: `island:${page}` }));
+    },
+  });
+  const ids = [
+    HOME_PAGE.id, ...FLOW_PAGES.map((page) => page.id),
+    NOTCH_PAGE.id, ...NOTCH_PAGE.tabs().map((tab) => tab.id),
+    MAIL_PAGE.id, ...MAIL_PAGE.tabs().map((tab) => tab.id),
+  ];
+  for (const id of ids) {
+    emit("hub-page", id);
+    await settle();
+    const page = root.find(".hub-page").at(-1);
+    const drew = page.textContent.includes("body:") || page.textContent.includes("island:");
+    assert.ok(drew, `page "${id}" drew no body under its band`);
+  }
+});
