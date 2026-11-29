@@ -2,6 +2,89 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.1.13",
+      "items": [
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "The deck, in your order",
+            "zh-Hans": "甲板按你的顺序",
+            "hi": "आपके क्रम में डेक",
+            "es": "El deck, a tu orden",
+            "ar": "المنصة بترتيبك",
+            "fr": "Le deck, à votre ordre",
+            "bn": "আপনার ক্রমে ডেক",
+            "pt-BR": "O deck, na sua ordem",
+            "ru": "Дек в вашем порядке",
+            "id": "Deck, sesuai urutanmu",
+            "de": "Das Deck in deiner Ordnung",
+            "tr": "Deck, sizin sıranızda",
+            "ko": "데크, 내가 정한 순서로",
+            "ja": "デッキ、自分の順番で",
+            "th": "เด็คในลำดับของคุณ",
+            "zh-Hant": "甲板按你的順序"
+          },
+          "detail": {
+            "en": "Agents opens first, the calendar beside it, the shelf at the end — the deck lands on Agents.",
+            "zh-Hans": "Agents 打头，日历紧随，Shelf 收尾——甲板停在 Agents。",
+            "hi": "Agents पहले, कैलेंडर बगल में, Shelf आख़िर में — डेक Agents पर खुलता है।",
+            "es": "Agents abre, el calendario a su lado, la shelf al final — el deck aterriza en Agents.",
+            "ar": "Agents أولاً، والتقويم بجانبه، والرفوف في النهاية — المنصة تفتح على Agents.",
+            "fr": "Agents en tête, le calendrier à côté, la shelf à la fin — le deck s'ouvre sur Agents.",
+            "bn": "Agents প্রথমে, ক্যালেন্ডার পাশে, Shelf শেষে — ডেক Agents-এ খোলে।",
+            "pt-BR": "Agents primeiro, o calendário ao lado, a shelf no fim — o deck abre em Agents.",
+            "ru": "Agents первым, календарь рядом, Shelf в конце — дек открывается на Agents.",
+            "id": "Agents di depan, kalender di sebelahnya, Shelf di ujung — deck membuka Agents.",
+            "de": "Agents vorne, der Kalender daneben, die Shelf am Ende — das Deck öffnet auf Agents.",
+            "tr": "Agents başta, takvim yanında, Shelf sonda — deck Agents'te açılır.",
+            "ko": "Agents 먼저, 달력이 옆에, Shelf는 끝에 — 데크는 Agents로 열려요.",
+            "ja": "Agentsが先、カレンダーが隣、Shelfは最後——デッキはAgentsで開きます。",
+            "th": "Agents มาก่อน ปฏิทินอยู่ข้าง ๆ Shelf อยู่ท้าย — เด็คเปิดที่ Agents",
+            "zh-Hant": "Agents 打頭，日曆緊隨，Shelf 收尾——甲板停在 Agents。"
+          }
+        },
+        {
+          "icon": "bell",
+          "title": {
+            "en": "Buttons follow the morning line",
+            "zh-Hans": "按钮跟着晨报走",
+            "hi": "बटन सुबह की पंक्ति के साथ",
+            "es": "Los botones siguen la línea matutina",
+            "ar": "الأزرار تتبع سطر الصباح",
+            "fr": "Les boutons suivent la ligne du matin",
+            "bn": "বোতাম সকালের লাইন অনুযায়ী",
+            "pt-BR": "Os botões seguem a linha da manhã",
+            "ru": "Кнопки следуют за утренней строкой",
+            "id": "Tombol mengikuti kalimat pagi",
+            "de": "Knöpfe folgen der Morgenzeile",
+            "tr": "Düğmeler sabah satırını izler",
+            "ko": "버튼은 아침 인사를 따라요",
+            "ja": "ボタンは朝のひとこと次第",
+            "th": "ปุ่มตามบรรทัดเช้า",
+            "zh-Hant": "按鈕跟著晨報走"
+          },
+          "detail": {
+            "en": "The morning card grows an Open Gmail button when it announces mail, beside the calendar's.",
+            "zh-Hans": "晨报提到邮件时就长出 Open Gmail 按钮，与日历按钮并列。",
+            "hi": "सुबह का कार्ड मेल बताए तो Open Gmail बटन जुड़ता है, कैलेंडर के साथ।",
+            "es": "La tarjeta matutina crece un botón Open Gmail si anuncia correo, junto al del calendario.",
+            "ar": "بطاقة الصباح تنمو زر Open Gmail إذا أعلنت بريداً، بجانب زر التقويم.",
+            "fr": "La carte du matin gagne un bouton Open Gmail quand elle annonce du mail, à côté du calendrier.",
+            "bn": "সকালের কার্ড মেইল জানালে Open Gmail বোতাম জন্মায়, ক্যালেন্ডারের পাশে।",
+            "pt-BR": "O cartão da manhã ganha um botão Open Gmail quando anuncia e-mail, ao lado do calendário.",
+            "ru": "Утренняя карточка отращивает кнопку Open Gmail, если пишет о почте, рядом с календарём.",
+            "id": "Kartu pagi menumbuhkan tombol Open Gmail saat mengumumkan email, di samping kalender.",
+            "de": "Die Morgenkarte wächst einen Open-Gmail-Knopf, wenn sie Post meldet, neben dem Kalender.",
+            "tr": "Sabah kartı mail duyurunca Open Gmail düğmesi çıkar, takviminkiyle yan yana.",
+            "ko": "아침 카드는 메일을 알릴 때 Open Gmail 버튼이 자라요 — 달력 버튼 옆에.",
+            "ja": "朝のカードはメールを告げるとOpen Gmailボタンを伸ばし、カレンダーの隣に置きます。",
+            "th": "การ์ดเช้างอกปุ่ม Open Gmail เมื่อประกาศอีเมล ข้างปุ่มปฏิทิน",
+            "zh-Hant": "晨報提到郵件時就長出 Open Gmail 按鈕，與日曆按鈕並列。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.1.12",
       "items": [
         {

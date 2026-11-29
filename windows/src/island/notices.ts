@@ -375,16 +375,31 @@ export class Notices {
     const line = briefingLine(b);
     const later = h("button", { class: "nt-btn s", text: t("OK") });
     later.addEventListener("click", () => this.close());
-    const calendar = h("button", { class: "nt-btn p", text: t("Calendar") });
-    calendar.addEventListener("click", () => {
-      this.close();
-      this.host.openCalendar();
-    });
+    // A button for each thing the line actually said: the calendar for the
+    // events, Gmail for the mail — the primary one is whatever came first.
+    const acts: HTMLElement[] = [];
+    if (b.events > 0) {
+      const calendar = h("button", { class: "nt-btn p", text: t("Calendar") });
+      calendar.addEventListener("click", () => {
+        this.close();
+        this.host.openCalendar();
+      });
+      acts.push(calendar);
+    }
+    if (b.mail > 0) {
+      const gmail = h("button", { class: acts.length ? "nt-btn s" : "nt-btn p", text: t("Open Gmail") });
+      gmail.addEventListener("click", () => {
+        this.close();
+        void Bridge.openUrl("https://mail.google.com/");
+      });
+      acts.push(gmail);
+    }
+    acts.push(later);
     return this.open("#39c5bb", "happy", [
       h("div", { class: "nt-src", style: "color:#39c5bb" },
         appIcon("miku", "#39c5bb"), h("span", { text: hello })),
       h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: line })),
-      h("div", { class: "nt-acts" }, calendar, later),
+      h("div", { class: "nt-acts" }, ...acts),
     ]);
   }
 

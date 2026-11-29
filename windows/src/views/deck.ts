@@ -32,7 +32,7 @@ import * as Gcal from "../core/gcal";
 import { Updates } from "../island/update";
 import { isBusy, percent } from "../core/update";
 
-export type DeckPage = "pc" | "music" | "focus" | "weather" | "meeting" | "agents" | "notif" | "shelf" | "calendar";
+export type DeckPage = "agents" | "calendar" | "notif" | "focus" | "music" | "weather" | "pc" | "meeting" | "shelf";
 
 /** The page (and agent) the deck opens on next time, asked by a notice. */
 let wanted: { page: DeckPage; agent?: string } | null = null;
@@ -61,7 +61,7 @@ export function agentsActive(
     return (x.state === "finished" || x.state === "error") && at != null && now - at < RECENT_MS;
   });
 }
-export const DECK_PAGES: readonly DeckPage[] = ["pc", "music", "focus", "weather", "meeting", "agents", "notif", "shelf", "calendar"];
+export const DECK_PAGES: readonly DeckPage[] = ["agents", "calendar", "notif", "focus", "music", "weather", "pc", "meeting", "shelf"];
 
 /** The next or previous page, wrapping round. */
 export function stepPage(page: DeckPage, by: 1 | -1): DeckPage {
@@ -169,7 +169,7 @@ function uptime(seconds: number): string {
 }
 
 export function buildDeck(actions: ViewActions): ViewHost {
-  let page: DeckPage = "pc";
+  let page: DeckPage = "agents";
 
   // ── The bar on top ──
   const tabs = new Map<DeckPage, HTMLElement>();

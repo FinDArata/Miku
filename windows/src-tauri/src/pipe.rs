@@ -297,7 +297,7 @@ async fn handle(app: AppHandle, mut pipe: impl Relay) {
     if event != "PermissionRequest" {
         // The status line relay calls in with every Claude Code update: not log-worthy.
         if event != "StatusLine" {
-            log::line(format!("hook {event}"));
+            log::line(format!("hook {event} agent={:?}", payload.get("miku_agent").and_then(Value::as_str)));
         }
         crate::stage::refresh(&app);
         let _ = app.emit_to(WINDOW_LABEL, "hook", payload);

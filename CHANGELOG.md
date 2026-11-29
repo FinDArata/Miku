@@ -1,5 +1,13 @@
 # Changelog — Miku
 
+## 0.1.13 — 2026-11-29
+
+### In the order you look
+
+- The deck's tabs follow the day: **Agents** first and the deck opens there, the **Calendar** beside it, **Notif** next — and **Shelf** rests at the end, where a drop anchor belongs. The `‹ ›` cycle and the arrows walk the same order.
+- The morning card's buttons follow its line: announcing mail grows an **Open Gmail** button beside the calendar's — the primary one is whatever came first — and a line about chats alone carries just its OK. A briefing about email no longer leads to the calendar.
+- The hook log names its agent now — `hook PreToolUse agent=Some("zcode")` — so a missing pill can be told from a silent relay.
+
 ## 0.1.12 — 2026-11-29
 
 ### The calendar speaks up
