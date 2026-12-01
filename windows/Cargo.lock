@@ -2890,7 +2890,7 @@ dependencies = [
 
 [[package]]
 name = "miku"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "arboard",
  "base64 0.13.1",
@@ -2926,7 +2926,7 @@ dependencies = [
 
 [[package]]
 name = "miku-hook"
-version = "0.1.13"
+version = "0.1.15"
 dependencies = [
  "libc",
  "serde_json",

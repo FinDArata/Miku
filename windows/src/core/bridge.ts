@@ -67,11 +67,12 @@ export const Bridge = {
     call<void>("set_collapsed", { collapsed, width: width ?? null, height: height ?? null }),
 
   /**
-   * Pushes the island shape in window coordinates. Rust flips click-through from
-   * its own cursor poll, so the flag is never a frame behind a click.
+   * Pushes the island shape in window coordinates, and the viewport it was
+   * measured in. Rust flips click-through from its own cursor poll, so the flag
+   * is never a frame behind a click.
    */
-  setIslandRect: (x: number, y: number, width: number, height: number) =>
-    call<void>("set_island_rect", { x, y, width, height }),
+  setIslandRect: (x: number, y: number, width: number, height: number, viewportWidth: number, viewportHeight: number) =>
+    call<void>("set_island_rect", { x, y, width, height, viewportWidth, viewportHeight }),
 
   /** Give the window keyboard focus (chat field) and take it away again. */
   focusWindow: (focused: boolean) => call<void>("focus_window", { focused }),

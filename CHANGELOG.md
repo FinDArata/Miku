@@ -1,5 +1,12 @@
 # Changelog — Miku
 
+## 0.1.15 — 2026-12-01
+
+### The click stays on what is drawn
+
+- **The folded island takes the mouse only over what it draws** — while a notice card or Miku's hanging sign was up, the whole window took the mouse: the window is sized around them and the sign reaches right, so its empty mirror on the left swallowed clicks meant for what sits underneath (a right-click there even brought up WebView2's own Back / Refresh / Save as menu). The window now follows the shape the page pushed — the union of the capsule and the card or the sign — and the folded hover test reads that shape too, ignoring a push measured before a resize rather than trusting it. Linux gets the same shape through its input region.
+- **No browser menu on the island** — a right-click on an empty part of the window no longer offers Back, Refresh, Save as or Print: the island has no page to go there. The menu is refused document-wide, except in text fields where copy and paste live.
+
 ## 0.1.14 — 2026-11-29
 
 ### The pages that arrived silent

@@ -225,11 +225,23 @@ fn set_collapsed(app: AppHandle, shared: State<Shared>, collapsed: bool, width: 
 
 /// The front end pushes the island shape; Rust decides click-through from it.
 #[tauri::command]
-fn set_island_rect(app: AppHandle, shared: State<Shared>, x: f64, y: f64, width: f64, height: f64) {
-    shared.gate.set_rect(island::IslandRect { x, y, w: width, h: height });
+fn set_island_rect(app: AppHandle, shared: State<Shared>, x: f64, y: f64, width: f64, height: f64, viewport_width: f64, viewport_height: f64) {
+    shared.gate.set_rect(island::IslandRect {
+        x,
+        y,
+        w: width,
+        h: height,
+        vw: viewport_width,
+        vh: viewport_height,
+    });
     // Without the cursor poll the input region is the click-through: it follows the island.
     if !platform::CURSOR_POLL {
         island::refresh_click_through(&app, &shared.gate);
+    } else if shared.gate.collapsed.load(Ordering::Relaxed) {
+        // Folded, the parked poll gives the new shape its effect on the next
+        // glance (four times a second). A card or the sign that just appeared
+        // must not wait for it.
+        island::wake_if_hovered(&app, &shared.gate);
     }
 }
 

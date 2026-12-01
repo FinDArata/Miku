@@ -37,6 +37,35 @@ fn is_near(x: f64, y: f64, size: (f64, f64)) -> bool {
     x >= -NEAR_ZONE && x <= size.0 + NEAR_ZONE && y >= -NEAR_ZONE && y <= size.1 + NEAR_ZONE
 }
 
+/// The part of a collapsed window that may take the mouse: the shape the page
+/// pushed, when it fits inside the window; the whole window otherwise (the wake
+/// strip, or before the page has drawn anything).
+///
+/// The window is sized to hold whatever shows under the capsule — the closed
+/// island, a notice card, or Miku hanging with her sign. A notice card and the
+/// sign are narrower than the window, and the sign reaches right: the window's
+/// empty mirror on the left must stay click-through, or a right-click beside
+/// the island lands on Miku's window (and WebView2's own menu) instead of what
+/// sits underneath.
+fn collapsed_hit_shape(size: (f64, f64), r: IslandRect) -> (f64, f64, f64, f64) {
+    let (w, h) = size;
+    // The push carries the window it was measured in: one that arrives before
+    // the window resized (the page reads innerWidth while Rust still resizes)
+    // must not be trusted in the new one.
+    let measured_here = r.vw > 0.0
+        && r.vh > 0.0
+        && (r.vw - w).abs() <= 1.5
+        && (r.vh - h).abs() <= 1.5;
+    let shaped = measured_here
+        && r.w > 0.0
+        && r.h > 0.0
+        && r.x >= -0.5
+        && r.y >= -0.5
+        && r.x + r.w <= w + 0.5
+        && r.y + r.h <= h + 0.5;
+    if shaped { (r.x, r.y, r.w, r.h) } else { (0.0, 0.0, w, h) }
+}
+
 /// Margin around the island that still counts as "on the island", in logical px.
 /// Wider than the macOS 6 pt because a click must never be swallowed.
 const HIT_MARGIN: f64 = 14.0;
@@ -65,6 +94,11 @@ pub struct IslandRect {
     pub y: f64,
     pub w: f64,
     pub h: f64,
+    /// The viewport the numbers were measured in. The page reads its inner
+    /// size, while Rust resizes the window a moment later; a push that does
+    /// not match the window it lands in describes nothing.
+    pub vw: f64,
+    pub vh: f64,
 }
 
 /// Wakes / parks the cursor poll thread so a hidden island costs literally nothing.
@@ -492,6 +526,26 @@ mod zoom_tests {
     }
 
     #[test]
+    fn a_folded_window_takes_the_mouse_only_over_what_is_drawn() {
+        // A notice card: narrower than the window it grew into, by its margins.
+        let notice = IslandRect { x: 10.0, y: 0.0, w: 470.0, h: 148.0, vw: 490.0, vh: 160.0 };
+        assert_eq!(collapsed_hit_shape((490.0, 160.0), notice), (10.0, 0.0, 470.0, 148.0));
+
+        // Miku hangs centred, her sign reaches right: the empty mirror on the
+        // left of the capsule is not the island.
+        let sign = IslandRect { x: 140.0, y: 0.0, w: 340.0, h: 120.0, vw: 480.0, vh: 120.0 };
+        assert_eq!(collapsed_hit_shape((480.0, 120.0), sign), (140.0, 0.0, 340.0, 120.0));
+
+        // A push measured before the window grew no longer describes it.
+        let stale = IslandRect { x: 30.0, y: 0.0, w: 180.0, h: 24.0, vw: 240.0, vh: 24.0 };
+        assert_eq!(collapsed_hit_shape((480.0, 120.0), stale), (0.0, 0.0, 480.0, 120.0));
+
+        // Nothing drawn (the wake strip): the whole strip wakes the island.
+        let strip = IslandRect { x: 30.0, y: 0.0, w: 180.0, h: 24.0, vw: 240.0, vh: 6.0 };
+        assert_eq!(collapsed_hit_shape((240.0, 6.0), strip), (0.0, 0.0, 240.0, 6.0));
+    }
+
+    #[test]
     fn zoom_correction_handles_invalid_inputs() {
         assert_eq!(calculate_zoom_correction(1.0, 0.0, 1.0), None);
         assert_eq!(calculate_zoom_correction(1.0, 1.0, -1.0), None);
@@ -737,15 +791,36 @@ pub fn spawn_cursor_poll(app: AppHandle, gate: Arc<PollGate>) {
 }
 
 /// The cursor is on the folded window: it takes the mouse, and the page hears
-/// `closed-hover` (it opens the compact island).
-fn wake_if_hovered(app: &AppHandle, gate: &PollGate) {
+/// `closed-hover` (it opens the compact island) — but only over the shape the
+/// page says it drew. The folded window grows for a notice card or the hanging
+/// sign and keeps a symmetric margin around them; its empty parts must stay
+/// click-through, or they swallow clicks meant for what sits beside the island.
+pub(crate) fn wake_if_hovered(app: &AppHandle, gate: &PollGate) {
     let Some(win) = window(app) else { return };
     let (Ok(origin), Ok(size), Some((cx, cy))) = (win.outer_position(), win.inner_size(), cursor_physical()) else { return };
-    let x = cx - origin.x as f64;
-    let y = cy - origin.y as f64;
-    if x >= 0.0 && y >= 0.0 && x <= size.width as f64 && y <= size.height as f64 + 2.0 {
-        gate.ignoring.store(false, Ordering::Relaxed);
-        let _ = win.set_ignore_cursor_events(false);
+    // The rect is in window-logical px, like the page's innerWidth: undo the
+    // display scale the same way the poll does.
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let x = (cx - origin.x as f64) / scale;
+    let y = (cy - origin.y as f64) / scale;
+    let win_size = (size.width as f64 / scale, size.height as f64 / scale);
+    let in_window = x >= 0.0 && y >= 0.0 && x <= win_size.0 && y <= win_size.1 + 2.0;
+    let r = *gate.rect.lock().unwrap_or_else(PoisonError::into_inner);
+    let (sx, sy, sw, sh) = collapsed_hit_shape(win_size, r);
+    let on = in_window
+        && x >= sx - HIT_MARGIN
+        && x <= sx + sw + HIT_MARGIN
+        && y >= sy - HIT_MARGIN
+        && y <= sy + sh + HIT_MARGIN;
+    // Both ways: waking needs the flag off, and leaving the shape must hand
+    // the empty part of the window back to the desktop. The parked loop is
+    // where the folded window's click-through lives.
+    let ignoring = !on;
+    if gate.ignoring.load(Ordering::Relaxed) != ignoring {
+        gate.ignoring.store(ignoring, Ordering::Relaxed);
+        let _ = win.set_ignore_cursor_events(ignoring);
+    }
+    if on {
         let _ = win.emit("closed-hover", ());
     }
 }
@@ -754,7 +829,8 @@ fn wake_if_hovered(app: &AppHandle, gate: &PollGate) {
 ///
 /// With the cursor poll (Windows) the window takes the mouse again and the next
 /// tick decides from the cursor. Without it (Linux) the input region is set to
-/// the island itself, or to the whole wake strip while collapsed.
+/// the shape the page drew — the island, or what a notice card and the hanging
+/// sign actually occupy inside the folded window.
 pub fn refresh_click_through(app: &AppHandle, gate: &PollGate) {
     if platform::CURSOR_POLL {
         set_ignore_cursor(app, false);
@@ -763,11 +839,18 @@ pub fn refresh_click_through(app: &AppHandle, gate: &PollGate) {
     }
     let Some(win) = window(app) else { return };
     let region = if gate.collapsed.load(Ordering::Relaxed) {
-        // The closed island (or the wake strip) itself, never "the whole
-        // window": if the window ever fails to shrink, the rest of it must not
-        // swallow clicks meant for whatever sits under the top of the screen.
+        // The folded window's own shape — the closed island (or the wake strip)
+        // when that is all it holds, or just the notice card / hanging sign when
+        // the window was grown for one. Never "the whole window" then: the empty
+        // part must not swallow clicks meant for whatever sits beside the island.
         let (w, h) = clamp_collapsed(*gate.collapsed_size.lock().unwrap_or_else(PoisonError::into_inner));
-        Some((0.0, 0.0, w, h))
+        let r = *gate.rect.lock().unwrap_or_else(PoisonError::into_inner);
+        let (x, y, sw, sh) = collapsed_hit_shape((w, h), r);
+        let x0 = (x - HIT_MARGIN).max(0.0);
+        let y0 = (y - HIT_MARGIN).max(0.0);
+        let x1 = x + sw + HIT_MARGIN;
+        let y1 = y + sh + HIT_MARGIN;
+        Some((x0, y0, x1 - x0, y1 - y0))
     } else {
         let r = *gate.rect.lock().unwrap_or_else(PoisonError::into_inner);
         if r.w <= 0.0 {

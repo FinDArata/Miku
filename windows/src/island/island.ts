@@ -550,7 +550,7 @@ export class Island {
       },
       relayout: () => {
         if (State.mode === "hidden") this.sendCollapsedSize(true);
-        this.pushedRect = { x: -1, y: -1, w: -1, h: -1 };
+        this.pushIslandRect(true);
         this.applyGeometry();
       },
       request: actions,
@@ -1010,8 +1010,26 @@ export class Island {
     this.clockEl.style.height = `${t.h}px`;
     this.greetingCanvas.style.left = `${(w - EXPANDED_W) / 2}px`;
 
-    const viewportW = window.innerWidth > 0 ? window.innerWidth : PANEL_W;
     this.notices?.place(hh);
+    this.pushIslandRect();
+  }
+
+  /** The window as the page sees it: the rect is measured in these. */
+  private viewport(): { w: number; h: number } {
+    return {
+      w: window.innerWidth > 0 ? window.innerWidth : PANEL_W,
+      h: window.innerHeight > 0 ? window.innerHeight : PANEL_H,
+    };
+  }
+
+  /** The shape that may take the mouse, in window coordinates: what is drawn,
+   *  not the whole window. The closed island, a notice card and the sign under
+   *  the capsule need different room; a card and the sign reach right, and the
+   *  empty mirror on their left must stay click-through. */
+  private clickRect(): { x: number; y: number; w: number; h: number } {
+    const w = this.width.value;
+    const hh = this.height.value;
+    const viewportW = this.viewport().w;
     let rx = (viewportW - w) / 2;
     let rw = w;
     let rh = hh;
@@ -1029,11 +1047,19 @@ export class Island {
       rw = Math.max(rx + rw, half + this.notices.hangWidth() / 2) - rx;
       rh = hh + HANG_H;
     }
-    const rect = { x: rx, y: 0, w: rw, h: rh };
+    return { x: rx, y: 0, w: rw, h: rh };
+  }
+
+  /** Tells Rust the clickable shape. `force` after the window was resized: the
+   *  numbers may be the same as the last push's while the window is not, and
+   *  Rust's folded hit test reads only what the page says it drew. */
+  private pushIslandRect(force = false) {
+    const rect = this.clickRect();
     const p = this.pushedRect;
-    if (Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
+    if (force || Math.abs(p.x - rect.x) > 0.5 || Math.abs(p.w - rect.w) > 0.5 || Math.abs(p.h - rect.h) > 0.5) {
       this.pushedRect = rect;
-      void Bridge.setIslandRect(rect.x, rect.y, rect.w, rect.h);
+      const v = this.viewport();
+      void Bridge.setIslandRect(rect.x, rect.y, rect.w, rect.h, v.w, v.h);
     }
   }
 
@@ -1702,11 +1728,19 @@ export class Island {
     // No browser menu in the island: Back and Refresh have no page to go to,
     // Save as and Print would file a widget away. Only text fields keep it —
     // copy and paste live there — and the chat rows grow their own small menu.
-    this.islandEl.addEventListener("contextmenu", (e) => {
+    // Document-wide, because the window is bigger than the island while a
+    // notice card or the hanging sign is up: a right-click on the empty part
+    // of it must not reach WebView2's own menu either.
+    document.addEventListener("contextmenu", (e) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable]")) return;
       e.preventDefault();
     });
+
+    // The window is resized to hold whatever is up (the closed island, a notice
+    // card, the sign): the clickable shape follows it. The push made before the
+    // resize still carries the old viewport's width, so the new one lands here.
+    window.addEventListener("resize", () => this.pushIslandRect(true));
 
     // Dragging Mochi out of the island puts him on the desktop.
     window.addEventListener("mousemove", (e) => {

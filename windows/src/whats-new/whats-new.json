@@ -2,6 +2,50 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.1.15",
+      "items": [
+        {
+          "icon": "bug",
+          "title": {
+            "en": "The click area hugs the card",
+            "zh-Hans": "点击区域贴合卡片",
+            "hi": "क्लिक क्षेत्र कार्ड से चिपका",
+            "es": "El clic sigue a la tarjeta",
+            "ar": "النقر يلتصق بالبطاقة",
+            "fr": "Le clic suit la carte",
+            "bn": "ক্লিক কার্ডের সঙ্গে",
+            "pt-BR": "O clique segue o cartão",
+            "ru": "Клик — только по карточке",
+            "id": "Area klik mengikuti kartu",
+            "de": "Der Klick bleibt am Kärtchen",
+            "tr": "Tıklama kartta kalır",
+            "ko": "클릭은 카드에만",
+            "ja": "クリックは描いた所だけ",
+            "th": "คลิกตามที่วาด",
+            "zh-Hant": "點擊貼合卡片"
+          },
+          "detail": {
+            "en": "A notice card or the hanging sign takes the mouse only where it is drawn; the rest clicks through.",
+            "zh-Hans": "通知卡片和挂牌只在画出来的部分接收点击，旁边的空白重新可以点到下面的窗口。",
+            "hi": "नोटिस कार्ड और लटकता साइन सिर्फ़ अपने दिखने वाले हिस्से में क्लिक लेते हैं; बगल की खाली जगह फिर नीचे जाती है।",
+            "es": "La tarjeta y el cartel toman el ratón solo donde se dibujan; el hueco de al lado vuelve a pasar abajo.",
+            "ar": "بطاقة التنبيه واللافتة المعلّقة تأخذان النقر حيث تُرسمان فقط؛ الفراغ بجانبهما يعود للنافذة تحتهما.",
+            "fr": "La carte et le panneau ne prennent la souris que là où ils sont dessinés ; le vide à côté repasse en dessous.",
+            "bn": "নোটিশ কার্ড ও ঝোলা সাইন শুধু আঁকা অংশে ক্লিক নেয়; পাশের খালি জায়গা আবার নিচের উইন্ডোয় যায়।",
+            "pt-BR": "O cartão e a placa só pegam o mouse onde são desenhados; o vazio ao lado volta a passar para a janela.",
+            "ru": "Карточка и табличка ловят мышь только там, где нарисованы; пустое место рядом снова уходит в окно под ними.",
+            "id": "Kartu dan rambu hanya menangkap klik di bagian yang tergambar; sisanya kembali ke jendela bawah.",
+            "de": "Karte und Schild nehmen die Maus nur, wo sie gezeichnet sind; der Rest geht ans Fenster darunter.",
+            "tr": "Kart ve tabela fareyi yalnızca çizildikleri yerde alır; yanlarındaki boşluk yine alttaki pencereye geçer.",
+            "ko": "알림 카드와 매달린 표지판은 그려진 곳에서만 마우스를 받고, 옆의 빈 공간은 다시 아래 창으로 넘어가요.",
+            "ja": "通知カードと吊り下げ看板は描かれている所だけマウスを受け取り、横の空白は下のウィンドウへ戻ります。",
+            "th": "การ์ดแจ้งเตือนและป้ายแขวนรับเมาส์เฉพาะส่วนที่วาด ส่วนที่ว่างข้าง ๆ กลับไปถึงหน้าต่างด้านล่างอีกครั้ง",
+            "zh-Hant": "通知卡片和掛牌只在畫出來的部分接收點擊，旁邊的空白重新可以點到下面的視窗。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.1.14",
       "items": [
         {
