@@ -29,6 +29,7 @@ export const SHORTCUT_TEXT = {
   muteToggle: N_("Mute or unmute Miku"),
   desktopToggle: N_("Send Miku to the desktop"),
   wardrobeToggle: N_("Open the wardrobe"),
+  openMemory: N_("Search Miku's memory"),
   island: {
     nextPrev: N_("Next or previous pill"),
     byNumber: N_("Go to pill 1 to 9"),
@@ -56,7 +57,8 @@ export type ShortcutId =
   | "prevPill"
   | "muteToggle"
   | "desktopToggle"
-  | "wardrobeToggle";
+  | "wardrobeToggle"
+  | "openMemory";
 
 export interface ShortcutDef {
   id: ShortcutId;
@@ -81,6 +83,9 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   def("muteToggle", "Ctrl+Alt+S", true, true),
   def("desktopToggle", "Ctrl+Alt+D", true, true),
   def("wardrobeToggle", "Ctrl+Alt+G", true, true),
+  // The command bar. The Mac would say ⌃⌥M, but AltGr+M is µ on a German
+  // keyboard, so the checked layouts keep K free (see the top of shortcuts.rs).
+  def("openMemory", "Ctrl+Alt+K", true, true),
 ];
 
 export interface Binding {

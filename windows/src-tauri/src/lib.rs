@@ -14,6 +14,7 @@ mod files;
 mod flow;
 mod gmail;
 mod github;
+mod handoff;
 mod hooks;
 mod i18n;
 mod ics;
@@ -24,6 +25,7 @@ mod local_chat;
 mod log;
 mod lyrics;
 mod mail;
+mod memory;
 mod music;
 mod net;
 mod notes;
@@ -139,6 +141,7 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
     // The file is written a moment later (settings::save_soon): a slider or a
     // switch flipped twice in a second costs one write, not two. What the rest
     // of the app reads is already in `shared.settings`.
+    memory::init().set_sources(&settings.memory_sources);
     settings::save_soon(&app);
     if autostart_changed {
         let manager = app.autolaunch();
@@ -250,7 +253,7 @@ fn focus_window(app: AppHandle, focused: bool) {
     let Some(win) = island::window(&app) else { return };
     platform::set_activating(&win, focused);
     if focused {
-        let _ = win.set_focus();
+        platform::bring_to_foreground(&win);
     }
 }
 
@@ -1051,8 +1054,8 @@ pub fn show_hub(app: &AppHandle, page: Option<&str>) {
         let _ = app.run_on_main_thread(move || {
             create_settings_window(&handle);
             if let Some(win) = handle.get_webview_window(HUB_LABEL) {
-                let _ = win.show();
-                let _ = win.set_focus();
+                platform::show_window(&win);
+                platform::bring_to_foreground(&win);
                 set_hub_shown(&win, true);
             }
         });
@@ -1063,7 +1066,11 @@ pub fn show_hub(app: &AppHandle, page: Option<&str>) {
     }
     let _ = win.unminimize();
     platform::show_window(&win);
-    let _ = win.set_focus();
+    // The command bar runs in the island, a window that never takes the
+    // foreground; Windows then refuses a bare SetForegroundWindow. The helper
+    // attaches to the foreground thread first, so the page the user asked for
+    // really comes to the front instead of only lighting the taskbar.
+    platform::bring_to_foreground(&win);
     set_hub_shown(&win, true);
 }
 
@@ -1220,6 +1227,9 @@ pub fn run() {
     // old folders are copied into the new ones before anything reads them.
     platform::migrate_legacy_dirs();
     let loaded = settings::load();
+    // Gmail's watch and the Mail poll index without an AppHandle: they read the
+    // switches from Memory's own copy.
+    memory::init().set_sources(&loaded.memory_sources);
     i18n::set_picked(&loaded.language);
     let gate = Arc::new(PollGate::new());
 
@@ -1250,6 +1260,8 @@ pub fn run() {
         .manage(Chat::default())
         .manage(shortcuts::Registry::default())
         .manage(recap::load())
+        .manage(memory::init())
+        .manage(handoff::init())
         .invoke_handler(tauri::generate_handler![
             boot,
             island_heartbeat,
@@ -1424,6 +1436,24 @@ pub fn run() {
             notes::notes_retry,
             notes::notes_markdown,
             notes::notes_export,
+            notes::notes_open_todos,
+            handoff::handoff_agents,
+            handoff::handoff_recents,
+            handoff::handoff_sessions,
+            handoff::handoff_start,
+            handoff::handoff_cancel,
+            handoff::handoff_reveal,
+            handoff::handoff_copy_result,
+            handoff::handoff_from,
+            memory::memory_search,
+            memory::memory_stats,
+            memory::memory_clear,
+            memory::memory_rebuild,
+            memory::memory_refresh,
+            memory::memory_replace_source,
+            memory::memory_put,
+            memory::memory_remove,
+            memory::memory_ask,
             voice::voice_done,
             voice::voice_say_native,
             update::update_status,
@@ -1453,6 +1483,9 @@ pub fn run() {
             desktop::setup(&handle);
             flow::setup(&handle);
             notes::setup(&handle);
+            // Memory: the local index of what Miku already read. Its own
+            // thread, a few seconds after launch; never on the boot path.
+            memory::start(handle.clone());
             // And for the floating lyrics overlay (lyrics.rs).
             lyrics::setup(&handle);
 

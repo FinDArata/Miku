@@ -1,5 +1,38 @@
 # Changelog — Miku
 
+## 0.2.0 — 2026-12-03
+
+### She remembers, and the morning has a page
+
+- **Memory — a local index, not a second brain in the cloud.** Miku now keeps what she has already read in one SQLite file on this computer (`%LOCALAPPDATA%\Miku\memory.db`, `~/.local/share/miku/memory.db`): the Notetaker's notes (summary, key points, to-dos, transcript), the local calendar, Google's events, the notices she showed, classic Outlook's list and the previews she actually read, Gmail's **headers only**, and one document per finished agent turn. Nothing is fetched a second time just to index it, there is no telemetry and nothing in this module touches the network. Every source except Notes can be switched off in Settings → General → Memory without deleting what is already indexed; a switched-off source is hidden from search and comes back when switched on.
+- **The command bar, `Ctrl+Alt+K`.** Search the index as an island view: results grouped by source, with the matched words marked and their date; ↑/↓ walk them, `Enter` opens one, `Tab` cycles the source filter, `Esc` closes. A note opens in the hub's Notetaker, an event on its day in the deck's Calendar, a notice on the Notif page, a Gmail result on the account in Settings, an agent turn on its Agents page. It is a keyboard view: the field takes the keyboard while it is open and gives it back when it closes.
+- **Ask Miku, with citations.** `Ctrl+Enter` (or the Ask Miku button) takes the best eight results with the body behind each (shortened to about a page) and runs **one** tool-free chat turn: the configured provider answers from those sources only, cites `[1]`, `[2]` and says plainly when the answer is not in memory. The Claude API body carries no `tools` (so no web search), Claude Code runs with `--tools ""`, the other CLIs get the no-web flags they support, and OpenAI-compatible/local servers get a body with no tools. No chat history is read or written and no streamed delta reaches the chat view. Without a provider the search results stay on screen with a line to Settings → Chat. **Ask is the only thing here that sends anything, and only when the button or `Ctrl+Enter` is pressed — the eight sources it shows, each shortened to about a page.**
+- **Clear and Rebuild, durable by design.** Clear deletes a source (or everything) and writes a `cleared_at` barrier, so a Mail poll, Gmail look, island push or restart cannot bring the same text back; a switched-off source is never indexed, and agent turns exist only in the index and are lost for good. Rebuild is the one thing that lifts the barriers and forgets the tombstones: what is still readable on this computer comes back. Retention is the newest 100 notices, one year for calendar/Google events, 90 days for mail, Gmail and agent turns, forever for notes.
+- **Today — the deck's first page.** One screen for what needs you: the agents waiting on an approval, a question or a stop, the one that waited longest first; today's next timed event with its countdown and Join; the open tasks from your own list, the Notetaker's and the agents' (each text once, the list that can act on it first); the unread notices, Gmail and classic Outlook; and one line to ask Miku about your memory. The **Add a task** row now sits under the scrolling list, not inside it, so a busy day never hides it; `+N more` really reveals the rest (it used to set a flag the page cache never saw); and a waiting agent with no tool step behind it wears its state — *Waiting for approval*, *Waiting for an answer*, *Stopped with an error* — instead of a blank line.
+- **The deck keeps its bearings.** Ten pages scroll sideways, and the open tab is always brought into view whichever way the page was chosen: a tab, the `‹ ›` arrows, a notice, a Memory result. Meeting stays reachable from the arrows and the strip; no page grows a horizontal scrollbar.
+
+### What 0.2.0 does not do — and what comes next
+
+- **Hand-off is not part of 0.2.0.** It is cut to **0.2.1** and stays unannounced
+  in this changelog, the README and What's New: the sheet and its runner are in
+  the tree, but a real `claude -p` spawn, its approval round-trip and Cancel
+  against a live process were not exercised on this build machine (Claude Code
+  is not installed). The checklist in `docs/HANDOFF.md` is the go/no-go for
+  0.2.1.
+- Search is **lexical** FTS5 with a small recency nudge, not embeddings: it finds the words you remember, not a paraphrase. Ask reads the best eight results, not the whole index.
+- Gmail is **headers only**; a Gmail body is never fetched. Outlook's body is indexed only after Miku really read it for the pill, the sort or the chat. No mobile app, no skills, no two-way calendar.
+- **Windows first**: 0.2.0 ships the Windows installer. The Linux build and its CI follow in a later release; the Linux gate was waived for 0.2.0.
+- **MSI**: for single-user PCs. The MSI registers itself per-machine (`ALLUSERS=1`) but installs its files under the `%LOCALAPPDATA%` of the user who runs the installer; multi-user support follows in 0.2.1.
+
+### Release gates
+
+- **Ask against a real provider**: **waived explicitly by the release owner** for
+  this build. It was not run and is not claimed as passed; the unit tests and the
+  no-provider path are what 0.2.0 stands on.
+- **Linux CI**: **waived explicitly by the release owner** for this release. No
+  branch/PR was pushed and the workflow was not run; Linux is not claimed as
+  passed, only as unexercised.
+
 ## 0.1.15 — 2026-12-01
 
 ### The click stays on what is drawn

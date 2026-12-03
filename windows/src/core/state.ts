@@ -40,6 +40,12 @@ export interface AgentTask {
   sessionId?: string | null;
   /** Claude's final message after Stop, one line; cleared when a new turn starts. */
   finalLine?: string | null;
+  /**
+   * When this pill last entered a state that wants the user (approval,
+   * question, error). The Today page sorts its waits by it; cleared as soon as
+   * the pill is working, idle or finished again.
+   */
+  waitingSince?: number | null;
 }
 
 export interface ApprovalInfo {
@@ -196,6 +202,12 @@ export interface Settings {
   /** Global shortcuts the user changed, by action id (see core/shortcuts.ts). */
   shortcuts: Bindings;
   /**
+   * Memory's sources that the user may switch off, by source id ("calendar",
+   * "gcal", "notices", "mail", "gmail", "agent"). Missing means on; notes have
+   * no switch and are always indexed (starts in src-tauri/src/memory).
+   */
+  memorySources: Record<string, boolean>;
+  /**
    * Miku's outfit: "auto" (dresses for the season), "none" or an outfit id.
    * Same raw values as the Mac's "mochiOutfit"; read it through parseOutfit.
    */
@@ -278,6 +290,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lmstudioUrl: "",
   customUrl: "",
   shortcuts: {},
+  memorySources: {},
   mochiOutfit: DEFAULT_OUTFIT,
   mikuVariant: "auto",
   pillColors: {},
@@ -448,6 +461,12 @@ class AppState {
   updateTask(id: string, state: BotStateName) {
     const t = this.tasks.find((x) => x.id === id);
     if (!t) return;
+    // The Today page's "Needs you" is ordered by how long a pill has waited:
+    // a fresh wait starts when it enters approval/question/error, and ends as
+    // soon as it is working (or idle, finished) again.
+    const waits = state === "approval" || state === "question" || state === "error";
+    if (waits && (t.waitingSince == null || t.state !== state)) t.waitingSince = Date.now();
+    else if (!waits) t.waitingSince = null;
     t.state = state;
     this.notify();
   }

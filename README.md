@@ -64,7 +64,7 @@ One island at the top of the screen that changes shape with what's going on:
 | **Closed** | A small capsule: Miku's head and the time, or the date, your Claude usage, the weather or what's playing. It never pops open just because your pointer passes by. |
 | **A notice** | A WhatsApp, LINE or Discord message, a finished agent or a new version grows a card out of the capsule. Unseen ones hang under it: Miku on a thread, holding a sign with the count. |
 | **A song plays** | Her stage: cover, title, artist, Miku singing under the spotlights, and three lines of synced lyrics. |
-| **Open** | The widget deck: **PC** stats, **Music**, **Focus** (pomodoro), **Weather**, **Meeting** (Cal.com), **Shelf** and **Agents**. |
+| **Open** | The widget deck: **Today** (what needs you), **Agents**, **Calendar**, **Notif**, **Focus** (pomodoro), **Music**, **Weather**, **PC**, **Meeting** (Cal.com) and **Shelf**. |
 | **An agent asks** | The approval card: Allow / Deny / Always, or the question's choices. |
 
 <table>
@@ -83,6 +83,12 @@ One island at the top of the screen that changes shape with what's going on:
 - 📝 **Notetaker**: your calls transcribed speaker by speaker, with a summary, key points and to-dos. No bot joins the meeting, and it all runs on your machine.
 - 💬 **« OK Miku »**: ask her out loud to play music, check the weather, add a pill or draft an email.
 - 🤝 **Chat with Claude**: with your own API key, or **on the subscription you already pay for** through the official CLI (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, ZCode).
+
+## Remember, and see the day
+
+- 🧠 **Memory, on this computer**: one local index of what Miku has already read — the Notetaker's notes, your calendar, Google's events, notices, Mail, Gmail's headers and the agents' turns. `Ctrl+Alt+K` opens the command bar: search, filter by source, open the note, the day, the notice or the agent. No telemetry, nothing fetched twice, Gmail's bodies never leave Google. Clear it or rebuild it from Settings → General → Memory; a Clear is durable until you rebuild.
+- 💬 **Ask Miku, with citations**: from the command bar (`Ctrl+Enter`), she answers from the eight best memories and cites `[1]`, `[2]` — those eight sources (each shortened to about a page), only when you press the button, with a tool-free one-shot on your own configured provider. No provider? The results stay on screen with a line to Settings.
+- ☀️ **Today**: the deck opens on one page for the day — the agents waiting on you (oldest wait first), the next event with its countdown and Join, the open tasks from your own list, the Notetaker's and the agents', the unread mail and notices, and a line to ask Miku. Add a task without leaving the page: the row stays under the scrolling list.
 
 ## Music, karaoke style
 
@@ -109,7 +115,7 @@ One island at the top of the screen that changes shape with what's going on:
 - 📊 **Weekly recap**: what your agents got done this week, as a stage panel you can share.
 - ⌨️ **Keyboard shortcuts** for everything, all customisable.
 - 🔊 **30 sounds composed in code**. Drop a file with the same name in the sounds folder to replace any of them.
-- 🌍 **14 languages**, Bahasa Indonesia included.
+- 🌍 **16 languages**, Bahasa Indonesia included.
 - 🔄 **One-click updates**: a new version comes down from the notch as a card. **Update now** checks the installer's SHA-256 against GitHub's before installing.
 
 ## Three looks, three themes

@@ -118,6 +118,7 @@ export const SETTINGS_ENTRIES: SettingsSearchEntry[] = [
   { id: "general.startup", page: "general", title: "Launch at startup", terms: ["Startup"] },
   { id: "general.update", page: "general", title: "Updates", terms: ["Tell me when a new version is out", "Check now", "Install {version}", "Get {version} on GitHub"] },
   { id: "general.recap", page: "general", title: "Weekly recap", terms: ["Keep a history of my coding sessions", "Clear history"] },
+  { id: "general.memory", page: "general", title: "Memory", terms: ["Search Miku's memory", "Indexed", "Rebuild memory", "Clear memory", "Sources", "Notetaker", "Mail", "Gmail"] },
   { id: "general.lyrics", page: "general", title: "Floating lyrics", terms: ["Placement", "In the top pill", "Floating", "Romanise the lyrics", "Show lyrics for videos too", "Opacity", "Text size", "Width", "Height", "Text colour", "Card colour"] },
   { id: "general.language", page: "general", title: "Language", terms: ["System"] },
 

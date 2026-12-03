@@ -34,6 +34,8 @@ const MAX_INLINE_TEXT: u64 = 200_000;
 
 /// The Gemini CLI policy that keeps a run off the web while it reads a file.
 const NO_WEB_POLICY: &str = "[[rule]]\ntoolName = [\"google_web_search\", \"web_fetch\"]\ndecision = \"deny\"\npriority = 900\ndenyMessage = \"No web while Miku reads a file.\"\n";
+/// Ask's Gemini policy: the same tools denied, worded for memory.
+const NO_WEB_ASK_POLICY: &str = "[[rule]]\ntoolName = [\"google_web_search\", \"web_fetch\"]\ndecision = \"deny\"\npriority = 900\ndenyMessage = \"No web while Miku answers from her memory.\"\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cli {
@@ -563,6 +565,42 @@ pub async fn send(
     let plain = chat::plain_question(turn.first, context.as_ref(), &query);
     chat.commit(&turn, json!({ "role": "user", "content": plain }), json!({ "role": "assistant", "content": text }), &plain, &text);
     Ok(ChatReply { text })
+}
+
+/// One tool-free answer for Ask: the tool answers as a plain completion, with
+/// no web and no tools wherever the CLI lets Miku turn them off. It never
+/// touches the chat's history (there is no Chat here).
+pub async fn send_once(provider: &str, model: &str, system: &str, prompt: &str) -> Result<String, String> {
+    let Some((cli, exe)) = installed(provider) else {
+        let tool = clis_for(provider).first().map(|c| c.name()).unwrap_or(provider);
+        return Err(tf(
+            "{tool} is not installed. Install it from Settings → Chat, sign in once in a terminal, then ask again.",
+            &[("tool", tool)],
+        ));
+    };
+    if cli == Cli::Claude {
+        // Claude Code with no tools at all: no web search, no file reads.
+        let request = claude_code::Request {
+            model,
+            system,
+            prompt,
+            tools: &[],
+            read_dir: None,
+            timeout: CHAT_TIMEOUT,
+        };
+        return claude_code::ask(&request).await;
+    }
+    let policy = (cli == Cli::Gemini).then(|| {
+        let path = settings::local_dir().join("relay").join("miku-no-web-ask.toml");
+        let _ = std::fs::create_dir_all(settings::local_dir().join("relay"));
+        let _ = std::fs::write(&path, NO_WEB_ASK_POLICY);
+        path
+    });
+    // Cursor, Antigravity and ZCode have no switch for every tool; each one
+    // gets the no-web flag it does have (ZCode: --disallowed-tools), and the
+    // rest of its plan mode stays read-only.
+    let request = Request { model: Some(model), system, prompt, web: false, no_web_policy: policy.as_deref() };
+    ask(cli, &exe, &request).await
 }
 
 /// One chat turn as a single prompt for the tools other than Claude Code: the

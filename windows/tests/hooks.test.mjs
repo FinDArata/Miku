@@ -181,6 +181,23 @@ test("a session finishing behind another pill only badges its own, for 5.2 s", (
   assert.equal(task().pillBadge, null);
 });
 
+test("a finished turn becomes one Memory document with its prompt and answer", () => {
+  hook({ hook_event_name: "UserPromptSubmit", cwd: "/work/proj", session_id: "s1", prompt: "Tolong rapikan logo" });
+  hook({ hook_event_name: "Stop", cwd: "/work/proj", session_id: "s1", last_assistant_message: "Logo sudah rapi." });
+  const puts = sent("memory_put");
+  assert.equal(puts.length, 1);
+  const doc = puts[0].doc;
+  assert.equal(doc.source, "agent");
+  assert.match(doc.title, /proj/);
+  assert.match(doc.body, /Tolong rapikan logo/);
+  assert.match(doc.body, /Logo sudah rapi\./);
+  assert.equal(doc.meta.project, "proj");
+  assert.equal(doc.meta.session, "s1");
+  // The turn's id is stable per session and turn, never the raw log.
+  assert.match(doc.sourceId, /^integration_claude:s1:\d+$/);
+  assert.ok(doc.body.length < 4000);
+});
+
 test("alertsFromAllPills: unfocused pill alert opens the island and restores focus after 5.2 s", () => {
   State.settings.alertsFromAllPills = true;
   State.setFocus("integration_n8n");

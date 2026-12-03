@@ -29,17 +29,29 @@ import { agentLive, elapsed, splitStep } from "../core/agent-live";
 import * as NoticeHistory from "../island/history";
 import * as Calendar from "../core/calendar";
 import * as Gcal from "../core/gcal";
+import * as Tasks from "../core/tasks";
+import * as Gmail from "../core/gmail";
+import { MAIL_ID } from "../core/mail";
+import { todayModel, nothingNeedsYou, needStateLabel, type NoteTodo } from "../core/today";
+import { openHandoff, statusLabel, folderName, outcomeOf, watchHandoff, type HandoffSession } from "../core/handoff";
+import { duration } from "../core/soon";
+import { openMemoryAsk } from "./memory";
 import { Updates } from "../island/update";
 import { isBusy, percent } from "../core/update";
 
-export type DeckPage = "agents" | "calendar" | "notif" | "focus" | "music" | "weather" | "pc" | "meeting" | "shelf";
+export type DeckPage = "today" | "agents" | "calendar" | "notif" | "focus" | "music" | "weather" | "pc" | "meeting" | "shelf";
 
-/** The page (and agent) the deck opens on next time, asked by a notice. */
-let wanted: { page: DeckPage; agent?: string } | null = null;
+/** The page (and agent, or day) the deck opens on next time, asked by a notice or Memory. */
+let wanted: { page: DeckPage; agent?: string; date?: string } | null = null;
 
 /** Opens the deck on a page next time it shows — a notice about an agent opens on that agent. */
 export function openDeckOn(page: DeckPage, agent?: string) {
   wanted = { page, agent };
+}
+
+/** Opens the calendar on a day (a Memory result): its events are already on screen. */
+export function openCalendarOn(date: string) {
+  wanted = { page: "calendar", date };
 }
 
 /** How long an agent that finished still opens the deck on the Agents page. */
@@ -61,7 +73,16 @@ export function agentsActive(
     return (x.state === "finished" || x.state === "error") && at != null && now - at < RECENT_MS;
   });
 }
-export const DECK_PAGES: readonly DeckPage[] = ["agents", "calendar", "notif", "focus", "music", "weather", "pc", "meeting", "shelf"];
+export const DECK_PAGES: readonly DeckPage[] = ["today", "agents", "calendar", "notif", "focus", "music", "weather", "pc", "meeting", "shelf"];
+
+/**
+ * The part of the Today page key that changes when "+N more" reveals the rest.
+ * The page cache rebuilds a page only when its key moves, so without this the
+ * button would set its flag and draw nothing.
+ */
+export function todayAllKey(all: boolean): string {
+  return `all:${all ? 1 : 0}`;
+}
 
 /** The next or previous page, wrapping round. */
 export function stepPage(page: DeckPage, by: 1 | -1): DeckPage {
@@ -107,6 +128,8 @@ export interface PoseFacts {
   shelved: boolean;
   /** The Calendar page holds at least one event today. */
   eventsToday: boolean;
+  /** An agent is waiting on the user (approval, question, error). */
+  needsYou: boolean;
 }
 
 /**
@@ -129,6 +152,9 @@ export function deckPose(page: DeckPage, f: PoseFacts): ChibiPose {
     case "shelf": return f.shelved ? "happy" : "wave";
     // Something to remember today: she holds her leek up as a marker; nothing, she waves.
     case "calendar": return f.eventsToday ? "leek" : "wave";
+    // Today: an agent waiting, she stands to attention; unread mail, she waves;
+    // nothing at all, she is simply pleased to see you.
+    case "today": return f.needsYou ? "approval" : f.unread ? "wave" : "happy";
   }
 }
 
@@ -141,7 +167,7 @@ const PC_EVERY_MS = 3000;
 const WEATHER_EVERY_MS = 15 * 60_000;
 
 const PAGE_NAMES: Record<DeckPage, string> = {
-  pc: N_("PC"), music: N_("Music"), focus: N_("Focus"), weather: N_("Weather"), meeting: N_("Meeting"), agents: N_("Agents"), notif: N_("Notif"), shelf: N_("Shelf"), calendar: N_("Calendar"),
+  pc: N_("PC"), music: N_("Music"), focus: N_("Focus"), weather: N_("Weather"), meeting: N_("Meeting"), agents: N_("Agents"), notif: N_("Notif"), shelf: N_("Shelf"), calendar: N_("Calendar"), today: N_("Today"),
 };
 
 function bar(pct: number, color: string): HTMLElement {
@@ -169,7 +195,7 @@ function uptime(seconds: number): string {
 }
 
 export function buildDeck(actions: ViewActions): ViewHost {
-  let page: DeckPage = "agents";
+  let page: DeckPage = "today";
 
   // ── The bar on top ──
   const tabs = new Map<DeckPage, HTMLElement>();
@@ -260,10 +286,15 @@ export function buildDeck(actions: ViewActions): ViewHost {
     NoticeHistory.disarmClear();
     Shelf.disarmClear();
     render();
-    tabs.get(p)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (p === "shelf") void Shelf.refresh();
     if (p === "calendar") Calendar.prune();
     if (p === "pc") void readPc();
+    if (p === "today") {
+      Tasks.prune();
+      void readNotesTodos();
+      void readHandoffSessions();
+    }
+    if (p === "agents") void readHandoffSessions();
     const city = State.settings.weatherCity;
     if (p === "weather" && city && Date.now() - weatherAt > WEATHER_EVERY_MS) void readWeather(city);
   }
@@ -273,6 +304,277 @@ export function buildDeck(actions: ViewActions): ViewHost {
   }
   function say(text: string) {
     return h("div", { class: "dk-say", text });
+  }
+
+  // ── Today (the deck's first page) ──
+  /** The Notetaker's open to-dos, read with one small command (never transcripts). */
+  let notesTodos: NoteTodo[] = [];
+  let notesTodosBusy = false;
+  /** Bumped when the list above changes, so the page key notices it. */
+  let todayFeed = 0;
+  /** The user asked to see every waiting agent and task, not the first few. */
+  let todayAll = false;
+  /** The last hand-off sessions, for the Agents page's own list. */
+  let handoffSessions: HandoffSession[] = [];
+
+  async function readNotesTodos() {
+    if (notesTodosBusy) return;
+    notesTodosBusy = true;
+    try {
+      const got = await Bridge.notesOpenTodos();
+      notesTodos = got ?? [];
+    } catch {
+      // Notes switched off or the command failed: the list just stays as it was.
+    } finally {
+      notesTodosBusy = false;
+      todayFeed++;
+      if (page === "today") render();
+    }
+  }
+
+  async function readHandoffSessions() {
+    try {
+      handoffSessions = (await Bridge.handoffSessions()) ?? [];
+    } catch {
+      handoffSessions = [];
+    }
+    todayFeed++;
+    if (page === "agents" || page === "today") render();
+  }
+
+  /** Classic Outlook's unread count, when its pill reported one. */
+  function outlookUnread(): number {
+    const unread = (State.integrations[MAIL_ID]?.data as { unread?: unknown } | undefined)?.unread;
+    return typeof unread === "number" && unread > 0 ? Math.floor(unread) : 0;
+  }
+
+  /** The Today page: needs you, next, to do, unread, ask — one screen. */
+  function todayPage(): HTMLElement {
+    const now = new Date();
+    const model = todayModel({
+      now,
+      tasks: State.tasks,
+      lastStepAt: (id) => agentLive(id).history.at(-1)?.at,
+      manual: Tasks.list(),
+      noteTodos: notesTodos,
+      agentTodos: (id) => agentLive(id).todos,
+      noticesUnread: NoticeHistory.unreadCount(),
+      gmailUnread: Gmail.status().unread,
+      outlookUnread: outlookUnread(),
+    });
+    const today = Calendar.dayKey(now);
+    const date = now.toLocaleDateString(language(), { weekday: "long", day: "numeric", month: "long" });
+    const head = header(t("Today").toUpperCase(), date);
+
+    const sec = (label: string, count = 0) =>
+      h("div", { class: "td-sec" }, h("span", { text: label }), count > 0 ? h("b", { text: String(count) }) : null);
+
+    const hand = (ctx: { kind: "task" | "event" | "note" | "mail" | "memory"; title: string; detail?: string }) => {
+      const b = h("button", { class: "td-hand", title: t("Hand to agent"), "aria-label": t("Hand to agent"), text: "→" });
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openHandoff(ctx);
+        actions.setView("handoff");
+      });
+      return b;
+    };
+
+    // "+N more": the page shows the first few; this reveals the rest in the
+    // list's own scroll rather than hiding them for good.
+    const more = (n: number) => {
+      const b = h("button", { class: "td-more", text: t("+{n} more", { n }) });
+      b.addEventListener("click", () => {
+        todayAll = true;
+        render();
+      });
+      return b;
+    };
+
+    const parts: HTMLElement[] = [];
+    // Needs you: the oldest wait first, one line each.
+    if (model.needsYou.length) {
+      parts.push(sec(t("Needs you"), model.needsYou.length));
+      for (const need of todayAll ? model.needsYou : model.needsYou.slice(0, 2)) {
+        // A question or a stop may have no tool step behind it: the state's own
+        // word keeps the line from standing there blank.
+        const last = agentLive(need.id).history.at(-1)?.label || needStateLabel(need.state);
+        const row = h("button", { class: `td-need ${need.state}`, style: `--ac:${need.color}` },
+          h("i"), h("b", { text: need.name }), h("span", { class: "td-dim", text: last.slice(0, 46) }),
+          h("span", { class: "td-el", text: elapsed(Math.max(0, now.getTime() - need.since)) }));
+        row.addEventListener("click", () => {
+          agentPick = need.id;
+          go("agents");
+        });
+        parts.push(row);
+      }
+      if (!todayAll && model.needsYou.length > 2) parts.push(more(model.needsYou.length - 2));
+    }
+    // Next: today's next timed event, its countdown and Join.
+    if (model.next) {
+      const ev = model.next;
+      parts.push(sec(t("Next")));
+      const join = ev.joinUrl
+        ? h("button", { class: "td-join", text: t("Join") })
+        : null;
+      const row = h("div", { class: "td-next" },
+        h("b", { class: "td-time", text: ev.time }),
+        h("span", { class: "td-text", text: ev.title }),
+        h("span", { class: "td-count", text: duration(ev.minutes) }),
+        join ?? h("span"));
+      row.addEventListener("click", () => {
+        calDay = today;
+        calY = now.getFullYear();
+        calM = now.getMonth();
+        calDayView = true;
+        calAdding = false;
+        calLinking = false;
+        go("calendar");
+      });
+      join?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        void Bridge.openUrl(ev.joinUrl!);
+      });
+      parts.push(row, h("div", { class: "td-nextrow" },
+        h("span", { class: "td-dim", text: `${t("From your calendar")}` }),
+        h("div", { class: "grow" }),
+        hand({ kind: "event", title: ev.title, detail: `${ev.time} · ${date}` })));
+    }
+    // To do: manual tasks, the Notetaker's, then the agents' (read-only).
+    const open = model.tasks;
+    if (open.length) {
+      parts.push(sec(t("To do"), open.length));
+      for (const task of todayAll ? open : open.slice(0, 3)) {
+        const mark = task.kind === "agent" ? h("span", { class: "td-ro", text: "▸" })
+          : h("button", { class: `td-check${task.kind === "manual" ? "" : " note"}`, text: "☐" });
+        const row = h("div", { class: `td-task ${task.kind}` },
+          mark,
+          h("span", { class: "td-text", text: task.text }),
+          task.due ? h("span", { class: "td-due", text: task.due.slice(5) }) : null,
+          hand({
+            kind: "task",
+            title: task.text,
+            detail: [task.due ? `${t("Due")} ${task.due}` : "", task.kind === "note" ? t("From your notes") : ""].filter(Boolean).join(" · "),
+          }),
+        );
+        if (task.kind === "manual") {
+          mark.addEventListener("click", (e) => {
+            e.stopPropagation();
+            Tasks.toggle(Number(task.id));
+            render();
+          });
+        } else if (task.kind === "note") {
+          mark.addEventListener("click", (e) => {
+            e.stopPropagation();
+            void Bridge.notesToggleTodo(String(task.noteId), String(task.id)).then(() => readNotesTodos());
+            notesTodos = notesTodos.filter((x) => !(x.noteId === task.noteId && x.id === task.id));
+            todayFeed++;
+            render();
+          });
+        } else {
+          row.addEventListener("click", () => {
+            if (task.agentId) {
+              agentPick = task.agentId;
+              go("agents");
+            }
+          });
+        }
+        parts.push(row);
+      }
+      if (!todayAll && open.length > 3) parts.push(more(open.length - 3));
+    }
+    // Add a task: a title and an optional day, one line. It sits under the
+    // scrolling list with Ask, so a busy day never hides the way to add one.
+    const addTitle = h("input", {
+      class: "dk-input td-add",
+      placeholder: t("Add a task…"),
+      spellcheck: "false",
+    }) as HTMLInputElement;
+    const addDue = h("input", {
+      class: "dk-input td-add-due",
+      placeholder: t("Due"),
+      maxlength: "10",
+      spellcheck: "false",
+    }) as HTMLInputElement;
+    const add = () => {
+      const title = addTitle.value.trim();
+      if (!title) return;
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(addDue.value.trim()) ? addDue.value.trim() : undefined;
+      Tasks.add({ title, due });
+      addTitle.value = "";
+      addDue.value = "";
+      render();
+    };
+    const addBtn = h("button", { class: "td-add-go", title: t("Add a task…"), "aria-label": t("Add a task…"), text: "+" });
+    addBtn.addEventListener("click", add);
+    for (const field of [addTitle, addDue]) {
+      field.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") add();
+      });
+      field.addEventListener("mousedown", () => {
+        void Bridge.focusWindow(true);
+        window.setTimeout(() => field.focus(), 60);
+      });
+      field.addEventListener("blur", () => void Bridge.focusWindow(false));
+    }
+    // The add row lives under the scrolling list, not inside it: whatever the
+    // day brings, the way to note something down stays on screen.
+    const addRow = h("div", { class: "td-addrow" }, addTitle, addDue, addBtn);
+
+    // Unread: the notices, Gmail and classic Outlook, each one click from here.
+    const unread = model.unread;
+    if (unread.notices + unread.gmail + unread.outlook > 0) {
+      parts.push(sec(t("Unread")));
+      if (unread.notices > 0) {
+        const row = h("button", { class: "td-line" },
+          h("i", { class: "notif" }), h("span", { text: t("Notif") }),
+          h("span", { class: "td-dim", text: t("{n} unread", { n: unread.notices }) }),
+          h("div", { class: "grow" }));
+        row.addEventListener("click", () => go("notif"));
+        parts.push(row);
+      }
+      if (unread.gmail > 0) {
+        const mail = Gmail.status().newest[0];
+        const row = h("div", { class: "td-line" },
+          h("i", { class: "gmail" }), h("span", { text: "Gmail" }),
+          h("span", { class: "td-text", text: mail ? mail.subject : t("{n} unread", { n: unread.gmail }) }),
+          h("div", { class: "grow" }),
+          mail ? hand({ kind: "mail", title: mail.subject, detail: `${mail.from} · Gmail` }) : null);
+        row.addEventListener("click", () => {
+          actions.collapse();
+          void Bridge.openSettingsOn("general");
+        });
+        parts.push(row);
+      }
+      if (unread.outlook > 0) {
+        const row = h("button", { class: "td-line" },
+          h("i", { class: "outlook" }), h("span", { text: "Outlook" }),
+          h("span", { class: "td-dim", text: t("{0} unread", { 0: unread.outlook }) }),
+          h("div", { class: "grow" }));
+        row.addEventListener("click", () => {
+          actions.collapse();
+          void Bridge.openSettingsOn("mail");
+        });
+        parts.push(row);
+      }
+    }
+
+    // Ask: one small line that opens the command bar in Ask mode.
+    const ask = h("button", { class: "td-ask" }, svg(ICONS.bubbleRound, 12), h("span", { text: t("Ask Miku about your memory…") }));
+    ask.addEventListener("click", () => {
+      openMemoryAsk("");
+      actions.setView("memory");
+    });
+
+    // The footer: the add row and Ask, outside the scroll so they never leave.
+    const foot = h("div", { class: "td-foot" }, addRow, ask);
+
+    if (nothingNeedsYou(model) && !open.length) {
+      return h("div", { class: "td" }, head, say(t("Nothing needs you")), foot);
+    }
+    // The sections scroll vertically when the day is busy; the deck never
+    // widens, and the footer stays where it was.
+    return h("div", { class: "td" }, head, h("div", { class: "td-list" }, ...parts), foot);
   }
 
   function pcPage(): HTMLElement {
@@ -490,12 +792,21 @@ export function buildDeck(actions: ViewActions): ViewHost {
       : null;
 
     const where = task.sessionCwd ? task.sessionCwd.split(/[\\/]/).filter(Boolean).pop() ?? "" : "";
+    // The hand-offs the user started from Today, Mail or the Notetaker, as the
+    // sessions they are: their folder, their state and their last words.
+    const handoffs = handoffSessions.slice(0, 2);
+    const sessions = handoffs.length
+      ? h("div", { class: "ag-col hf-col" }, h("div", { class: "ag-sec", text: t("Sessions") }),
+        ...handoffs.map((s) => h("div", { class: `ag-tl hf ${s.status}` },
+          h("b", { text: statusLabel(s.status) }), `${folderName(s.project)}${outcomeOf(s) ? ` · ${outcomeOf(s)}` : ""}`)))
+      : null;
     return h("div", { class: "ag", style: `--ac:${task.color}` },
       chips,
       h("div", { class: "dk-head" }, h("div", { class: "dk-title", text: task.name.toUpperCase() }), h("div", { class: "dk-meta", text: where })),
       now,
       ...(out ? [out] : []),
       ...(todos || history ? [h("div", { class: todos && history ? "ag-cols" : "ag-cols one" }, ...(todos ? [todos] : []), ...(history ? [history] : []))] : []),
+      ...(sessions ? [sessions] : []),
     );
   }
 
@@ -975,6 +1286,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
       notices: NoticeHistory.list().length > 0,
       shelved: Shelf.files.length > 0,
       eventsToday: Calendar.todayCount() + Gcal.todayCount() > 0,
+      needsYou: State.tasks.some((x) => !x.isIntegration && ["approval", "question", "error"].includes(x.state)),
     });
   }
 
@@ -982,6 +1294,8 @@ export function buildDeck(actions: ViewActions): ViewHost {
    * returns to is taken back up as it stands (its listeners included) unless
    * something it draws from has changed since. */
   const pageCache = new Map<DeckPage, { el: HTMLElement; key: string }>();
+  /** The page whose tab was last brought into view (the strip scrolls). */
+  let shownTab: DeckPage | null = null;
 
   function render() {
     for (const [p, b] of tabs) {
@@ -989,6 +1303,12 @@ export function buildDeck(actions: ViewActions): ViewHost {
       // The Notif tab wears a dot while something is still unread; the
       // Calendar tab, while today holds an event of its own or Google's.
       b.classList.toggle("has-new", (p === "notif" && NoticeHistory.unreadCount() > 0) || (p === "calendar" && Calendar.todayCount() + Gcal.todayCount() > 0));
+    }
+    // Ten pages scroll sideways; the open one is always what the strip shows,
+    // however the page was chosen (a tab, the arrows, a notice, a Memory hit).
+    if (shownTab !== page) {
+      shownTab = page;
+      tabs.get(page)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     const key = pageKey(page);
     let entry = pageCache.get(page);
@@ -998,7 +1318,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
     // live in this render and in the tick, not in the key.
     const arriving = !entry || body.firstChild !== entry.el;
     if (!entry || !arriving || entry.key !== key) {
-      const built = { pc: pcPage, music: musicPage, focus: focusPage, weather: weatherPage, meeting: meetingPage, agents: agentsPage, notif: notifPage, shelf: shelfPage, calendar: calendarPage }[page]();
+      const built = { today: todayPage, pc: pcPage, music: musicPage, focus: focusPage, weather: weatherPage, meeting: meetingPage, agents: agentsPage, notif: notifPage, shelf: shelfPage, calendar: calendarPage }[page]();
       built.classList.add("dk-page");
       entry = { el: built, key };
       pageCache.set(page, entry);
@@ -1020,6 +1340,16 @@ export function buildDeck(actions: ViewActions): ViewHost {
   function pageKey(p: DeckPage): string {
     const lang = language();
     switch (p) {
+      case "today": {
+        // Everything the page draws: the agents and their lists, the calendar,
+        // the notices, the manual tasks, Gmail's snapshot and the notes' to-dos.
+        const agents = State.tasks
+          .filter((x) => !x.isIntegration)
+          .map((x) => `${x.id}:${x.state}:${agentLive(x.id).todos.map((todo) => todo.status).join(",")}`)
+          .join("|");
+        const unread = `${NoticeHistory.unreadCount()}:${Gmail.status().unread}:${Gmail.status().today}:${outlookUnread()}`;
+        return `today|${lang}|${agents}|${State.pendingApproval?.requestId ?? ""}|${Calendar.version()}|${Gcal.version()}|${NoticeHistory.version()}|${Tasks.version()}|${Gmail.version()}|${todayFeed}|${notesTodos.map((x) => `${x.noteId}:${x.id}`).join(",")}|${unread}|${todayAllKey(todayAll)}|${Math.floor(Date.now() / 60_000)}`;
+      }
       case "pc": return `pc|${lang}|${JSON.stringify(pc)}`;
       case "music": {
         const s = Spotify.state;
@@ -1036,7 +1366,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
         const task = tasks.find((x) => x.id === agentPick)
           ?? tasks.find((x) => x.state === "working" || x.state === "thinking" || x.state === "searching")
           ?? tasks[0];
-        return `agents|${lang}|${agentPick}|${JSON.stringify(tasks)}|${task ? JSON.stringify(agentLive(task.id)) : ""}`;
+        return `agents|${lang}|${agentPick}|${JSON.stringify(tasks)}|${task ? JSON.stringify(agentLive(task.id)) : ""}|${handoffSessions.map((s) => `${s.id}:${s.status}`).join(",")}`;
       }
       case "notif": return `notif|${lang}|${NoticeHistory.unreadCount()}|${NoticeHistory.getFilter()}|${[...unfolded].join()}|${NoticeHistory.isClearing()}|${State.settings.noticeRomanize !== false}|${NoticeHistory.version()}|${Math.floor(Date.now() / 60_000)}`;
       case "shelf": return `shelf|${lang}|${Shelf.filter}|${Shelf.clearing}|${Catch.layoutKey()}|${Catch.hovering}|${Catch.barShown}|${Catch.copyCount.done}|${Catch.copyCount.count}|${Shelf.version()}|${JSON.stringify(Catch.ghosts())}`;
@@ -1088,6 +1418,10 @@ export function buildDeck(actions: ViewActions): ViewHost {
   }
 
   const started = performance.now();
+  // A hand-off ending redraws the pages that list its sessions.
+  watchHandoff(() => {
+    if (page === "agents" || page === "today") void readHandoffSessions();
+  });
   let lastRender = 0;
   /** Whether the deck was on screen at the last sync (its opening is a change of this). */
   let shown = false;
@@ -1103,11 +1437,28 @@ export function buildDeck(actions: ViewActions): ViewHost {
         if (wanted) {
           page = wanted.page;
           if (wanted.agent) agentPick = wanted.agent;
+          // Memory opened a day: the calendar lands on it, its events showing.
+          if (wanted.date) {
+            const [year, month] = wanted.date.split("-").map(Number);
+            calDay = wanted.date;
+            calDayView = true;
+            if (year && month) {
+              calY = year;
+              calM = month - 1;
+            }
+          }
         } else if (agentsActive(State.tasks, (id) => agentLive(id).history.at(-1)?.at)) {
           page = "agents";
         }
         wanted = null;
         if (page === "shelf") void Shelf.refresh();
+        // Today's own feeds: the Notetaker's to-dos and the hand-off sessions.
+        if (page === "today") {
+          void readNotesTodos();
+          void readHandoffSessions();
+        } else if (page === "agents") {
+          void readHandoffSessions();
+        }
       }
       shown = want;
       if (want && pcTimer == null) {

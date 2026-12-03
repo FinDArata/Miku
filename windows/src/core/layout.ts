@@ -17,6 +17,8 @@ export type IslandViewName =
   | "result"
   | "note"
   | "settings"
+  | "memory"
+  | "handoff"
   | "greeting"
   | "recap"
   | "wardrobe"
@@ -92,6 +94,12 @@ export const VIEW_LAYOUTS: Record<IslandViewName, ViewLayout> = {
   result: { height: 160, botX: 52, botY: null, botDiameter: 44, agentMode: "column" },
   note: { height: 160, botX: 60, botY: null, botDiameter: 50, agentMode: "column" },
   settings: { height: 160, botX: 54, botY: null, botDiameter: 46, agentMode: "none" },
+  // The command bar (views/memory.ts): the search field, the filters, the
+  // grouped results and Ask's answer. The window's full height, like the deck.
+  memory: { height: 320, botX: 52, botY: null, botDiameter: 44, agentMode: "column" },
+  // The Hand-off sheet (views/handoff.ts): agent, folder, the editable prompt,
+  // the command preview and the runs. The window's full height, like the deck.
+  handoff: { height: 320, botX: 52, botY: null, botDiameter: 44, agentMode: "none" },
   greeting: { height: 150, botX: 320, botY: 90, botDiameter: 0, agentMode: "none" },
   // Mac: 160. The extra 24 hold the two lines with top agent, project, busiest
   // day, longest session, permissions and questions, which the Mac card leaves

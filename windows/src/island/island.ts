@@ -45,6 +45,7 @@ import { IslandStateMachine } from "./fsm";
 import { HANG_H, NOTICE_W, Notices } from "./notices";
 import type { WhatsNewRelease } from "../whats-new/whats-new";
 import { openDeckOn } from "../views/deck";
+import { openHandoff, watchHandoff } from "../core/handoff";
 import { refreshHookPills } from "./integrations";
 import { restoreAlertFocus } from "./hooks";
 import { DesktopLink } from "./desktop";
@@ -219,7 +220,8 @@ export class Island {
   private lastLoveTime = 0;
   private botHoverStart = { x: 0, y: 0 };
 
-  private lastSyncedView: IslandViewName | null = null;
+  /** Whether the open island holds the keyboard for a text view. */
+  private keyboardHeld = false;
 
   /** The launch greeting ended, or the island came out of hidden — two of the
    *  moments the Monday recap may open (see src/recap/recap.ts). */
@@ -557,6 +559,21 @@ export class Island {
     });
     this.root.append(this.wakeStrip, this.islandEl, this.notices.hangEl, this.notices.noticeEl);
     this.bodyEl.append(this.lyricsPill);
+    // The hub's Notetaker (or any other window) hands something over: the
+    // island opens its Hand-off sheet on that context.
+    void onEvent<{ kind?: string; title?: string; detail?: string }>("open-handoff", (payload) => {
+      if (!payload || typeof payload.title !== "string" || !payload.title.trim()) return;
+      const kind = payload.kind;
+      openHandoff({
+        kind: kind === "note" || kind === "mail" || kind === "memory" || kind === "event" ? kind : "task",
+        title: payload.title,
+        detail: typeof payload.detail === "string" ? payload.detail : undefined,
+      });
+      this.setView("handoff");
+    });
+    // A hand-off ends: the card offers its log, folder and result. The engine
+    // also writes the session to Memory, once.
+    watchHandoff((session) => this.notices?.handoffDone(session));
     this.applyGeometry();
   }
 
@@ -818,6 +835,10 @@ export class Island {
    *  It gives it back when it closes, or when the chat is left. */
   takeKeyboard() {
     void Bridge.focusWindow(true);
+    // A command bar or chat already on screen takes its field back too: the
+    // view may not have changed since the last time it was opened.
+    const view = this.views.get(State.view);
+    if (view?.focus) window.setTimeout(() => view.focus?.(), 120);
   }
 
   /** The desktop shortcut needs a desktop Mochi: none on GNOME's Wayland. */
@@ -2255,16 +2276,18 @@ export class Island {
       if (on) view.sync();
     }
 
-    // The chat is the only view with a text field, so it is the only time the
-    // island is allowed to take keyboard focus.
-    if (this.lastSyncedView !== State.view) {
-      const wasChat = this.lastSyncedView === "prompt";
-      this.lastSyncedView = State.view;
-      if (State.view === "prompt") {
-        void Bridge.focusWindow(true);
-        window.setTimeout(() => this.views.get("prompt")?.focus?.(), 120);
-      } else if (wasChat) {
-        void Bridge.focusWindow(false);
+    // The chat and the memory command bar are the views with a text field, so
+    // they are the only time the island is allowed to take keyboard focus.
+    // The check is on what is on screen now, not on the view changing: coming
+    // back to the same command bar (Esc, then Ctrl+Alt+K) takes it again.
+    const takesKeyboard = (v: IslandViewName) => v === "prompt" || v === "memory";
+    const wantsKeyboard = State.mode === "expanded" && takesKeyboard(State.view);
+    if (wantsKeyboard !== this.keyboardHeld) {
+      this.keyboardHeld = wantsKeyboard;
+      void Bridge.focusWindow(wantsKeyboard);
+      if (wantsKeyboard) {
+        const view = State.view;
+        window.setTimeout(() => this.views.get(view)?.focus?.(), 120);
       }
     }
 

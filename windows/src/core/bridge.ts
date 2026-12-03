@@ -44,6 +44,83 @@ export interface BootInfo {
   cursorPoll: boolean;
 }
 
+// ── Memory ────────────────────────────────────────────────────────────────────
+
+export type MemorySource = "notes" | "calendar" | "gcal" | "notices" | "mail" | "gmail" | "agent";
+
+/** What the island sends: one note, one event, one turn. */
+export interface MemoryDoc {
+  source: MemorySource;
+  sourceId: string;
+  title: string;
+  body: string;
+  /** Unix ms of what happened. */
+  at: number;
+  meta?: Record<string, unknown>;
+}
+
+/** One result. `snippet` has [[ and ]] around the matched words. */
+export interface MemoryHit {
+  id: string;
+  source: MemorySource;
+  sourceId: string;
+  title: string;
+  snippet: string;
+  at: number;
+  meta: Record<string, unknown>;
+}
+
+export interface MemoryStats {
+  total: number;
+  /** The file, its WAL and its shared-memory sidecar. */
+  bytes: number;
+  /** Unix ms of the last rebuild (0 before the first). */
+  lastIndex: number;
+  sources: { source: MemorySource; count: number }[];
+}
+
+/** Ask: the text when a provider answered, its hits, and why it could not. */
+export interface MemoryAnswer {
+  status: "ok" | "empty" | "noProvider" | "error";
+  text: string | null;
+  error: string | null;
+  hits: MemoryHit[];
+}
+
+/** handoff.rs: one agent a hand-off can run. */
+export interface HandoffAgentInfo {
+  id: string;
+  name: string;
+  installed: boolean;
+  /** The executable Rust found, or null. */
+  exe: string | null;
+}
+
+/** handoff.rs: one run, as the page shows it. */
+export interface HandoffSessionInfo {
+  id: string;
+  agent: string;
+  agentName: string;
+  project: string;
+  title: string;
+  prompt: string;
+  status: "queued" | "running" | "finished" | "error" | "cancelled";
+  startedAt: number;
+  endedAt: number | null;
+  result: string | null;
+  error: string | null;
+}
+
+/** notes_open_todos: one open to-do of the Notetaker. */
+export interface NoteTodoInfo {
+  noteId: string;
+  noteTitle: string;
+  id: string;
+  text: string;
+  due: string | null;
+  owner: string | null;
+}
+
 export const Bridge = {
   boot: () => call<BootInfo>("boot"),
   /** The system's languages as the webview sees them, for Rust's own texts (i18n.rs). */
@@ -410,6 +487,48 @@ export const Bridge = {
   updateInstall: () => call<void>("update_install"),
   /** The release's page on github.com. */
   updateOpenPage: () => call<void>("update_open_page"),
+
+  // ── Memory (src-tauri/src/memory) ─────────────────────────────────────────
+  /** Full-text search, newest-relevant first. `source` filters one source. */
+  memorySearch: (query: string, source?: string | null, limit?: number) =>
+    callOrThrow<MemoryHit[]>("memory_search", { query, source: source ?? null, limit: limit ?? 20 }),
+  memoryStats: () => callOrThrow<MemoryStats>("memory_stats"),
+  memoryClear: (source?: string | null) => callOrThrow<void>("memory_clear", { source: source ?? null }),
+  memoryRebuild: () => callOrThrow<MemoryStats>("memory_rebuild"),
+  /** Reindex what Rust already has, without lifting a Clear (a source switched on). */
+  memoryRefresh: () => callOrThrow<MemoryStats>("memory_refresh"),
+  /** The island's own sources (calendar, Google events, notices), in one go. */
+  memoryReplaceSource: (source: MemorySource, docs: MemoryDoc[]) =>
+    callOrThrow<void>("memory_replace_source", { source, docs }),
+  /** One finished agent turn. */
+  memoryPut: (doc: MemoryDoc) => callOrThrow<void>("memory_put", { doc }),
+  memoryRemove: (source: MemorySource, sourceId: string) =>
+    callOrThrow<void>("memory_remove", { source, sourceId }),
+  /** One-shot: the question, the eight sources, the answer. Never the chat. */
+  memoryAsk: (question: string) => callOrThrow<MemoryAnswer>("memory_ask", { question }),
+
+  // ── Hand-off (src-tauri/src/handoff.rs + core/handoff.ts) ──────────────────
+  /** The agents a hand-off can run; Claude Code for now, with its path when installed. */
+  handoffAgents: () => call<HandoffAgentInfo[]>("handoff_agents"),
+  /** The project folders of the last hand-offs, newest first. */
+  handoffRecents: () => call<string[]>("handoff_recents"),
+  /** Every session, newest first. */
+  handoffSessions: () => callOrThrow<HandoffSessionInfo[]>("handoff_sessions"),
+  /** Queues a run and returns it as queued. Nothing is approved by this call. */
+  handoffStart: (project: string, prompt: string) =>
+    callOrThrow<HandoffSessionInfo>("handoff_start", { project, prompt }),
+  /** A queued run never starts; a running one loses its whole process tree. */
+  handoffCancel: (id: string) => callOrThrow<void>("handoff_cancel", { id }),
+  /** `what` is "log" or "folder": shows it in the file manager. */
+  handoffReveal: (id: string, what: "log" | "folder") => call<void>("handoff_reveal", { id, what }),
+  /** Copies a finished run's answer to the clipboard. */
+  handoffCopyResult: (id: string) => call<boolean>("handoff_copy_result", { id }),
+  /** The hub's Notetaker hands a note over: the island opens its sheet. */
+  handoffFrom: (context: Record<string, unknown>) => call<void>("handoff_from", { context }),
+  /** The Notetaker's open to-dos, for the Today page. */
+  notesOpenTodos: () => call<NoteTodoInfo[]>("notes_open_todos"),
+  /** Ticks one of those to-dos (the Notetaker keeps the list). */
+  notesToggleTodo: (id: string, todo: string) => call<void>("notes_toggle_todo", { id, todo }),
 };
 
 export type SpotifyAction = "playPause" | "next" | "previous" | "seek" | "shuffle" | "repeat" | "volume";

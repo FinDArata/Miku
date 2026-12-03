@@ -140,6 +140,9 @@ pub struct Settings {
     /// up, "always" lets it through without asking. The key "*" covers every
     /// tool the map has nothing about; a missing entry asks, everywhere.
     pub approval_modes: BTreeMap<String, ToolMode>,
+    /// Memory: which sources the index keeps, by source id. Missing means on;
+    /// notes have no switch and are always indexed (memory/mod.rs).
+    pub memory_sources: BTreeMap<String, bool>,
     /// The dock (dock.rs): whether it lives at the bottom of the screen, and
     /// what is pinned to it. Off until the user turns it on.
     pub dock: crate::dock::DockPref,
@@ -234,6 +237,7 @@ impl Default for Settings {
             notice_romanize: true,
             notify_sounds: BTreeMap::new(),
             approval_modes: BTreeMap::new(),
+            memory_sources: BTreeMap::new(),
             dock: crate::dock::DockPref::default(),
         }
     }
@@ -672,6 +676,7 @@ mod tests {
   "noticeRomanize": false,
   "notifySounds": { "agent": "file", "line": "none" },
   "approvalModes": { "*": "always" },
+  "memorySources": {},
   "dock": { "shown": false, "pins": [] }
 }"##;
 
@@ -1104,6 +1109,7 @@ mod tests {
                 "noticeRomanize",
                 "notifySounds",
                 "approvalModes",
+                "memorySources",
                 "dock",
             ]
         );

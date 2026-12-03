@@ -2,6 +2,128 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.2.0",
+      "items": [
+        {
+          "icon": "eye",
+          "title": {
+            "en": "Memory, on this computer",
+            "zh-Hans": "记忆，就在这台电脑",
+            "hi": "यादें, इसी कंप्यूटर पर",
+            "es": "Memoria, en este equipo",
+            "ar": "ذاكرة على هذا الجهاز",
+            "fr": "La mémoire, sur cet ordinateur",
+            "bn": "স্মৃতি, এই কম্পিউটারেই",
+            "pt-BR": "Memória, neste computador",
+            "ru": "Память — на этом компьютере",
+            "id": "Memori, di komputer ini",
+            "de": "Erinnerung, auf diesem Rechner",
+            "tr": "Hafıza, bu bilgisayarda",
+            "ko": "기억은 이 컴퓨터에",
+            "ja": "記憶は、このパソコンの中",
+            "th": "ความจำ อยู่ในเครื่องนี้",
+            "zh-Hant": "記憶，就在這台電腦"
+          },
+          "detail": {
+            "en": "Notes, calendar, notices, mail and agent turns in one local index. Search it with Ctrl+Alt+K — no telemetry.",
+            "zh-Hans": "笔记、日历、通知、邮件和 agent 回合都进一个本地索引。按 Ctrl+Alt+K 搜索，无遥测。",
+            "hi": "नोट्स, कैलेंडर, सूचनाएँ, मेल और एजेंट टर्न एक स्थानीय इंडेक्स में। Ctrl+Alt+K से खोजें, कोई टेलीमेट्री नहीं।",
+            "es": "Notas, calendario, avisos, correo y agentes en un índice local. Búscalo con Ctrl+Alt+K, sin telemetría.",
+            "ar": "الملاحظات والتقويم والتنبيهات والبريد وأدوار الوكلاء في فهرس محلي. ابحث بـ Ctrl+Alt+K، بلا تتبع.",
+            "fr": "Notes, calendrier, notifications et mails dans un index local. Cherchez avec Ctrl+Alt+K, sans télémétrie.",
+            "bn": "নোট, ক্যালেন্ডার, বিজ্ঞপ্তি ও মেইল এক স্থানীয় ইনডেক্সে। Ctrl+Alt+K দিয়ে খুঁজুন, টেলিমেট্রি নেই।",
+            "pt-BR": "Notas, calendário, avisos, e-mails e agentes em um índice local. Busque com Ctrl+Alt+K, sem telemetria.",
+            "ru": "Заметки, календарь, уведомления, почта и агенты в локальном индексе. Поиск по Ctrl+Alt+K, без телеметрии.",
+            "id": "Catatan, kalender, notifikasi, email, dan agen dalam indeks lokal. Cari dengan Ctrl+Alt+K, tanpa telemetri.",
+            "de": "Notizen, Kalender, Hinweise, Mail und Agenten in einem lokalen Index. Suche mit Strg+Alt+K, ohne Telemetrie.",
+            "tr": "Notlar, takvim, bildirimler, posta ve ajan turları tek yerel dizinde. Ctrl+Alt+K ile arayın, telemetri yok.",
+            "ko": "노트, 캘린더, 알림, 메일, 에이전트 턴을 하나의 로컬 인덱스에. Ctrl+Alt+K로 검색, 텔레메트리 없음.",
+            "ja": "ノート、カレンダー、通知、メール、エージェントのターンをローカル索引に。Ctrl+Alt+K で検索、テレメトリなし。",
+            "th": "โน้ต ปฏิทิน การแจ้งเตือน อีเมล และเทิร์นของเอเจนต์ในดัชนีท้องถิ่น ค้นด้วย Ctrl+Alt+K ไม่มีเทเลเมทรี",
+            "zh-Hant": "筆記、行事曆、通知、郵件和 agent 回合都進一個本機索引。按 Ctrl+Alt+K 搜尋，無遙測。"
+          }
+        },
+        {
+          "icon": "chat",
+          "title": {
+            "en": "Ask Miku, with sources",
+            "zh-Hans": "问 Miku，带出处",
+            "hi": "Miku से पूछें, स्रोत के साथ",
+            "es": "Pregunta a Miku, con fuentes",
+            "ar": "اسأل Miku مع المصادر",
+            "fr": "Demandez à Miku, avec sources",
+            "bn": "Miku-কে জিজ্ঞাসা করুন, সূত্রসহ",
+            "pt-BR": "Pergunte à Miku, com fontes",
+            "ru": "Спросите Miku, со ссылками",
+            "id": "Tanya Miku, dengan sumber",
+            "de": "Frag Miku, mit Quellen",
+            "tr": "Miku'ya sor, kaynaklarıyla",
+            "ko": "Miku에게 물어보세요, 출처와 함께",
+            "ja": "Miku に聞く、出典つき",
+            "th": "ถาม Miku พร้อมแหล่งอ้างอิง",
+            "zh-Hant": "問 Miku，附出處"
+          },
+          "detail": {
+            "en": "Ask from the command bar: eight best memories, cited [1], [2]. Only what is shown is sent.",
+            "zh-Hans": "在命令栏提问：她用最相关的八条记忆作答，并标注 [1]、[2]。只发送给你看过的内容。",
+            "hi": "कमांड बार से पूछें: आठ सबसे अच्छी यादों से जवाब, [1], [2] के साथ। सिर्फ़ दिखाया हुआ ही भेजा जाता है।",
+            "es": "Pregunta desde la barra: responde con tus ocho mejores recuerdos y cita [1], [2]. Solo se envía lo que ves.",
+            "ar": "اسأل من شريط الأوامر: تجيب من أفضل ثماني ذكريات وتستشهد بـ [1]، [2]. لا يُرسل إلا ما تراه.",
+            "fr": "Depuis la barre : elle répond avec vos huit meilleurs souvenirs et cite [1], [2]. Seul l'affiché est envoyé.",
+            "bn": "কমান্ড বার থেকে জিজ্ঞাসা করুন: সেরা আটটি স্মৃতি থেকে উত্তর, [1], [2] উল্লেখসহ। শুধু দেখানো অংশ পাঠানো হয়।",
+            "pt-BR": "Pergunte pela barra: ela responde com suas oito melhores memórias e cita [1], [2]. Só o que aparece é enviado.",
+            "ru": "Спросите из строки: Miku ответит по восьми лучшим записям и сошлётся на [1], [2]. Уходит только показанное.",
+            "id": "Tanya dari bilah perintah: jawaban dari delapan memori terbaik, dengan [1], [2]. Hanya yang tampil dikirim.",
+            "de": "Frag aus der Leiste: sie antwortet aus acht Erinnerungen, zitiert [1], [2]. Nur Sichtbares wird gesendet.",
+            "tr": "Komut çubuğundan sor: en iyi sekiz anıdan yanıtlar, [1], [2] diye kaynak verir. Yalnızca görünen gönderilir.",
+            "ko": "명령 바에서 물으면 가장 잘 맞는 기억 여덟 개로 답하고 [1], [2]를 표시해요. 보이는 내용만 전송돼요.",
+            "ja": "コマンドバーから質問すると、上位八つの記憶から [1]、[2] と出典を示して答えます。送るのは画面の内容だけ。",
+            "th": "ถามจากแถบคำสั่ง: ตอบจากความจำแปดรายการที่ดีที่สุดและอ้าง [1], [2] ส่งเฉพาะสิ่งที่เห็น",
+            "zh-Hant": "在指令列提問：她用最相關的八條記憶作答，並標註 [1]、[2]。只傳送給你看過的內容。"
+          }
+        },
+        {
+          "icon": "checklist",
+          "title": {
+            "en": "Today, at a glance",
+            "zh-Hans": "今天，一眼看清",
+            "hi": "आज, एक नज़र में",
+            "es": "Hoy, de un vistazo",
+            "ar": "اليوم في لمحة",
+            "fr": "Aujourd'hui, d'un coup d'œil",
+            "bn": "আজ, এক নজরে",
+            "pt-BR": "Hoje, num relance",
+            "ru": "Сегодня — одним взглядом",
+            "id": "Hari ini, sekali lihat",
+            "de": "Heute auf einen Blick",
+            "tr": "Bugün, bir bakışta",
+            "ko": "오늘을 한눈에",
+            "ja": "今日をひと目で",
+            "th": "วันนี้ เห็นได้ในพริบตา",
+            "zh-Hant": "今天，一眼看清"
+          },
+          "detail": {
+            "en": "One page for what needs you, the next event, open tasks and unread mail — and a new task stays one line away.",
+            "zh-Hans": "一页装下需要你的事、下个日程、待办和未读邮件——新增任务始终只差一行。",
+            "hi": "एक पेज: आपकी ज़रूरत, अगला कार्यक्रम, खुले काम और अनपढ़े मेल — नया काम हमेशा एक पंक्ति दूर।",
+            "es": "Una página con lo que te necesita, el próximo evento, tareas y correo sin leer. Añadir una tarea sigue a mano.",
+            "ar": "صفحة واحدة لما يحتاجك والحدث التالي والمهام والبريد غير المقروء — وإضافة مهمة تبقى على بعد سطر.",
+            "fr": "Une page : ce qui vous attend, l'événement suivant, les tâches et les mails non lus — ajouter reste à portée.",
+            "bn": "এক পাতায় আপনার প্রয়োজন, পরের ইভেন্ট, খোলা কাজ ও অপঠিত মেইল — নতুন কাজ সবসময় এক লাইন দূরে।",
+            "pt-BR": "Uma página com o que precisa de você, o próximo evento, tarefas e e-mails não lidos — adicionar fica à mão.",
+            "ru": "Одна страница: что ждёт вас, следующее событие, задачи и непрочитанная почта — новая задача всегда под рукой.",
+            "id": "Satu halaman: yang butuh kamu, acara berikutnya, tugas terbuka, email baru — tambah tugas satu baris lagi.",
+            "de": "Eine Seite: was dich braucht, nächster Termin, offene Aufgaben und ungelesene Mail — neue Aufgabe bleibt nah.",
+            "tr": "Seni bekleyenler, sıradaki etkinlik, açık görevler ve yeni posta tek sayfada — yeni görev bir satır ötede.",
+            "ko": "필요한 일, 다음 일정, 할 일, 안 읽은 메일을 한 페이지에 — 새 할 일은 언제나 한 줄 거리에.",
+            "ja": "あなたを待つもの、次の予定、未完了のタスク、未読メールを一枚に。新しいタスクはいつも一行先。",
+            "th": "หน้าเดียวรวมสิ่งที่ต้องทำ นัดถัดไป งานค้าง และอีเมลยังไม่อ่าน — เพิ่มงานใหม่ได้ในบรรทัดเดียว",
+            "zh-Hant": "一頁裝下需要你的事、下個行程、待辦和未讀郵件——新增任務始終只差一行。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.1.15",
       "items": [
         {

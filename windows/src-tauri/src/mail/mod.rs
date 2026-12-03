@@ -190,6 +190,11 @@ pub async fn poll(app: &AppHandle) {
                 r.last_unread = listing.unread;
                 r.last = all.iter().take(r.shown).cloned().collect();
             }
+            // What the pill just displayed joins Memory's index: no second look
+            // at Outlook, and no body the user never saw. Off the async worker,
+            // so a busy index never delays the card.
+            let list = all.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || crate::memory::index_mail_messages(&list));
             if pill {
                 emit_card(app, true);
             }
@@ -279,7 +284,22 @@ pub struct Detail {
 
 async fn detail(m: &Message, limit: usize) -> Option<Detail> {
     let v = outlook::run(outlook::detail_script(&m.entry_id, &m.store_id, limit), TIMEOUT).await.ok()?;
-    serde_json::from_value(v).ok()
+    let detail: Detail = serde_json::from_value(v).ok()?;
+    // Miku has read this message's text: the preview can be searched without
+    // Outlook or another run. The body itself stays where it was. Off the async
+    // worker: a SQLite write never holds up the reply.
+    if !detail.text.trim().is_empty() {
+        let message = m.clone();
+        let text = detail.text.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || crate::memory::index_mail_text(&message, &text));
+    }
+    Some(detail)
+}
+
+/// The messages the pill last read, for Memory's rebuild: a scan of what Miku
+/// already has, not a new fetch.
+pub fn memory_messages() -> Vec<Message> {
+    rt().last.clone()
 }
 
 // ── The pill's commands ──────────────────────────────────────────────────────
@@ -308,6 +328,9 @@ pub async fn mail_search(query: String, filter: Filter) -> Result<Vec<Message>, 
     let mut list = serde_json::from_value::<outlook::Listing>(v).unwrap_or_default().messages;
     list.sort_by(|a, b| b.date.cmp(&a.date));
     list.truncate(MAX_SHOWN);
+    // The search showed them to Miku, so they are hers to remember.
+    let index = list.clone();
+    let _ = tauri::async_runtime::spawn_blocking(move || crate::memory::index_mail_messages(&index));
     Ok(list)
 }
 

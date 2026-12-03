@@ -13,6 +13,7 @@
 // replays as news — new mail is a higher UID than the mark (UIDs only grow),
 // however old the unread above it is.
 
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -31,12 +32,48 @@ const HOST: &str = "imap.gmail.com";
 const POLL: Duration = Duration::from_secs(60);
 /// The envelopes a look carries at most — a card reads a headline.
 const SAMPLES: usize = 6;
+/// The most envelopes Memory keeps from the looks so far, for a rebuild.
+const KEPT: usize = 200;
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct GmailMail {
     pub from: String,
     pub subject: String,
+    /// The IMAP UID: stable, and only grows. Memory's source id, never sent.
+    #[serde(skip)]
+    pub(crate) uid: u32,
+    /// The Date header, in Unix ms (now when it is missing or unreadable).
+    #[serde(skip)]
+    pub(crate) at: i64,
+}
+
+/// Every envelope a look has seen, so a rebuild can reindex Gmail without
+/// knocking on Google again. Headers only: no body is ever here.
+fn recent() -> &'static Mutex<Vec<GmailMail>> {
+    static RECENT: OnceLock<Mutex<Vec<GmailMail>>> = OnceLock::new();
+    RECENT.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+fn remember(mails: &[GmailMail]) {
+    let mut kept = recent().lock().unwrap_or_else(PoisonError::into_inner);
+    for mail in mails {
+        if let Some(existing) = kept.iter_mut().find(|m| m.uid == mail.uid) {
+            *existing = mail.clone();
+        } else {
+            kept.push(mail.clone());
+        }
+    }
+    if kept.len() > KEPT {
+        kept.sort_by_key(|m| m.uid);
+        let drop = kept.len() - KEPT;
+        kept.drain(..drop);
+    }
+}
+
+/// What Memory can reindex after a rebuild.
+pub fn memory_headers() -> Vec<GmailMail> {
+    recent().lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 #[derive(Serialize, Clone)]
@@ -80,6 +117,11 @@ fn fetch() -> Result<GmailCheck, String> {
     let mut session = client.login(&user, &pass).map_err(|(e, _)| login_error(&e.to_string()))?;
     let out = look(&mut session);
     let _ = session.logout();
+    if let Ok(check) = &out {
+        // Only what this look already fetched: headers, remembered for Memory.
+        remember(&check.newest);
+        crate::memory::index_gmail_headers(&check.newest);
+    }
     out
 }
 
@@ -113,9 +155,15 @@ fn look(session: &mut imap::Session<native_tls::TlsStream<std::net::TcpStream>>)
         for f in fetches.iter() {
             if let Some(header) = f.header() {
                 let text = String::from_utf8_lossy(header);
+                let at = header_value(&text, "DATE")
+                    .and_then(|value| chrono::DateTime::parse_from_rfc2822(value.trim()).ok())
+                    .map(|d| d.timestamp_millis())
+                    .unwrap_or_else(|| crate::flow::store::now_ms() as i64);
                 newest.push(GmailMail {
                     from: header_from(&text).unwrap_or_default(),
                     subject: header_subject(&text).unwrap_or_default(),
+                    uid: f.uid.unwrap_or(0),
+                    at,
                 });
             }
         }

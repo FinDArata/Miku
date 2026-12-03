@@ -132,6 +132,13 @@ pub fn reveal_folder(path: &str) {
     let _ = Command::new("explorer").arg(path).spawn();
 }
 
+/// Cancels a Hand-off: the tool and every child it started go down together.
+/// `pid` is always a child Miku itself spawned (handoff.rs), never one a page
+/// names; taskkill takes it as a separate argument.
+pub fn kill_process_tree(pid: u32) {
+    let _ = no_console(Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"])).spawn();
+}
+
 /// The Start-menu roots, asked from Windows itself: known folders are the
 /// documented way to find them (and follow the OS's own redirection), so
 /// nothing here starts from an environment variable anyone could have set.
@@ -522,6 +529,16 @@ pub fn set_activating(win: &WebviewWindow, activating: bool) {
             ex | WS_EX_NOACTIVATE.0 as isize
         };
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+    }
+}
+
+/// Takes the foreground for one of Miku's own windows. The command bar and the
+/// chat need the keyboard right after a global shortcut, and Windows refuses
+/// SetForegroundWindow to a background process without its thread attached to
+/// the foreground thread (bring_forward does that).
+pub fn bring_to_foreground(win: &WebviewWindow) {
+    if let Some(hwnd) = hwnd_of(win) {
+        let _ = bring_forward(hwnd.0 as isize);
     }
 }
 

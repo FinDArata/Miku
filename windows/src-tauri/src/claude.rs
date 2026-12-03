@@ -178,6 +178,17 @@ pub async fn send(
     Ok(ChatReply { text })
 }
 
+/// The Messages API body of a tool-free one-shot: no `tools` at all, so the
+/// model has no web search and nothing else to reach for (Ask's path).
+fn tool_free_body(model: &str, system: &str, user: &str, max_tokens: u32) -> Value {
+    json!({
+        "model": model,
+        "max_tokens": max_tokens,
+        "system": system,
+        "messages": [{ "role": "user", "content": user }],
+    })
+}
+
 /// One question, one answer, no history: the dictation clean-up and the notes
 /// of a call. The text of the answer, or why there is none.
 pub async fn complete(model: &str, system: &str, user: &str, max_tokens: u32, timeout: Duration) -> Result<String, String> {
@@ -189,12 +200,7 @@ pub async fn complete(model: &str, system: &str, user: &str, max_tokens: u32, ti
         return claude_code::ask(&request).await;
     };
     let endpoint = endpoint()?;
-    let body = json!({
-        "model": model,
-        "max_tokens": max_tokens,
-        "system": system,
-        "messages": [{ "role": "user", "content": user }],
-    });
+    let body = tool_free_body(model, system, user, max_tokens);
     let response = call_with_timeout(&endpoint, &key, &body, timeout).await?;
     let text: String = response["content"]
         .as_array()
@@ -356,6 +362,17 @@ mod tests {
             .unwrap_or_else(|_| panic!("Sonnet 5.5 synthetic request failed"));
         assert_eq!(reply.trim(), "OK");
         println!("Sonnet 5.5 returned the expected synthetic reply");
+    }
+
+    #[test]
+    fn ask_body_has_no_tools_and_no_web_search() {
+        let body = tool_free_body("claude-x", "system rules", "sources and question", 1024);
+        assert!(body.get("tools").is_none(), "a tool (web_search included) would let the model leave memory");
+        assert_eq!(body["system"], json!("system rules"));
+        assert_eq!(body["messages"][0]["content"], json!("sources and question"));
+        assert_eq!(body["max_tokens"], json!(1024));
+        // The chat's own body, for contrast, still carries web search.
+        assert!(request_body("claude-x", "s", &[], &json!({"role":"user","content":"hi"})).get("tools").is_some());
     }
 
     #[test]

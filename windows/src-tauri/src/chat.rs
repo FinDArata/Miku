@@ -227,6 +227,33 @@ pub async fn send(
     Err(format!("Unknown chat provider: {provider}"))
 }
 
+/// One shot for Ask: the provider answers the numbered sources as a single
+/// prompt. No Chat is involved, so no history is read or written; nothing
+/// streams, so no `chat-delta` can reach the chat view; and every provider is
+/// asked with tools and web off (claude.rs `complete`, the CLI's no-web flags,
+/// or a body with no tools at all).
+pub async fn memory_once(
+    settings: &Settings,
+    system: &str,
+    prompt: &str,
+) -> Result<String, String> {
+    let provider = settings.chat_provider.as_str();
+    let model = model_for(settings, provider);
+    if cli_relay::uses_subscription(settings, provider) {
+        return cli_relay::send_once(provider, &model, system, prompt).await;
+    }
+    if provider.is_empty() || provider == ANTHROPIC {
+        return claude::complete(&model, system, prompt, 1024, std::time::Duration::from_secs(90)).await;
+    }
+    if let Some(p) = openai_compat::provider(provider) {
+        return openai_compat::send_once(p, &model, system, prompt).await;
+    }
+    if let Some(server) = local_chat::server(settings, provider) {
+        return local_chat::ask_once(&server, &model, system, prompt).await;
+    }
+    Err(format!("Unknown chat provider: {provider}"))
+}
+
 /// The models `provider` offers. Asked only when the user opens the picker on
 /// that provider, and only once it has a key (or, for a local server, an
 /// address): nothing is sent anywhere before that.

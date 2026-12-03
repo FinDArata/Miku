@@ -300,6 +300,20 @@ pub fn reveal_folder(path: &str) {
     let _ = no_console(&mut cmd).spawn();
 }
 
+/// Cancels a Hand-off: the tool and every child it started go down together
+/// (claude_code::spawn_folder puts it in a process group of its own). `pid` is
+/// always a child Miku itself spawned, never one a page names.
+pub fn kill_process_tree(pid: u32) {
+    let group = format!("-{pid}");
+    let mut group_cmd = Command::new("kill");
+    group_cmd.args(["-KILL", &group]);
+    let _ = no_console(&mut group_cmd).spawn();
+    // A child that somehow has no group of its own still goes.
+    let mut direct = Command::new("kill");
+    direct.args(["-KILL", &pid.to_string()]);
+    let _ = no_console(&mut direct).spawn();
+}
+
 /// Opens a file with the desktop's default app for it.
 pub fn open_path(path: &std::path::Path) {
     let mut cmd = Command::new("xdg-open");
@@ -662,6 +676,12 @@ pub fn set_activating(win: &WebviewWindow, activating: bool) {
         let mode = if activating { layer::KEYBOARD_ON_DEMAND } else { layer::KEYBOARD_NONE };
         unsafe { layer::gtk_layer_set_keyboard_mode(gtk_window_ptr(&gw), mode) };
     }
+}
+
+/// Linux takes the focus with set_focus; the layer surface's keyboard mode was
+/// already switched by set_activating.
+pub fn bring_to_foreground(win: &WebviewWindow) {
+    let _ = win.set_focus();
 }
 
 /// Only this rectangle (window-logical pixels) takes the mouse; `None` means

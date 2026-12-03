@@ -29,6 +29,7 @@ import { ensureJapaneseTokenizer, languageOfLines, romanizeMixed, scriptOf } fro
 import { language, t, tn } from "../i18n/i18n";
 import { ctx2d } from "../core/canvas";
 import * as NoticeHistory from "./history";
+import { folderName, outcomeOf, statusLabel, type HandoffSession } from "../core/handoff";
 import { Updates } from "./update";
 import { percent } from "../core/update";
 import { WHATS_NEW_ICONS } from "../whats-new/icons";
@@ -581,6 +582,43 @@ export class Notices {
       h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: `✓ ${t("finished")}` })),
       h("div", { class: "nt-msg nt-dim", text: step }),
       h("div", { class: "nt-acts" }, view, later),
+    ]);
+  }
+
+  /**
+   * A hand-off the island started has ended: its own card, with the log, the
+   * folder and the result one click away. A cancelled run is recorded on the
+   * Notif page only — the user pressed Cancel, so nothing needs saying.
+   */
+  handoffDone(session: HandoffSession) {
+    const done = session.status === "finished";
+    const text = outcomeOf(session) || statusLabel(session.status);
+    const where = folderName(session.project);
+    void NoticeHistory.add({
+      kind: "agent", app: "handoff", color: done ? "#5fd37a" : "#e8456c",
+      label: session.agentName, who: statusLabel(session.status), text: `${where} · ${text}`,
+    });
+    if (session.status === "cancelled") return;
+    const log = h("button", { class: "nt-btn s", text: t("Open log") });
+    log.addEventListener("click", () => {
+      void Bridge.handoffReveal(session.id, "log");
+      this.close();
+    });
+    const folder = h("button", { class: "nt-btn s", text: t("Open folder") });
+    folder.addEventListener("click", () => {
+      void Bridge.handoffReveal(session.id, "folder");
+      this.close();
+    });
+    const copy = h("button", { class: "nt-btn s", text: t("Copy result") });
+    copy.addEventListener("click", () => void Bridge.handoffCopyResult(session.id));
+    const later = h("button", { class: "nt-btn s", text: t("Later") });
+    later.addEventListener("click", () => this.close());
+    this.open(done ? "#39c5bb" : "#e8457c", done ? "finished" : "error", [
+      h("div", { class: "nt-who" },
+        h("span", { class: "nt-name", text: `${done ? "✓" : "✗"} ${session.agentName}` }),
+        h("span", { text: ` · ${where}` })),
+      h("div", { class: "nt-msg nt-dim", text }),
+      h("div", { class: "nt-acts" }, log, folder, copy, later),
     ]);
   }
 

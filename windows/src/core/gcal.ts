@@ -26,11 +26,12 @@ const KEY = "miku.calendar.gcal";
 /** The feed is asked again after this long: Google's own advice for iCal. */
 const STALE_MS = 30 * 60 * 1000;
 
+/** Unix ms of the last successful fetch; 0 while there is none. Declared
+ * before `entries`, because load() writes it while the module initialises. */
+let fetchedAt = 0;
 let entries: GcalEntry[] = load();
 /** Rises when what the Calendar page draws changed (deck pageKey). */
 let changes = 0;
-/** Unix ms of the last successful fetch; 0 while there is none. */
-let fetchedAt = 0;
 /** Whether a calendar address is set, as the last refresh saw it. */
 let isPresent: boolean | null = null;
 /** Why the last fetch failed, once there is an address to show. */
@@ -99,6 +100,11 @@ export function error(): string | null {
 /** The day's events, in time order. */
 export function of(date: string): GcalEntry[] {
   return entries.filter((e) => e.date === date).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+}
+
+/** Every event the last fetch brought, for Memory's index. */
+export function all(): GcalEntry[] {
+  return [...entries].sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
 }
 
 /** The days of this month that hold at least one Google event ("YYYY-MM-DD"). */

@@ -151,6 +151,35 @@ fn status_error(p: &Provider, status: u16, detail: &str) -> String {
     }
 }
 
+/// One tool-free answer for Ask: no history, no tools of any kind (the
+/// OpenAI-compatible wire format has none here), no web, and the answer is
+/// not recorded in any chat.
+pub async fn send_once(p: &'static Provider, model: &str, system: &str, prompt: &str) -> Result<String, String> {
+    let key = secrets::get(p.key).ok_or_else(|| tf("{name} API key missing. Add it in Settings.", &[("name", p.name)]))?;
+    if model.is_empty() {
+        return Err(tf("Pick a {name} model above the chat box.", &[("name", p.name)]));
+    }
+    let user = json!({ "role": "user", "content": prompt });
+    let body = request_body(p, model, system, &[], &user);
+    let endpoint = url(p, "chat/completions")?;
+    let response = net::client(&endpoint)
+        .post(endpoint)
+        .timeout(Duration::from_secs(90))
+        .bearer_auth(&key)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| tf("Network error: {error}", &[("error", &e.to_string())]))?;
+    let status = response.status();
+    if !status.is_success() {
+        let body = net::read_capped(response, net::MAX_ERROR_BODY).await.unwrap_or_default();
+        return Err(status_error(p, status.as_u16(), &net::error_detail(&body)));
+    }
+    let bytes = net::read_capped(response, net::MAX_BODY).await?;
+    let json: Value = serde_json::from_slice(&bytes).map_err(|e| tf("Bad API response: {error}", &[("error", &e.to_string())]))?;
+    reply_text(p, &json)
+}
+
 /// One chat turn with a cloud provider.
 pub async fn send(
     chat: &Chat,
@@ -298,6 +327,16 @@ mod tests {
 
     fn p(id: &str) -> &'static Provider {
         provider(id).unwrap()
+    }
+
+    #[test]
+    fn ask_body_has_no_tools_of_any_kind() {
+        let body = request_body(p("openai"), "gpt-x", "system rules", &[], &json!({ "role": "user", "content": "sources and question" }));
+        assert!(body.get("tools").is_none());
+        assert!(body.get("tool_choice").is_none());
+        assert_eq!(body["messages"][0]["role"], json!("system"));
+        assert_eq!(body["messages"][0]["content"], json!("system rules"));
+        assert_eq!(body["messages"].as_array().unwrap().len(), 2, "no history");
     }
 
     #[test]

@@ -100,6 +100,76 @@ pub async fn ask(request: &Request<'_>) -> Result<String, String> {
     })
 }
 
+/// Sets a Hand-off run on the fixed argument list: `claude -p`, JSON output,
+/// the default permission mode (a tool that needs an answer asks through the
+/// user's own hooks, never here), the prompt on stdin and the session's log
+/// files on stdout and stderr. `bin` is only prepended to PATH so the tool
+/// finds its own Node. Nothing here is built from what the user typed.
+fn configure_folder_run(
+    cmd: &mut std::process::Command,
+    bin: Option<&Path>,
+    folder: &Path,
+    out: &Path,
+    err: &Path,
+) -> std::io::Result<()> {
+    let fixed: Vec<OsString> = ["-p", "--output-format", "json", "--permission-mode", "default"]
+        .iter()
+        .map(OsString::from)
+        .collect();
+    cmd.args(&fixed)
+        .current_dir(folder)
+        .env_remove("CLAUDECODE")
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::from(std::fs::File::create(out)?))
+        .stderr(Stdio::from(std::fs::File::create(err)?));
+    if let Some(dir) = bin {
+        let mut dirs = vec![dir.to_path_buf()];
+        if let Some(path) = std::env::var_os("PATH") {
+            dirs.extend(std::env::split_paths(&path));
+        }
+        if let Ok(joined) = std::env::join_paths(dirs) {
+            cmd.env("PATH", joined);
+        }
+    }
+    // Its own process group, so Cancel can take the whole tree down.
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    platform::no_console(cmd);
+    Ok(())
+}
+
+/// One Hand-off run (handoff.rs): `claude -p` in the user's own project folder,
+/// its output going straight to the session's log files. The program name and
+/// the argument list are fixed literals — no shell, no interpolation — so
+/// nothing the user typed is ever parsed as a command.
+pub fn spawn_folder(bin: Option<&Path>, folder: &Path, out: &Path, err: &Path) -> std::io::Result<std::process::Child> {
+    #[cfg(windows)]
+    {
+        let mut first = std::process::Command::new("claude");
+        configure_folder_run(&mut first, bin, folder, out, err)?;
+        // npm installs the tool as a `.cmd` shim; std runs those through
+        // cmd.exe with the arguments escaped, and nothing here is dynamic.
+        match first.spawn() {
+            Ok(child) => Ok(child),
+            Err(_) => {
+                let mut shim = std::process::Command::new("claude.cmd");
+                configure_folder_run(&mut shim, bin, folder, out, err)?;
+                shim.spawn()
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let mut cmd = std::process::Command::new("claude");
+        configure_folder_run(&mut cmd, bin, folder, out, err)?;
+        cmd.spawn()
+    }
+}
+
 fn args(request: &Request<'_>) -> Vec<OsString> {
     let mut out: Vec<OsString> = [
         "-p",

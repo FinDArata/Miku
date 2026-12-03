@@ -9,6 +9,8 @@ import { State, type AgentTask } from "../core/state";
 import type { IslandViewName, Tone } from "../core/layout";
 import type { Sulk } from "../mochi/engine";
 import { buildPrompt } from "./chat";
+import { buildMemory } from "./memory";
+import { buildHandoff } from "./handoff";
 import { pillDefinition } from "../core/pills";
 import { buildPlanPill, claudePillVisible, codexPillVisible, refreshCodexPlanUsage } from "./usage";
 import { lastTextStep } from "../core/diff";
@@ -483,6 +485,8 @@ export function buildViews(
   map.set("note", buildNote());
   map.set("settings", buildSettings(actions));
   map.set("prompt", buildPrompt(onChatHeightChange));
+  map.set("memory", buildMemory(actions));
+  map.set("handoff", buildHandoff(actions));
   map.set("recap", buildRecap(actions));
   map.set("wardrobe", buildWardrobe(actions));
   map.set("update", buildUpdate());

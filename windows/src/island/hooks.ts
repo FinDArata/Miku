@@ -16,7 +16,7 @@ import type { Island } from "./island";
 import { parseClaudePlan, restorePlanUsage } from "../core/plan";
 import { setClaudePlanUsage, storedClaudePlanUsage } from "../views/usage";
 import { N_, t } from "../i18n/i18n";
-import { stepFinished, stepStarted, todosFrom, turnStarted } from "../core/agent-live";
+import { stepFinished, stepStarted, todosFrom, turnStarted, agentLive } from "../core/agent-live";
 
 const CLAUDE_ID = "integration_claude";
 const CURSOR_ID = "agent_cursor";
@@ -69,6 +69,63 @@ export function dropPendingCard(island: Island): void {
 
 /** The return to idle that Stop arms, per pill, so the next turn can cancel it. */
 const stopTimers = new Map<string, number>();
+
+/**
+ * What each session's last prompt was, for Memory: one document per finished
+ * turn, with the prompt, the answer, the to-dos and the last steps — never the
+ * raw log.
+ */
+interface TurnNote {
+  prompt: string;
+  at: number;
+  project: string;
+}
+const turnNotes = new Map<string, TurnNote>();
+
+const turnKey = (agentId: string, sessionId: string) => `${agentId}:${sessionId}`;
+
+/** A new prompt starts a turn: the previous one's note is no longer this one. */
+function rememberPrompt(agentId: string, sessionId: string, prompt: string, project: string) {
+  turnNotes.set(turnKey(agentId, sessionId), { prompt: prompt.slice(0, 500), at: Date.now(), project });
+}
+
+/**
+ * The turn is over: one document for Memory, from what the island already
+ * shows (agent, project, prompt, final answer, the task list and the last
+ * steps). The raw log is never indexed.
+ */
+function rememberTurn(agentId: string, sessionId: string, finalText: string, cwd: string) {
+  const key = turnKey(agentId, sessionId);
+  const note = turnNotes.get(key);
+  turnNotes.delete(key);
+  const task = State.tasks.find((x) => x.id === agentId);
+  const live = agentLive(agentId);
+  const project = note?.project || (cwd ? lastPathComponent(cwd) : "");
+  const todos = live.todos
+    .map((todo) => `- [${todo.status === "completed" ? "x" : " "}] ${todo.content}`)
+    .join("\n");
+  const steps = (task?.steps ?? []).slice(-6).map((step) => `- ${step}`).join("\n");
+  const body = [
+    `Agent: ${task?.name ?? agentId}`,
+    project ? `Project: ${project}` : "",
+    note?.prompt ? `Prompt: ${note.prompt}` : "",
+    finalText ? `Result: ${finalText.slice(0, 1500)}` : "",
+    todos ? `To do:\n${todos}` : "",
+    steps ? `Last steps:\n${steps}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  if (body.trim().length < 20) return;
+  const at = note?.at ?? Date.now();
+  void Bridge.memoryPut({
+    source: "agent",
+    sourceId: `${agentId}:${sessionId || "no-session"}:${at}`,
+    title: `${task?.name ?? agentId}${project ? ` · ${project}` : ""}`,
+    body,
+    at,
+    meta: { agent: agentId, project, session: sessionId },
+  }).catch((err) => console.error("[miku] agent turn not indexed", err));
+}
 
 function cancelStopTimer(id: string): boolean {
   const timer = stopTimers.get(id);
@@ -439,6 +496,7 @@ function handleHook(island: Island, payload: HookPayload) {
       // The field is `prompt`; reading `message` meant this step was always blank.
       const asked = payload.prompt ?? payload.message;
       if (asked) State.appendStep(agentId, asked.slice(0, 60));
+      rememberPrompt(agentId, sessionId, asked ?? "", cwd ? projectName : "");
       turnStarted(agentId);
       surface("overview", false);
       break;
@@ -516,6 +574,8 @@ function handleHook(island: Island, payload: HookPayload) {
         const t = State.tasks.find((x) => x.id === agentId);
         if (t) t.finalLine = finalText;
       }
+      // The turn is over: one searchable document, not the raw transcript.
+      rememberTurn(agentId, sessionId, finalText, cwd);
       Sound.notify("agent", agentVoice(validAgent));
       // A card waiting for an answer is never covered by another alert.
       if (showsAlert(agentId, focused)) surface("finished", true);

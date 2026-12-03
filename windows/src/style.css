@@ -1709,6 +1709,300 @@ input[type="range"]::-webkit-slider-thumb {
   50% { transform: scale(1.2); }
 }
 
+/* ── The command bar (views/memory.ts) ──────────────────────────────────── */
+
+.memory-card {
+  overflow: hidden;
+}
+
+.memory-body {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 12px 84px;
+}
+
+.memory-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--miku-line);
+}
+
+.memory-bar svg {
+  flex: none;
+  fill: var(--dim);
+}
+
+.memory-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 12.5px var(--font);
+}
+
+.memory-input::placeholder {
+  color: var(--dim-3);
+}
+
+.memory-ask {
+  flex: none;
+  border: 1px solid var(--miku-line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--miku-bright);
+  font: 600 11px var(--font);
+  cursor: pointer;
+  transition: background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.memory-ask:hover,
+.memory-ask.on {
+  background: var(--miku-tint);
+}
+
+.memory-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.memory-chip {
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dim);
+  font: 500 10.5px var(--font);
+  cursor: pointer;
+}
+
+.memory-chip.on {
+  background: var(--miku-tint);
+  border-color: var(--miku-line);
+  color: var(--miku-bright);
+}
+
+.memory-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 14px;
+  color: var(--dim);
+  font: 400 11px var(--font);
+}
+
+.memory-spinner {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--miku-line);
+  border-top-color: var(--miku-bright);
+  animation: memory-spin 0.8s linear infinite;
+}
+
+@keyframes memory-spin {
+  to { transform: rotate(360deg); }
+}
+
+.memory-error {
+  color: var(--red-text);
+  font: 400 11px var(--font);
+}
+
+.memory-note {
+  color: var(--dim);
+  font: 400 11.5px var(--font);
+}
+
+.memory-link {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--miku-bright);
+  font: 500 11px var(--font);
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.memory-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 2px;
+}
+
+.memory-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 2px;
+}
+
+.memory-label {
+  color: var(--dim-3);
+  font: 600 9.5px var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.memory-count {
+  color: var(--dim-4);
+  font: 500 9.5px var(--font);
+}
+
+.memory-hit {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.memory-hit.on,
+.memory-hit:hover {
+  background: var(--miku-tint);
+}
+
+.memory-badge {
+  flex: none;
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: var(--miku-tint);
+  color: var(--miku-bright);
+  font: 600 9.5px var(--font);
+  white-space: nowrap;
+}
+
+.memory-hit-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.memory-title {
+  color: var(--ink);
+  font: 600 11.5px var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.memory-snippet {
+  color: var(--dim);
+  font: 400 10.5px var(--font);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.memory-snippet mark {
+  background: transparent;
+  color: var(--miku-bright);
+  font-weight: 600;
+}
+
+.memory-date {
+  flex: none;
+  color: var(--dim-4);
+  font: 400 10px var(--font);
+  padding-top: 1px;
+}
+
+.memory-answer:empty {
+  display: none;
+}
+
+.memory-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46%;
+  overflow-y: auto;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.memory-reply {
+  color: var(--ink-2);
+  font: 400 11.5px var(--font);
+  line-height: 1.45;
+}
+
+.memory-reply .md-p {
+  margin: 0 0 5px;
+}
+
+.memory-source-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.memory-source-card {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 7px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.memory-source-card:hover {
+  background: var(--miku-tint);
+  border-color: var(--miku-line);
+}
+
+.memory-cite {
+  flex: none;
+  color: var(--miku-bright);
+  font: 700 10.5px var(--mono);
+}
+
+.memory-source-title {
+  color: var(--ink-2);
+  font: 600 10.5px var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-spinner {
+    animation: none;
+    border-top-color: var(--miku-line);
+  }
+}
+
 /* ── Provider and model switcher (PromptView's model button) ─────────────── */
 
 .model-row {
@@ -4262,7 +4556,8 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
   background: transparent;
   color: #8fa3b8;
   font: 600 11px var(--font);
-  /* Eight pages and the three buttons must fit the deck's 500 px, Close included. */
+  /* Ten pages and the three buttons must fit the deck's 500 px: the strip
+     scrolls sideways, Close always stays put. */
   letter-spacing: 0;
   padding: 4px 5px;
   border-radius: 999px;
@@ -5158,3 +5453,153 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 .cal-link-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-height: 16px; }
 .cal-ghint { font: 11px var(--font); color: var(--dim, #8fa3b8); }
 .cal-gerr { font: 11px var(--font); color: var(--red-text, #ff8d97); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ══ Today (views/deck.ts) ══════════════════════════════════════════════════
+   The deck's first page: what needs you, the next event, the open tasks, the
+   unread and Ask — one screen, no scroll, no stray card. Accents go through
+   --miku so Classic, Snow and Sakura all read right; surfaces are the deck's
+   own stage tokens. */
+.td { display: flex; flex-direction: column; gap: 3px; min-width: 0; height: 100%; }
+.td-list { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.td-sec {
+  display: flex; align-items: center; gap: 6px; margin-top: 2px;
+  font: 800 9.5px var(--font); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--miku);
+}
+.td-sec b { font: 700 9.5px var(--font); color: #8fa3b8; letter-spacing: 0; }
+.td-dim {
+  color: #8fa3b8; font: 500 11px var(--font);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.td-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px var(--font); }
+.td-need {
+  display: grid; grid-template-columns: 9px auto 1fr auto; align-items: center; gap: 7px;
+  height: 22px; padding: 0 5px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--ink); text-align: left; cursor: default; min-width: 0;
+}
+.td-need:hover { background: var(--miku-tint); }
+.td-need i { width: 7px; height: 7px; border-radius: 50%; background: var(--ac, var(--miku)); }
+.td-need.approval i, .td-need.question i { background: #f5a524; box-shadow: 0 0 6px rgba(245, 165, 36, 0.5); }
+.td-need.error i { background: var(--stage-pink); box-shadow: 0 0 6px rgba(232, 69, 124, 0.5); }
+.td-need b { font: 700 12px var(--font); }
+.td-el { font: 500 10px var(--mono); color: #8fa3b8; }
+.td-next {
+  display: grid; grid-template-columns: 40px 1fr auto auto; align-items: center; gap: 7px;
+  height: 24px; padding: 0 5px; border-radius: 7px; cursor: default;
+}
+.td-next:hover { background: var(--miku-tint); }
+.td-time { font: 700 11.5px var(--mono); color: var(--miku); }
+.td-count { font: 700 11px var(--mono); color: #cfd8e3; }
+.td-join {
+  border: 0; border-radius: 999px; padding: 2px 9px; cursor: default;
+  background: var(--miku); color: var(--on-miku, #062a28); font: 700 10.5px var(--font);
+}
+.td-join:hover { background: var(--miku-bright); }
+.td-nextrow { display: flex; align-items: center; gap: 6px; margin-top: -2px; padding: 0 5px; }
+.td-task {
+  display: grid; grid-template-columns: 16px 1fr auto 18px; align-items: center; gap: 6px;
+  height: 21px; padding: 0 5px; border-radius: 7px; min-width: 0;
+}
+.td-task:hover { background: var(--miku-tint); }
+.td-check {
+  width: 14px; height: 14px; padding: 0; border: 1px solid var(--miku-line); border-radius: 4px;
+  background: transparent; color: var(--miku); font: 700 10px/1 var(--font); cursor: default;
+}
+.td-check:hover { border-color: var(--miku); }
+.td-check.note { border-radius: 50%; }
+.td-ro { color: var(--miku); font: 700 10px var(--font); text-align: center; }
+.td-due { font: 500 9.5px var(--mono); color: #8fa3b8; }
+.td-hand {
+  width: 18px; height: 18px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: #8fa3b8; font: 700 12px var(--font); cursor: default;
+  opacity: 0; transition: opacity 0.12s;
+}
+.td-task:hover .td-hand, .td-nextrow:hover .td-hand, .td-line:hover .td-hand,
+.td-hand:focus-visible { opacity: 1; }
+.td-hand:hover { background: var(--miku-tint); color: var(--miku-bright); }
+.td-more {
+  align-self: flex-start; height: 16px; padding: 0 5px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--miku); font: 600 10.5px var(--font); cursor: default;
+}
+.td-more:hover { background: var(--miku-tint); color: var(--miku-bright); }
+.td-foot { display: flex; flex-direction: column; gap: 5px; flex: none; margin-top: auto; padding-top: 2px; }
+.td-addrow { display: flex; align-items: center; gap: 5px; }
+.td-add { flex: 1; height: 24px; min-width: 0; }
+.td-add-due { width: 66px; height: 24px; padding: 0 6px; text-align: center; }
+.td-add-go {
+  width: 22px; height: 22px; flex: none; border: 1px solid var(--miku-line); border-radius: 7px;
+  background: var(--miku-tint); color: var(--miku); font: 800 13px/1 var(--font); cursor: default;
+}
+.td-add-go:hover { background: var(--miku); color: var(--on-miku, #062a28); }
+.td-line {
+  display: flex; align-items: center; gap: 7px; width: 100%; height: 21px; padding: 0 5px;
+  border: 0; border-radius: 7px; background: transparent; color: var(--ink); text-align: left;
+  font: 600 11.5px var(--font); cursor: default; min-width: 0;
+}
+.td-line:hover { background: var(--miku-tint); }
+.td-line i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.td-line i.notif { background: var(--stage-pink); }
+.td-line i.gmail { background: #ea4335; }
+.td-line i.outlook { background: #2f8cff; }
+.td-ask {
+  display: flex; align-items: center; gap: 7px; width: 100%; height: 24px;
+  padding: 0 9px; border: 1px solid var(--miku-line); border-radius: 999px;
+  background: var(--miku-tint); color: var(--miku-bright); font: 600 11px var(--font); cursor: default;
+}
+.td-ask:hover { border-color: var(--miku); color: var(--ink); }
+
+/* The Agents page's hand-off sessions, under the agent's own lists. */
+.hf-col { margin-top: 2px; }
+.ag-tl.hf { color: #cfd8e3; }
+.ag-tl.hf b { color: #8fa3b8; }
+.ag-tl.hf.finished b { color: #5fd37a; }
+.ag-tl.hf.error b { color: var(--stage-pink); }
+.ag-tl.hf.cancelled b { color: #8fa3b8; }
+
+/* ══ The Hand-off sheet (views/handoff.ts) ══════════════════════════════════ */
+.handoff-card { padding: 10px 16px 10px 96px; height: 100%; }
+.handoff-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; height: 100%; }
+.handoff-context {
+  flex: none;
+  font: 600 11.5px var(--font); color: #cfd8e3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.handoff-label {
+  flex: none; margin-top: 1px; font: 800 9px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--miku);
+}
+.handoff-chips { flex: none; display: flex; align-items: center; gap: 5px; height: 22px; overflow: hidden; }
+.handoff-chip {
+  flex: none; height: 20px; padding: 0 9px; border: 1px solid var(--stage-line); border-radius: 999px;
+  background: transparent; color: #8fa3b8; font: 600 10.5px var(--font); cursor: default;
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.handoff-chip:hover { color: var(--ink); border-color: var(--miku-line); }
+.handoff-chip.on { border-color: var(--miku); color: var(--miku-bright); background: var(--miku-tint); }
+.handoff-chip:disabled { opacity: 0.45; }
+.handoff-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.handoff-folder { flex: none; height: 24px; width: 100%; }
+.handoff-prompt {
+  flex: none; width: 100%; height: 64px; resize: none; padding: 6px 8px;
+  border: 1px solid var(--stage-line); border-radius: 8px; background: #0a0f1a;
+  color: var(--ink); font: 500 11.5px/1.4 var(--font); outline: none;
+}
+.handoff-prompt:focus { border-color: var(--miku); }
+.handoff-preview { font: 500 9.5px var(--mono); color: #8fa3b8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handoff-row { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.handoff-prompt-head { flex: none; margin-top: 1px; }
+.handoff-actions { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.handoff-row .btn, .handoff-actions .btn { height: 22px; padding: 0 12px; font-size: 11px; }
+.handoff-error { flex: none; font: 500 10.5px var(--font); color: var(--red-text, #ff8d97); }
+.handoff-error:empty { display: none; }
+.handoff-note { flex: none; font: 500 9.5px var(--font); color: #8fa3b8; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handoff-sessions { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.handoff-session {
+  display: grid; grid-template-columns: 58px auto 1fr auto; align-items: center; gap: 6px;
+  height: 20px; font: 500 10.5px var(--font); min-width: 0;
+}
+.handoff-state { font: 700 10px var(--font); color: #8fa3b8; }
+.handoff-session.running .handoff-state { color: var(--miku); }
+.handoff-session.finished .handoff-state { color: #5fd37a; }
+.handoff-session.error .handoff-state { color: var(--stage-pink); }
+.handoff-what { font: 600 10.5px var(--font); color: #cfd8e3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handoff-out { color: #8fa3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -295,6 +295,22 @@ pub(crate) async fn send_with(
     Ok(ChatReply { text: answer })
 }
 
+/// One tool-free answer for Ask: no Chat, no history, and the stream is
+/// swallowed (no `chat-delta` can reach the chat view).
+pub(crate) async fn ask_once(server: &Server, model: &str, system: &str, prompt: &str) -> Result<String, String> {
+    let base = base_url(server)?;
+    if model.is_empty() {
+        return Err(t("Pick a model above the chat box first."));
+    }
+    let user = json!({ "role": "user", "content": prompt });
+    let body = request_body(model, system, &[], &user);
+    let answer = stream(&base, server.key.as_deref(), model, &body, |_| {}).await?;
+    if answer.is_empty() {
+        return Err(t("No response text."));
+    }
+    Ok(answer)
+}
+
 // ── Streaming ─────────────────────────────────────────────────────────────────
 
 /// One server-sent event line: `Some(Ok(text))` for a content delta,
@@ -407,6 +423,14 @@ mod tests {
 
     fn url(s: &str) -> Url {
         net::normalise_server_url(s).unwrap()
+    }
+
+    #[test]
+    fn ask_body_has_no_tools_and_no_history() {
+        let body = request_body("llama", "system rules", &[], &json!({ "role": "user", "content": "sources and question" }));
+        assert!(body.get("tools").is_none());
+        assert_eq!(body["messages"].as_array().unwrap().len(), 2);
+        assert_eq!(body["messages"][0]["content"], json!("system rules"));
     }
 
     #[test]

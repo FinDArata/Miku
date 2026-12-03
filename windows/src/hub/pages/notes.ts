@@ -3,7 +3,7 @@
 
 import { h, clear } from "../../views/dom";
 import { t } from "../../i18n/i18n";
-import { onEvent } from "../../core/bridge";
+import { onEvent, Bridge } from "../../core/bridge";
 import { FlowBridge, clock, speakerColor, type Note, type NotesState } from "../../core/flow";
 import type { HubContext } from "../shell";
 import { emptyState, glowCard } from "../hero";
@@ -20,7 +20,18 @@ function minutes(note: Note): number {
 
 export async function notesPage(page: HTMLElement, ctx: HubContext) {
   let state: NotesState = (await FlowBridge.notes()) ?? { notes: [], recording: null, working: [] };
-  let selected: string | null = state.recording ?? state.notes[0]?.id ?? null;
+  // A Memory result asks for one note: the island leaves its id here and the
+  // page opens on it, once and for all.
+  let pending: string | null = null;
+  try {
+    pending = window.localStorage.getItem("miku.openNote");
+    if (pending) window.localStorage.removeItem("miku.openNote");
+  } catch {
+    // Storage blocked: the page still opens on the newest note.
+  }
+  let selected: string | null = pending ?? state.recording ?? state.notes[0]?.id ?? null;
+  // A note the index knew but the Notetaker no longer has: the newest one.
+  if (selected && !state.notes.some((n) => n.id === selected)) selected = state.recording ?? state.notes[0]?.id ?? null;
   let tab: "summary" | "transcript" = "summary";
   let startError = "";
 
@@ -138,6 +149,15 @@ export async function notesPage(page: HTMLElement, ctx: HubContext) {
         }
       }, "", true));
       tools.append(button(t("Export as Markdown…"), () => void FlowBridge.exportNote(note.id).catch(() => {}), "", true));
+      // Hand the note to an agent: the island opens its Hand-off sheet.
+      tools.append(button(t("Hand to agent"), () => {
+        const detail = note.summary || note.keyPoints.slice(0, 4).join(" · ");
+        void Bridge.handoffFrom({
+          kind: "note",
+          title: note.title,
+          detail: detail.slice(0, 600),
+        });
+      }, "", true));
     }
     if (note.status !== "recording") {
       tools.append(iconButton("trash", t("Delete"), () => {
@@ -251,6 +271,13 @@ export async function notesPage(page: HTMLElement, ctx: HubContext) {
   drawList();
   drawDetail();
   const unlisten = await onEvent<string>("notes-changed", () => void reload());
+  // The command bar can ask for another note while this page is already up.
+  const unlistenNote = await onEvent<string>("hub-note", (id) => {
+    if (!id) return;
+    selected = id;
+    drawList();
+    drawDetail();
+  });
   // The recording's clock in the list.
   const timer = window.setInterval(() => {
     if (!state.recording) return;
@@ -262,6 +289,7 @@ export async function notesPage(page: HTMLElement, ctx: HubContext) {
   }, 1000);
   ctx.onLeave = () => {
     unlisten();
+    unlistenNote();
     window.clearInterval(timer);
   };
   // What those calls added up to, under the notes they came from.

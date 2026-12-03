@@ -65,6 +65,15 @@ export function runGlobalShortcut(host: ShortcutHost, action: string, resume: ()
       host.alert("prompt");
       break;
 
+    // The command bar over Miku's memory (views/memory.ts). Its field takes
+    // the keyboard when the view lands, like the chat's — and again when the
+    // bar is already open (Esc closed it, the shortcut brings it back).
+    case "openMemory":
+      resume();
+      host.alert("memory");
+      host.takeKeyboard();
+      break;
+
     case "goToAlert": {
       const asking = State.tasks.find((t) => t.state === "question");
       const pending = State.pendingApproval;

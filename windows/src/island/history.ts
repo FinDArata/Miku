@@ -112,6 +112,12 @@ export function list(): NoticeEntry[] {
   return shown.length || filter === "all" ? shown : entries;
 }
 
+/** Every notice kept, newest first, whatever the page's filter is — what
+ * Memory indexes. */
+export function all(): NoticeEntry[] {
+  return [...entries];
+}
+
 /** Entries in a row from one sender, in one day group, fold into one stack. */
 export function stacks(list: readonly NoticeEntry[], now = new Date()): NoticeEntry[][] {
   const out: NoticeEntry[][] = [];

@@ -6,7 +6,7 @@
 import "./settings.css";
 import { ensureJapaneseTokenizer, languageOfLines, romanizeMixed } from "../lyrics/romanize";
 import { clearCache as clearLyricsCache } from "../lyrics/fetch";
-import { Bridge, onEvent, type HookPreview, type HookStatus, type ShortcutsReport, type SubscriptionStatus } from "../core/bridge";
+import { Bridge, onEvent, type HookPreview, type HookStatus, type MemorySource, type MemoryStats, type ShortcutsReport, type SubscriptionStatus } from "../core/bridge";
 import { CUSTOM_SERVER_KEY, providerDef, urlExposure } from "../core/providers";
 import {
   ISLAND_SHORTCUTS, SHORTCUTS, SHORTCUT_TEXT, activeKeys, displayKeys, duplicates, effective,
@@ -36,6 +36,7 @@ import { whatsappSection } from "./whatsapp";
 import { WHATSAPP_ID } from "../core/whatsapp";
 import { updateRows, updatesListener } from "./updates";
 import { colorDot } from "./colors";
+import { sizeLabel } from "../core/shelf";
 import { fold, moreLabel, renderDiff, statusDot } from "./parts";
 import {
   LANGUAGES, N_, isRtl, onLanguageChange, resolveLanguage, setLanguage, systemLanguages, t, tn,
@@ -1122,6 +1123,163 @@ function whatsappSections(): HTMLElement[] {
   })];
 }
 
+// ── Memory section ────────────────────────────────────────────────────────────
+
+/** The sources the user may switch off; notes are the memory itself. */
+const MEMORY_SOURCES: readonly { id: MemorySource; label: () => string }[] = [
+  { id: "calendar", label: () => t("Calendar") },
+  { id: "gcal", label: () => t("Google Calendar") },
+  { id: "notices", label: () => t("Notices") },
+  { id: "mail", label: () => t("Mail") },
+  { id: "gmail", label: () => t("Gmail") },
+  { id: "agent", label: () => t("Agents") },
+];
+
+/** One listener for the whole window: the General page is rebuilt often. The
+ * array holds the section on screen, so an event refreshes the live one only. */
+let memoryStatsListener = false;
+const memoryRefreshers: (() => void)[] = [];
+
+function memorySection(): HTMLElement {
+  const summary = h("div", { class: "hint" });
+  const counts = h("div", { class: "hint" });
+  const result = h("div", {});
+  const rows = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
+  const confirm = h("div", {});
+
+  const drawStats = (stats: MemoryStats | null) => {
+    if (!stats) {
+      summary.textContent = t("Memory is off.");
+      counts.textContent = "";
+      return;
+    }
+    summary.textContent = t("Indexed on this computer: {count} documents, {size}.", {
+      count: stats.total,
+      size: sizeLabel(stats.bytes),
+    });
+    const known = new Map(stats.sources.map((entry) => [entry.source, entry.count]));
+    const parts = [t("Notetaker")];
+    for (const source of MEMORY_SOURCES) {
+      if (known.get(source.id)) parts.push(`${source.label()} ${known.get(source.id)}`);
+    }
+    counts.textContent = parts.join(" · ");
+  };
+
+  const refresh = async () => {
+    try {
+      drawStats(await Bridge.memoryStats());
+    } catch {
+      drawStats(null);
+    }
+  };
+
+  for (const source of MEMORY_SOURCES) {
+    const on = settings.memorySources?.[source.id] ?? true;
+    rows.append(h("div", { class: "row" },
+      h("label", { text: source.label() }),
+      toggle(on, (next) => {
+        settings.memorySources = { ...(settings.memorySources ?? {}), [source.id]: next };
+        // Off stops indexing and hides the source from search; its documents
+        // stay, so a source that can be rebuilt comes back by itself. Nothing
+        // here may delete the agents' turns: those exist only in the index.
+        void save().then(() => {
+          if (next && (source.id === "mail" || source.id === "gmail")) {
+            // The island pushes its own sources back on settings-changed; mail
+            // and Gmail are indexed by Rust, so ask for them now. A refresh,
+            // not a rebuild: switching a source on must not lift a Clear.
+            void Bridge.memoryRefresh().then(drawStats).catch(() => {});
+          }
+          window.setTimeout(() => void refresh(), next ? 2600 : 400);
+        });
+      }),
+    ));
+  }
+  // Notes have no switch: they are what Memory is for.
+  rows.append(h("div", { class: "row" },
+    h("label", { text: t("Notetaker") }),
+    h("span", { class: "hint", text: t("Always on") }),
+  ));
+
+  const rebuild = h("button", {
+    text: t("Rebuild memory"),
+    onclick: async () => {
+      rebuild.disabled = true;
+      clear(result);
+      result.append(h("div", { class: "hint", text: t("Indexing…") }));
+      try {
+        const stats = await Bridge.memoryRebuild();
+        drawStats(stats);
+        clear(result);
+        result.append(h("div", { class: "notice ok", text: t("Memory rebuilt.") }));
+      } catch (err) {
+        clear(result);
+        result.append(h("div", { class: "notice err", text: String(err).replace(/^Error:\s*/, "") }));
+      }
+      rebuild.disabled = false;
+    },
+  });
+
+  const clearBtn = h("button", { class: "danger", text: t("Clear memory") });
+  clearBtn.addEventListener("click", () => {
+    clear(confirm);
+    confirm.append(h("div", { class: "notice warn", text: t("Clear the index? Notes, calendar, mail, notices and agent turns leave it. Rebuild brings back what is still on this computer. Agent turns exist only in the index and are lost for good.") }));
+    confirm.append(h("div", { class: "row" },
+      h("button", {
+        class: "danger",
+        text: t("Clear"),
+        onclick: async () => {
+          try {
+            await Bridge.memoryClear();
+            clear(result);
+            result.append(h("div", { class: "notice ok", text: t("Memory cleared. Rebuild brings back the notes, calendar, mail and notices; the agents' turns are gone.") }));
+          } catch (err) {
+            clear(result);
+            result.append(h("div", { class: "notice err", text: String(err).replace(/^Error:\s*/, "") }));
+          }
+          clear(confirm);
+          void refresh();
+        },
+      }),
+      h("button", { text: t("Cancel"), onclick: () => clear(confirm) }),
+    ));
+  });
+
+  void refresh();
+  // The island's pushes and a rebuild both change the counts.
+  memoryRefreshers.length = 0;
+  memoryRefreshers.push(() => void refresh());
+  if (!memoryStatsListener) {
+    memoryStatsListener = true;
+    void onEvent<unknown>("memory-changed", () => {
+      for (const redraw of memoryRefreshers) redraw();
+    });
+  }
+
+  return anchor("general.memory", h(
+    "section",
+    {},
+    h("h2", {}, h("span", { text: t("Memory") })),
+    summary,
+    counts,
+    h("div", { class: "row" }, rebuild, clearBtn),
+    result,
+    confirm,
+    rows,
+    h("div", {
+      class: "hint",
+      text: t("Memory is an index on this computer. Ask sends only the sources it shows you, when you press the button. Gmail bodies are never fetched."),
+    }),
+    h("div", {
+      class: "hint",
+      text: t("Switching a source off stops indexing it and hides it from search. Its documents are kept, and a source that can be rebuilt comes back."),
+    }),
+    h("div", {
+      class: "hint",
+      text: t("Calendar events are kept a year, mail and Gmail 90 days, agents 90 days, the last 100 notices. Notes stay forever. Clearing the index deletes no note, mail or calendar event, but agent turns are lost."),
+    }),
+  ));
+}
+
 // ── General section ───────────────────────────────────────────────────────────
 
 function generalSection(): HTMLElement {
@@ -2017,7 +2175,7 @@ async function render() {
   shortcutsListener = null;
   clear(root);
   const sections: Partial<Record<PageId, () => HTMLElement[]>> = {
-    general: () => [generalSection()],
+    general: () => [generalSection(), memorySection()],
     pills: () => [pillsSection(connected), ...whatsappSections()],
     agents: () => [claudeSection(status), agentsSection(agents), approvalsSection(settings.approvalModes ?? {}, (modes) => {
       settings.approvalModes = modes;

@@ -20,6 +20,7 @@
 //   Ctrl+Alt+A       waiting permission      Ctrl+Alt+S      mute Mochi
 //   Ctrl+Alt+T       open the terminal       Ctrl+Alt+G      wardrobe
 //   Ctrl+Alt+D       Mochi to the desktop, or home again (the Mac's ⌃⌥D)
+//   Ctrl+Alt+K       search Miku's memory (the Mac's ⌃⌥M is AltGr+µ in German)
 //   Ctrl+Alt+N       open / close the island (off by default, as on the Mac)
 //
 // ⌃⌥[ and ⌃⌥] became the arrows (brackets are AltGr characters almost
@@ -69,6 +70,9 @@ pub const ACTIONS: &[ActionDef] = &[
     action("muteToggle", "Ctrl+Alt+S", true, true),
     action("desktopToggle", "Ctrl+Alt+D", true, true),
     action("wardrobeToggle", "Ctrl+Alt+G", true, true),
+    // The command bar (views/memory.ts). Ctrl+Alt+M — the Mac's letter — is
+    // AltGr+µ on a German keyboard, so the checked layouts keep K free.
+    action("openMemory", "Ctrl+Alt+K", true, true),
 ];
 
 pub fn find(id: &str) -> Option<&'static ActionDef> {
@@ -92,6 +96,7 @@ pub fn description(id: &str) -> &'static str {
         "muteToggle" => n_("Mute or unmute Miku"),
         "desktopToggle" => n_("Send Miku to the desktop"),
         "wardrobeToggle" => n_("Open the wardrobe"),
+        "openMemory" => n_("Search Miku's memory"),
         _ => "Miku",
     }
 }
@@ -688,9 +693,9 @@ mod wayland {
 mod tests {
     use super::*;
 
-    const MAC_IDS: [&str; 10] = [
+    const MAC_IDS: [&str; 11] = [
         "toggleIsland", "openChat", "goToAlert", "jumpToTerminal", "attachFrontWindow",
-        "nextPill", "prevPill", "muteToggle", "desktopToggle", "wardrobeToggle",
+        "nextPill", "prevPill", "muteToggle", "desktopToggle", "wardrobeToggle", "openMemory",
     ];
 
     fn never(_: &Shortcut) -> Option<String> {

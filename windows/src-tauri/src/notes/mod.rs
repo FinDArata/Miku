@@ -173,6 +173,11 @@ impl NoteTaker {
             let tmp = dir.join("note.json.tmp");
             if std::fs::write(&tmp, text).is_ok() {
                 let _ = std::fs::rename(tmp, dir.join("note.json"));
+                // A note still recording is indexed at its stop: one document
+                // per second of live transcript would be wasted work.
+                if note.status != Status::Recording {
+                    crate::memory::refresh_note(note.id.clone());
+                }
             }
         }
     }
@@ -309,6 +314,8 @@ fn start_inner(app: &AppHandle, taker: &Arc<NoteTaker>) -> Result<String, String
     let stop_live = Arc::new(AtomicBool::new(false));
     taker.notes.lock().unwrap().insert(0, note.clone());
     taker.save(&note);
+    // The new call is searchable from its first second, under its title.
+    crate::memory::refresh_note(id.clone());
     *taker.recording.lock().unwrap() = Some(Recording {
         id: id.clone(),
         mic,
@@ -657,6 +664,51 @@ pub fn notes_state(taker: State<Arc<NoteTaker>>) -> NotesState {
     }
 }
 
+/// One open to-do of a note, for the deck's Today page (views/deck.ts): its
+/// note, the to-do's id so the page can tick it, and the words. Only the
+/// to-dos, never a transcript.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenTodo {
+    note_id: String,
+    note_title: String,
+    id: String,
+    text: String,
+    due: Option<String>,
+    owner: Option<String>,
+}
+
+/// At most this many to-dos reach the page: the newest notes first.
+const OPEN_TODOS: usize = 30;
+
+/// The open to-dos of every finished note, newest note first. A note still
+/// recording has no to-dos yet; one being written may have last call's list,
+/// which is still the truth until the new summary replaces it.
+fn open_todos(notes: &[Note]) -> Vec<OpenTodo> {
+    let mut out = Vec::new();
+    for note in notes.iter().filter(|n| n.status != Status::Recording) {
+        for todo in note.todos.iter().filter(|t| !t.done) {
+            out.push(OpenTodo {
+                note_id: note.id.clone(),
+                note_title: note.title.clone(),
+                id: todo.id.clone(),
+                text: todo.text.clone(),
+                due: todo.due.clone(),
+                owner: todo.owner.clone(),
+            });
+            if out.len() >= OPEN_TODOS {
+                return out;
+            }
+        }
+    }
+    out
+}
+
+#[tauri::command]
+pub fn notes_open_todos(taker: State<Arc<NoteTaker>>) -> Vec<OpenTodo> {
+    open_todos(&taker.notes.lock().unwrap())
+}
+
 #[tauri::command]
 pub async fn notes_start(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -712,6 +764,7 @@ pub fn notes_delete(app: AppHandle, taker: State<Arc<NoteTaker>>, id: String) {
     }
     taker.notes.lock().unwrap().retain(|n| n.id != id);
     let _ = std::fs::remove_dir_all(note_dir(&id));
+    crate::memory::forget_note(id.clone());
     let _ = app.emit_to(crate::HUB_LABEL, "notes-changed", &id);
 }
 
@@ -766,5 +819,55 @@ mod auto_stop_tests {
         assert_eq!(auto_stop(min(60), min(15)), Some(AutoStop::Silence));
         assert_eq!(auto_stop(min(240), min(1)), Some(AutoStop::Length));
         assert_eq!(auto_stop(min(14), min(14)), None);
+    }
+}
+
+#[cfg(test)]
+mod todo_tests {
+    use super::*;
+    use builder::Todo;
+
+    fn note(id: &str, status: Status, todos: Vec<Todo>) -> Note {
+        Note {
+            id: id.into(),
+            title: format!("Note {id}"),
+            title_edited: false,
+            start: 0,
+            end: None,
+            app: None,
+            status,
+            speakers: Vec::new(),
+            lines: Vec::new(),
+            summary: None,
+            key_points: Vec::new(),
+            todos,
+            error: None,
+            start_local: String::new(),
+        }
+    }
+
+    fn todo(id: &str, done: bool) -> Todo {
+        Todo { id: id.into(), text: format!("Task {id}"), owner: None, due: None, done }
+    }
+
+    #[test]
+    fn only_open_todos_of_finished_notes_are_listed() {
+        let notes = vec![
+            note("new", Status::Ready, vec![todo("a", false), todo("b", true)]),
+            note("recording", Status::Recording, vec![todo("c", false)]),
+            note("old", Status::Ready, vec![todo("d", false)]),
+        ];
+        let open = open_todos(&notes);
+        assert_eq!(open.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["a", "d"]);
+        assert_eq!(open[0].note_id, "new");
+        assert_eq!(open[0].note_title, "Note new");
+    }
+
+    #[test]
+    fn the_page_gets_a_bounded_list() {
+        let notes: Vec<Note> = (0..40)
+            .map(|i| note(&format!("n{i}"), Status::Ready, vec![todo(&format!("t{i}"), false)]))
+            .collect();
+        assert_eq!(open_todos(&notes).len(), OPEN_TODOS);
     }
 }

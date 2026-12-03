@@ -23,6 +23,7 @@ import { WhatsNew } from "./whats-new/controller";
 import { Briefing } from "./island/briefing";
 import { onLanguageChange, resolveLanguage, setLanguage, systemLanguages } from "./i18n/i18n";
 import { watchSkin } from "./theme/sync";
+import { start as startMemory } from "./core/memory-sync";
 
 /** Shows the language Settings asks for ("" = the system's, when Miku has it). */
 function applyLanguage() {
@@ -68,6 +69,9 @@ async function main() {
   void Bridge.setSystemLanguages(systemLanguages());
   island.applySettings();
   State.loadIntegrationTasks();
+  // The calendar, Google's events and the notices live in this window alone:
+  // Memory gets them at boot and two seconds after each change.
+  void startMemory();
   // The tray follows the agents: at work in teal, an ask in amber, trouble in
   // red, idle as herself. Only the changes are sent.
   let trayState: string | null | undefined;

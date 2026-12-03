@@ -18,10 +18,13 @@ import {
 } from "../core/mail";
 import { timeAgo } from "./integrations";
 import { language, t, tl } from "../i18n/i18n";
+import type { HandoffContext } from "../core/handoff";
 
 export interface MailCardHost {
   /** The island takes the keyboard for the search field, and gives it back. */
   keyboard(on: boolean): void;
+  /** Hands the open message to an agent (views/handoff.ts). */
+  handoff(context: HandoffContext): void;
 }
 
 export interface MailCard {
@@ -241,6 +244,11 @@ export function buildMailCard(host: MailCardHost): MailCard {
     const actions = h("div", { class: "mail-actions" },
       h("button", { class: "link-btn accent", text: t("Open in Outlook"), onclick: () => void MailBridge.open(m, false) }),
       h("button", { class: "link-btn", text: t("Reply"), onclick: () => void MailBridge.open(m, true) }),
+      h("button", {
+        class: "link-btn",
+        text: t("Hand to agent"),
+        onclick: () => host.handoff({ kind: "mail", title: m.subject, detail: `${senderName(m)} · ${m.address}` }),
+      }),
     );
     if (m.unread) actions.append(h("button", { class: "link-btn dim", text: t("Mark as read"), onclick: () => void act(m, "read") }));
     actions.append(

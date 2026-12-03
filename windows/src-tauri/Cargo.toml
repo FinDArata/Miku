@@ -56,6 +56,12 @@ native-tls = "0.2"
 # Decoding the encoded-words a subject line wears (=?utf-8?B?…?=, gmail.rs).
 # Already in the tree through the IMAP client itself. MIT/Apache-2.0.
 base64 = "0.13"
+# Memory's index (memory/): one SQLite file with FTS5, on Windows and Linux
+# alike. Bundled SQLite (MIT) compiles FTS5 in.
+rusqlite = { version = "0.32", features = ["bundled"] }
+# Memory's Ask prompt dates its sources, and Gmail's Date header is read with
+# chrono's RFC 2822 parser. Pure Rust; the calendar already used it on Windows.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 # music.rs's tests build a mock app: the `test` module only exists when tauri is
 # compiled with its `test` feature, which a dev-dependency turns on for tests.
@@ -66,8 +72,8 @@ tokio = { version = "1", features = ["test-util"] }
 
 [target.'cfg(windows)'.dependencies]
 # LINE and Discord in the island: read-only look at Windows' own notification
-# store (pc_notifications.rs). Bundled SQLite, MIT.
-rusqlite = { version = "0.32", features = ["bundled"] }
+# store (pc_notifications.rs). rusqlite itself is declared once for every
+# platform, for Memory (memory/).
 keyring = { version = "3", features = ["windows-native"] }
 # The dock's icons: read out of the window's own icon and handed to the page
 # as a PNG data URI (dock.rs). The `png` crate is already in the tree through
@@ -126,9 +132,6 @@ windows = { version = "0.61", features = [
 ] }
 # The clipboard for Flow dictation, kept out of the clipboard history. MIT/Apache-2.0.
 arboard = { version = "3.6", default-features = false }
-# The Calendar page's Google feed (ics.rs): local wall-clock days for the
-# events, the computer's zone for a UTC (Z) date-time. Already in the tree.
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Secret Service (GNOME Keyring, KWallet) over D-Bus, encrypted in transit.
