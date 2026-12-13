@@ -6,8 +6,9 @@
 // on every play. Both are trimmed: a lyrics entry is a few KB and the store is
 // a few MB, but a library played for months would find its way out of it.
 
-import { Bridge } from "../core/bridge";
+import { Bridge, type LyricsAnswer } from "../core/bridge";
 import { cacheKey, readSong, type Song } from "./lrc";
+import { siteName } from "./song";
 
 // v3: the asker learned to look inside a wrapped title (『鳴潮』…「Unwritten in
 // the Stars」) and to read NetEase's aliases, so songs stored as missing in the
@@ -74,7 +75,14 @@ globalThis.addEventListener?.("storage", (e) => {
 /** The songs remembered, newest last, trimmed to MAX_SONGS. */
 function loadStore(): Store {
   if (!store) {
-    store = read<Store>(KEY, {});
+    const kept: Store = {};
+    let swept = false;
+    for (const [key, entry] of Object.entries(read<Store>(KEY, {}))) {
+      if (junkKey(key)) swept = true;
+      else kept[key] = entry;
+    }
+    if (swept) write(KEY, kept);
+    store = kept;
     const keys = Object.keys(store);
     if (keys.length > MAX_SONGS) {
       keys.sort((a, b) => (store![a].at ?? 0) - (store![b].at ?? 0));
@@ -114,6 +122,37 @@ export function cachedSong(track: { artist: string; title: string; duration: num
   return song.timed.length || song.plain.length ? song : null;
 }
 
+/**
+ * Whether a key was stored from a browser's document title: "(451) YouTube" with
+ * nobody named as its singer. A search answered that name with another record's
+ * words — a rap song called "YouTube" is the one that reached a user's screen —
+ * and such an entry hands those words back for as long as it lives, so it is
+ * swept out when the cache is read, and never written again.
+ */
+function junkKey(key: string): boolean {
+  const [artist, title] = key.split("|");
+  // A title that opens with a tab's badge — "(451) YouTube" — is a page naming
+  // itself, whatever artist the report carried.
+  if (/^\(\d+\)/.test((title ?? "").trim())) return true;
+  return !(artist ?? "").trim() && siteName(title);
+}
+
+/**
+ * Whether an answer's own record can be this track. A record that names nobody
+ * as its singer leaves the length as the only thing to check it against — which
+ * is how a browser reports a page: its document title, no artist, and word for
+ * word whatever a search offered for that name.
+ */
+function recordFits(track: { artist: string; duration: number }, res: LyricsAnswer | null): boolean {
+  const record = res?.record;
+  // An exact match is LRCLIB's own word for it, and a record chosen with a
+  // singer's credit has already been checked against the artist.
+  if (!record || res?.exact || (track.artist ?? "").trim()) return true;
+  const theirs = record.duration;
+  if (typeof theirs !== "number" || !Number.isFinite(theirs)) return false;
+  return Math.abs(theirs - track.duration) <= 3;
+}
+
 /** Whether this track was asked about recently and had no words. */
 export function knownMissing(track: { artist: string; title: string; duration: number }): boolean {
   return missed(cacheKey(track));
@@ -133,7 +172,7 @@ export async function fetchSong(track: {
   const hit = cachedSong(track);
   if (hit) return hit;
   const key = cacheKey(track);
-  if (missed(key)) return { timed: [], plain: [] };
+  if (missed(key) || junkKey(key)) return { timed: [], plain: [] };
   if (!track.title.trim()) return { timed: [], plain: [] };
 
   // The whole credit line, not just its first name: Rust needs it to tell a
@@ -141,7 +180,7 @@ export async function fetchSong(track: {
   // credit is the artist plus their guests.
   const res = await Bridge.lyricsFetch(track.artist, track.title, track.album, track.duration);
   // `null` is both "no window to answer" and "nothing found": either way, no words.
-  const song = readSong(res?.synced, res?.plain, res?.words);
+  const song = recordFits(track, res) ? readSong(res?.synced, res?.plain, res?.words) : { timed: [], plain: [] };
   if (!song.timed.length && !song.plain.length) {
     // The service being busy is not the same as the song having no words: only
     // a real "no such track" is worth remembering, or a busy minute would hide

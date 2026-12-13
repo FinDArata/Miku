@@ -1,5 +1,20 @@
 # Changelog — Miku
 
+## 0.2.1 — 2026-12-13
+
+### The words of the song, not another's
+
+- **Wrong lyrics over a YouTube video — found, and why it happened.** A browser that never gets a media session from the page (a feed of Shorts, an ad, a tab still loading) reports its tab's **document title** instead, and no artist at all: `(451) YouTube` is a tab with four hundred notifications waiting. A video of song length then passed for a track, LRCLIB was asked about `(451) YouTube`, and the search answered with a record that merely carried one of the words — a rap song called *YouTube* — whose lyrics were cached and worn by the video. Everything below closes that path.
+- **A site naming itself is not a song, and is not asked about.** `(451) YouTube`, `YouTube Music`, `Shorts` and `YouTube Studio` are refused before any service is asked, on both sides (`lyrics/song.ts` and `lyrics.rs`), and the answer is remembered so the same tab is not asked again in a loop. A song may be called *YouTube*; a site names nobody as its singer, so a credit line still tells the two apart.
+- **An empty artist is no longer a wildcard.** When the player names nobody, every record of a search used to count as credited, which is how the first hit became "this song". Now the record's own length is the only credit there is, and a guessed answer is shown only if that record plays within three seconds of the track (`lyrics.rs`, `lyrics/fetch.ts`). The record's name, credit and length travel back to the window so the guess can be checked there too.
+- **The cache stops handing the words back.** Entries kept from a tab title — an entry with no artist and a site's name, or a title opening with `(451)` — are swept out when the cache is read (`miku.lyrics.cache.v3`) and never written again. Anyone who saw the wrong words on 0.2.0 keeps them no longer: the first launch of 0.2.1 clears them.
+- **And the pill stops reading as if the words were the video's.** The lyrics pill no longer borrows the live track's title or artist when the words belong to another track (an empty artist used to fall back to the video's channel over a song's lines), and when the next track arrives while a fetch is still on its way the old lines are cleared instead of sitting under the new track's name.
+
+### What 0.2.1 does not do
+
+- **Hand-off is not in this build.** 0.2.0's notes moved it to 0.2.1; this release is the lyrics fix, and the Hand-off checklist in `docs/HANDOFF.md` — a live `claude -p` spawn, its approval round-trip and Cancel — is still the go/no-go for it. It ships when that is exercised.
+- Everything else stands as 0.2.0 left it: Windows first, search is lexical, Gmail is headers only.
+
 ## 0.2.0 — 2026-12-03
 
 ### She remembers, and the morning has a page

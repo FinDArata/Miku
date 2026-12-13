@@ -78,6 +78,11 @@ const FEED_APPS = [
 /** "spotify:track:" and a 22-character base62 id: a URI the player made itself. */
 const SPOTIFY_ID = /^spotify:(?:track|episode|local):[0-9A-Za-z]{22}$/;
 
+/** A site naming itself: "youtube", "youtube music", "shorts", "youtube studio". */
+const SITE_NAMES = /^youtube( music| shorts| studio| kids)?$|^shorts$/;
+/** The badge a browser tab wears while notifications wait: "(451) YouTube". */
+const SITE_BADGE = /^\(\d+\)\s*/;
+
 /** The track fields this needs: the overlay's tracks always carry them. */
 type Candidate = Pick<SpotifyTrack, "id" | "title" | "album" | "duration"> & {
   source?: string | null;
@@ -139,6 +144,31 @@ function hasMusicEvidence(track: Candidate, title: string): boolean {
   return MUSIC_WORDS.test(title) || !!track.album?.trim() || MUSIC_CHANNEL.test((track.artist ?? "").trim());
 }
 
+/**
+ * Whether a title is a site naming itself rather than a song: "(451) YouTube"
+ * is what a browser tab reports while notifications wait, and "YouTube Music",
+ * "Shorts" and the rest are the same kind of thing.
+ */
+export function siteName(title: string | null | undefined): boolean {
+  const plain = (title ?? "").trim().toLowerCase().replace(SITE_BADGE, "");
+  return SITE_NAMES.test(plain);
+}
+
+/**
+ * Whether a track is a site naming itself rather than a song. A page that never
+ * set its media session — a feed of Shorts, an ad, a tab that is still loading —
+ * reports the document title with no artist at all. Asking LRCLIB about that
+ * name finds whatever record carries one of its words (a rap song called
+ * "YouTube" is the one that reached a user's screen), so it is not a song and
+ * not asked about.
+ */
+export function siteTitle(track: Candidate | null | undefined): boolean {
+  if (!track) return false;
+  // A song may well be called "YouTube"; a site names nobody as its singer.
+  if ((track.artist ?? "").trim()) return false;
+  return siteName(track.title);
+}
+
 /** A length a song could have (measured: YouTube Music 205.98 s, a Firefox video 0). */
 function songLength(duration: number): boolean {
   return Number.isFinite(duration) && duration >= MIN_SONG_SECONDS && duration <= MAX_SONG_SECONDS;
@@ -176,6 +206,9 @@ export function songVerdict(track: Candidate | null | undefined): SongVerdict {
  * worth fetching for (a fetch is how one finds out).
  */
 export function looksLikeSong(track: Candidate | null | undefined, lyricsVideos = false, wordsFound = false): boolean {
+  // A site naming itself is not a song, and not something to ask about: this is
+  // the "(451) YouTube" a browser reports for a page with no media session.
+  if (siteTitle(track)) return false;
   const verdict = songVerdict(track);
   // A feed app's session is never a song, whatever "Show lyrics for videos too"
   // says: scrolling Instagram is not watching a concert.

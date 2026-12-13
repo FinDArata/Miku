@@ -2,6 +2,50 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.2.1",
+      "items": [
+        {
+          "icon": "bug",
+          "title": {
+            "en": "The right words, or none",
+            "zh-Hans": "只唱对的词，否则不唱",
+            "hi": "सही बोल, वरना कोई नहीं",
+            "es": "La letra correcta, o ninguna",
+            "ar": "الكلمات الصحيحة أو لا شيء",
+            "fr": "Les bonnes paroles, ou rien",
+            "bn": "ঠিক কথাগুলো, নয়তো কিছুই নয়",
+            "pt-BR": "A letra certa, ou nenhuma",
+            "ru": "Правильные слова или ничего",
+            "id": "Lirik yang benar, atau tidak sama sekali",
+            "de": "Die richtigen Worte oder keine",
+            "tr": "Doğru sözler ya da hiçbiri",
+            "ko": "맞는 가사, 아니면 아무것도",
+            "ja": "正しい歌詞だけを",
+            "th": "เนื้อร้องที่ถูก หรือไม่ต้องมี",
+            "zh-Hant": "只唱對的詞，否則不唱"
+          },
+          "detail": {
+            "en": "A tab that only names its site is no longer asked for lyrics, and a guess must last as long as the track.",
+            "zh-Hans": "只写着网站名的标签页不再查歌词；猜到的歌词，长度须与歌曲一致。",
+            "hi": "सिर्फ़ साइट का नाम दिखाने वाले टैब से बोल नहीं माँगे जाते; अनुमानित बोल की अवधि गाने से मिलनी चाहिए।",
+            "es": "Ya no se piden letras para una pestaña que solo nombra su sitio, y una conjetura debe durar como el tema.",
+            "ar": "لم يعد يُسأل عن كلمات تبويب يذكر اسم موقعه فقط، والتخمين يجب أن يطابق مدة المقطع.",
+            "fr": "Un onglet qui ne nomme que son site n'est plus interrogé, et une supposition doit durer comme le morceau.",
+            "bn": "শুধু সাইটের নাম দেখানো ট্যাবে আর লিরিক্স খোঁজা হয় না; অনুমান করা লিরিক্সের দৈর্ঘ্য গানের সঙ্গে মিলতে হবে।",
+            "pt-BR": "Uma aba que só diz o nome do site não é mais consultada, e um palpite deve durar o mesmo que a faixa.",
+            "ru": "Вкладка, назвавшая только сайт, больше не ищется, а догадка должна длиться столько же, сколько трек.",
+            "id": "Tab yang hanya menyebut nama situsnya tidak lagi dicari liriknya, dan tebakan harus sepanjang lagunya.",
+            "de": "Ein Tab, der nur seine Seite nennt, wird nicht mehr gefragt; ein Treffer muss so lang wie der Titel sein.",
+            "tr": "Yalnızca sitesinin adını taşıyan sekme artık sorgulanmıyor; tahmin, parçayla aynı uzunlukta olmalı.",
+            "ko": "사이트 이름만 있는 탭은 더 이상 가사를 묻지 않고, 추측한 가사는 곡 길이와 맞아야 해요.",
+            "ja": "サイト名だけのタブには歌詞を探さず、推測した歌詞は曲と同じ長さのときだけ表示します。",
+            "th": "แท็บที่บอกแค่ชื่อเว็บไซต์จะไม่ถูกค้นหาเนื้อร้อง และผลที่เดาได้ต้องยาวเท่าเพลง",
+            "zh-Hant": "只寫著網站名稱的分頁不再查歌詞；猜到的歌詞，長度須與歌曲一致。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.0",
       "items": [
         {

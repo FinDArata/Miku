@@ -637,6 +637,24 @@ pub struct LyricsAnswer {
     /// NetEase's word-timed lines (yrc), when it was asked and had them.
     pub words: Option<String>,
     pub busy: bool,
+    /// The record a search picked these words from, when one did. A browser now
+    /// and then reports a document title instead of a song's, and the window
+    /// checks a guessed answer against the record's own length before it shows
+    /// it (`lyrics/fetch.ts`): words from a record of another length belong to
+    /// another song.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<LyricsRecord>,
+}
+
+/// The record a search answered with: the name it carries, its credit line, and
+/// how long it plays.
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsRecord {
+    pub track_name: String,
+    pub artist_name: String,
+    /// The record's own length, when it has one.
+    pub duration: Option<f64>,
 }
 
 #[tauri::command]
@@ -647,6 +665,17 @@ pub async fn lyrics_fetch(app: AppHandle, artist: String, title: String, album: 
         return None;
     }
     let album = album.trim().to_string();
+    // A browser whose page has not set its media session reports the document
+    // title instead of a song's name, and no artist at all: "(451) YouTube" is a
+    // tab with four hundred notifications waiting, and a feed of Shorts, an ad
+    // or a page that is still loading reports the same shape of thing. It names
+    // a site, not a song — asking about it finds whatever record happens to
+    // carry one of its words, which is how a rap song called "YouTube" came to
+    // play its words over a game video. Nothing is asked, and the answer is "no
+    // words", which the window remembers, so the tab is not asked again.
+    if artist.is_empty() && site_title(&title) {
+        return Some(LyricsAnswer::default());
+    }
     // A browser reports the video's title as it is: "(Official Music Video)",
     // "[Lyrics]", "【MV】". LRCLIB has the song's name only, so the tags are
     // stripped before anything is asked.
@@ -682,7 +711,7 @@ pub async fn lyrics_fetch(app: AppHandle, artist: String, title: String, album: 
         if netease {
             if let Some((lyrics, words)) = netease_song(&artist, candidate, duration).await {
                 if fits(&lyrics) {
-                    return Some(LyricsAnswer { lyrics, words: Some(words), busy: false });
+                    return Some(LyricsAnswer { lyrics, words: Some(words), busy: false, record: None });
                 }
                 fallback.get_or_insert(lyrics);
             }
@@ -695,7 +724,7 @@ pub async fn lyrics_fetch(app: AppHandle, artist: String, title: String, album: 
                 let lyrics = from_record(&json, true);
                 if !lyrics.is_empty() {
                     if fits(&lyrics) {
-                        return Some(LyricsAnswer { lyrics, words: None, busy: false });
+                        return Some(LyricsAnswer { lyrics, words: None, busy: false, record: None });
                     }
                     fallback.get_or_insert(lyrics);
                 }
@@ -719,18 +748,18 @@ pub async fn lyrics_fetch(app: AppHandle, artist: String, title: String, album: 
                 busy = true;
                 continue;
             };
-            if let Some(lyrics) = best_record(&records, duration, &artist, candidate, hint) {
+            if let Some((lyrics, record)) = best_record(&records, duration, &artist, candidate, hint) {
                 if fits(&lyrics) {
-                    return Some(LyricsAnswer { lyrics, words: None, busy: false });
+                    return Some(LyricsAnswer { lyrics, words: None, busy: false, record: Some(record) });
                 }
                 fallback.get_or_insert(lyrics);
             }
         }
     }
     if let Some(lyrics) = fallback {
-        return Some(LyricsAnswer { lyrics, words: None, busy: false });
+        return Some(LyricsAnswer { lyrics, words: None, busy: false, record: None });
     }
-    Some(LyricsAnswer { lyrics: Lyrics::default(), words: None, busy })
+    Some(LyricsAnswer { lyrics: Lyrics::default(), words: None, busy, record: None })
 }
 
 /// The names a mixed title hides: the runs of Latin letters and of CJK it
@@ -793,6 +822,11 @@ fn title_runs(title: &str) -> Vec<String> {
             })
             .map(|(_, s, e)| title[*s..*e].trim().to_string())
             .filter(|text| text.chars().count() >= if want_latin { 6 } else { 3 })
+            // A site's own name is never a song's: the run a page's document
+            // title leaves behind — "(451) YouTube" hides "YouTube" — would
+            // otherwise be asked about, and a record named after the site is
+            // some other song entirely.
+            .filter(|text| !site_title(text))
             .max_by_key(|text| text.chars().count())
     };
     // A quoted Latin name first — it is the song's own — then the longest bare
@@ -994,8 +1028,14 @@ async fn search(query: &str) -> Option<Vec<serde_json::Value>> {
 /// The best of a search's records, not the first: LRCLIB returns covers and
 /// karaoke takes first more often than it should, and a record whose length is
 /// the track's own is the one that was playing.
-fn best_record(records: &[serde_json::Value], duration: f64, artist: &str, title: &str, hint: Option<Script>) -> Option<Lyrics> {
-    let mut best: Option<(i64, Lyrics)> = None;
+fn best_record(
+    records: &[serde_json::Value],
+    duration: f64,
+    artist: &str,
+    title: &str,
+    hint: Option<Script>,
+) -> Option<(Lyrics, LyricsRecord)> {
+    let mut best: Option<(i64, Lyrics, LyricsRecord)> = None;
     for record in records {
         // An instrumental has no words, so it is never the answer.
         if record.get("instrumental").and_then(serde_json::Value::as_bool) == Some(true) {
@@ -1015,17 +1055,29 @@ fn best_record(records: &[serde_json::Value], duration: f64, artist: &str, title
         if !named || !(credited || near) {
             continue;
         }
+        // Nothing credited the record when the player named no artist — a
+        // browser reporting a page's document title names nobody — so the
+        // record's own length is the only thing left that can speak for the
+        // track. Without it every record of the search is "this song".
+        if artist.trim().is_empty() && !near {
+            continue;
+        }
         let mut points = score(&lyrics, length, duration, named && credited);
         // The words as sung beat a translation, even one credited exactly.
         if hint.is_some_and(|h| h.in_lyrics(&lyrics)) {
             points += 150;
         }
         // Strictly better, so a tie keeps the one LRCLIB ranked first.
-        if best.as_ref().is_none_or(|(top, _)| points > *top) {
-            best = Some((points, lyrics));
+        if best.as_ref().is_none_or(|(top, _, _)| points > *top) {
+            let picked = LyricsRecord {
+                track_name: record.get("trackName").and_then(serde_json::Value::as_str).unwrap_or_default().to_string(),
+                artist_name: record.get("artistName").and_then(serde_json::Value::as_str).unwrap_or_default().to_string(),
+                duration: length,
+            };
+            best = Some((points, lyrics, picked));
         }
     }
-    best.map(|(_, lyrics)| lyrics)
+    best.map(|(_, lyrics, record)| (lyrics, record))
 }
 
 /// Two names are the same song's when they match ignoring case and the spacing
@@ -1047,8 +1099,14 @@ fn same(a: &str, b: &str) -> bool {
 /// artist of each must be the same person. That is what a track's own credit is
 /// keyed on, and it is why a duet still earns the exact-match bonus.
 fn artist_matches(record_artist: &str, playing_artist: &str) -> bool {
+    // An empty artist is not a wildcard: a browser that has not been told what is
+    // playing reports the page's document title with nobody named, and crediting
+    // every record for it let the first record of a search that merely shared a
+    // word with that title — a rap song called "YouTube", over a game video —
+    // pass as this track's. With nothing to compare, the length is the only
+    // credit there is, and `best_record` asks for that instead.
     if playing_artist.trim().is_empty() {
-        return true;
+        return false;
     }
     match (split_artists(record_artist).first(), split_artists(playing_artist).first()) {
         // "BESTie(베스티)" is BESTie: a name with its alias in brackets is either.
@@ -1163,6 +1221,32 @@ fn clean_query(raw: &str) -> Option<String> {
 /// side of it behind.
 fn tidy(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether a title is a site naming itself rather than a song: "(451) YouTube"
+/// is what a browser tab reports when the site has four hundred notifications
+/// waiting and the page never set its media session, and "YouTube Music",
+/// "Shorts" and the rest are the same kind of thing. A player reports these with
+/// no artist at all, which is what `lyrics_fetch` checks before it trusts them.
+fn site_title(title: &str) -> bool {
+    const SITES: [&str; 6] = [
+        "youtube",
+        "youtube music",
+        "youtube shorts",
+        "youtube studio",
+        "youtube kids",
+        "shorts",
+    ];
+    let mut name = tidy(&title.to_lowercase());
+    // The badge a tab wears while notifications wait: "(451) YouTube".
+    if let Some(rest) = name.strip_prefix('(') {
+        if let Some((count, tail)) = rest.split_once(')') {
+            if !count.is_empty() && count.chars().all(|c| c.is_ascii_digit()) {
+                name = tidy(tail);
+            }
+        }
+    }
+    SITES.contains(&name.as_str())
 }
 
 /// Whether a bracket's text names `tag`: a single word matches a whole word
@@ -1450,6 +1534,28 @@ mod tests {
         assert!(best_record(&[record("Get Lucky", "Daft Punk", 369.0)], 248.0, "Daft Punk", "Get Lucky", None).is_some());
         // The title and the length, the artist being a channel's name: the song.
         assert!(best_record(&[record("Get Lucky", "Daft Punk", 248.0)], 249.0, "DaftPunkVEVO", "Get Lucky", None).is_some());
+        // Nobody named as the singer — a browser reporting a page's document
+        // title — so a record that names the title but is a different length is
+        // some other song: this is the "YouTube" record that once played its
+        // words over a game video.
+        assert_eq!(best_record(&[record("YouTube", "Some Rapper", 196.0)], 33.0, "", "YouTube", None), None);
+        // With the length to vouch for it, the same record is the track.
+        assert!(best_record(&[record("YouTube", "Some Rapper", 196.0)], 196.0, "", "YouTube", None).is_some());
+    }
+
+    #[test]
+    fn a_page_that_names_only_its_site_is_not_a_song() {
+        // A tab with notifications waiting reports this instead of a song's name,
+        // and no artist at all.
+        assert!(site_title("(451) YouTube"));
+        assert!(site_title("(9)  youtube "));
+        assert!(site_title("YouTube Music"));
+        assert!(site_title("Shorts"));
+        // A real title is not a site, badge or no badge.
+        assert!(!site_title("Wuthering Waves EP3.8 — Lily"));
+        assert!(!site_title("(451) Wuthering Impact"));
+        // And the site's own name is never offered as a name to ask about.
+        assert_eq!(title_runs("(451) YouTube"), Vec::<String>::new());
     }
 
     #[test]
@@ -1466,10 +1572,10 @@ mod tests {
         ];
         let hint = Script::of("BESTie(베스티) Love Options");
         assert_eq!(hint, Some(Script::Hangul));
-        let best = best_record(&records, 194.0, "BESTie(베스티)", "Love Options", hint).unwrap();
+        let best = best_record(&records, 194.0, "BESTie(베스티)", "Love Options", hint).unwrap().0;
         assert!(best.synced.unwrap().contains("장미"));
         // No hint (a Latin name): the English title's record, as before.
-        let best = best_record(&records, 194.0, "BESTie", "Love Options", None).unwrap();
+        let best = best_record(&records, 194.0, "BESTie", "Love Options", None).unwrap().0;
         assert!(best.synced.unwrap().contains("roses"));
         // An alias names the song; a remix's bracket does not.
         assert!(names_song("연애의 조건 (Love Options)", "Love Options"));
@@ -1555,9 +1661,12 @@ mod tests {
         // A different first artist is a cover, and gets no bonus.
         assert!(!artist_matches("Some Cover Band", "Calvin Harris"));
         assert!(!artist_matches("Calvin Harris, Dua Lipa", "Dua Lipa"));
-        // An empty artist on our side says nothing, so nothing is refused.
-        assert!(artist_matches("Anyone", ""));
-        assert!(artist_matches("Anyone", "   "));
+        // An empty artist on our side credits nobody: a browser reporting a
+        // page's document title names no one, and crediting every record for it
+        // is how a search's first hit becomes "this song". Only the length can
+        // speak there, which `best_record` asks for.
+        assert!(!artist_matches("Anyone", ""));
+        assert!(!artist_matches("Anyone", "   "));
     }
 
     #[test]

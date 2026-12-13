@@ -632,6 +632,17 @@ export interface LyricsAnswer {
   exact: boolean;
   /** The service could not answer (busy, offline): not the same as no words. */
   busy?: boolean;
+  /** The record a search picked, when one did: the window checks a guess
+   *  against its length before showing it (lyrics/fetch.ts). */
+  record?: LyricsRecord;
+}
+
+/** The record a search answered with (src-tauri/src/lyrics.rs). */
+export interface LyricsRecord {
+  trackName: string;
+  artistName: string;
+  /** The record's own length, when it has one. */
+  duration?: number | null;
 }
 
 /** widgets.rs: one reading of the machine. */

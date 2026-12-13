@@ -1252,6 +1252,15 @@ export class Island {
       // so the key is cleared and the next report asks again: a second of
       // skipping through an album must not leave the pill blank for good.
       this.lyricsKey = "";
+      // What is on the stage belongs to the track before this one, and this
+      // track's title has just been worn over it: that is one song's words under
+      // another's name. The old words go, and the next answer brings its own.
+      this.lyricsSong = { timed: [], plain: [] };
+      this.lyricsRomanized.clear();
+      this.lyricsTitle = "";
+      this.lyricsArtist = "";
+      this.lyricsArt = null;
+      this.refreshLyricsPill();
       return;
     }
     this.lyricsSong = { timed: [], plain: [] };
@@ -1454,8 +1463,11 @@ export class Island {
     const wipe = `${(sungFraction(lines, index, at, s.track?.duration ?? 0) * 100).toFixed(1)}%`;
     // The stage wears the song's own title, never the name of whatever took the
     // session over: a feed app's title belongs to the feed, not to these words.
-    const title = this.lyricsTitle || (s.track?.title ?? "");
-    const artist = this.lyricsArtist || (s.track?.artist ?? "");
+    // An empty name stays empty rather than borrowing the live track's: a page
+    // that reported no artist would otherwise wear the video's channel over
+    // another song's words, which reads as if the words were the video's own.
+    const title = this.lyricsTitle;
+    const artist = this.lyricsArtist;
     const album = this.lyricsFeedHold ? "" : (s.track?.album ?? "");
     if (!this.lyricsFeedHold) this.lyricsArt = currentArtwork(s) ?? this.lyricsArt;
     const art = this.lyricsArt;

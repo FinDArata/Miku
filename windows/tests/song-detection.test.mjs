@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { looksLikeSong, songVerdict, MIN_SONG_SECONDS, MAX_SONG_SECONDS } = await import("../src/lyrics/song.ts");
+const { looksLikeSong, songVerdict, siteTitle, siteName, MIN_SONG_SECONDS, MAX_SONG_SECONDS } = await import("../src/lyrics/song.ts");
 
 /** A track as the player reports it, with only what a case cares about set.
  *  The id is Windows' own hash, not a Spotify URI, so the title and length
@@ -207,6 +207,25 @@ test("the same page playing YouTube Music is a song", () => {
 test("a YouTube Short is not a song, and a video's own words still win", () => {
   assert.equal(songVerdict(page({ title: "Blade Got A New Weapon #hsr", duration: 30 })), "wrong-length");
   assert.equal(songVerdict(page({ title: "SPY×FAMILY Episode 1 Reaction Mashup", duration: 300 })), "video-title");
+});
+
+test("a page that names only its site is not a song, whatever its length", () => {
+  // Measured: a tab with notifications waiting reports the document title and no
+  // artist, so a video of a song-length passed for a track and a search for
+  // "YouTube" answered with a rap record of that name.
+  const site = page({ title: "(451) YouTube", artist: "", album: "", duration: 196 });
+  assert.equal(siteName(site.title), true);
+  assert.equal(siteTitle(site), true);
+  assert.equal(looksLikeSong(site, false, true), false);
+  // The same shape of report from a feed, an ad or a page still loading.
+  for (const title of ["YouTube", "(9) YouTube Music", "Shorts", "YouTube Studio", "(120) youtube"]) {
+    assert.equal(siteTitle(page({ title, artist: "" })), true, title);
+  }
+  // A song may be called "YouTube" — a site names nobody as its singer, so a
+  // credit line is what tells the two apart.
+  assert.equal(siteTitle(page({ title: "YouTube", artist: "Some Rapper" })), false);
+  assert.equal(siteTitle(page({ title: "(451) Wuthering Impact", artist: "" })), false);
+  assert.equal(siteName("Wuthering Waves EP3.8 — Lily"), false);
 });
 
 test("an opaque source id is read as a browser, not as a player", () => {
