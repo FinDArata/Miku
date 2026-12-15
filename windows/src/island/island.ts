@@ -23,7 +23,7 @@ import { cachedSong, fetchSong, knownMissing } from "../lyrics/fetch";
 import { instrumentalAt, lineIndexAt, nextSungLine, previousSungLine, sungFraction, type Song } from "../lyrics/lrc";
 import { ensureJapaneseTokenizer, japaneseReady, languageOfLines, romanizeMixed } from "../lyrics/romanize";
 import { looksLikeSong } from "../lyrics/song";
-import { HIDE_AFTER_PAUSE_MS, holdStillUp } from "../lyrics/state";
+import { holdStillUp, pauseGrace, takeoverState } from "../lyrics/state";
 import { BotEngine, hexToRGB } from "../mochi/engine";
 import { Ambient, ambientFor } from "../mochi/ambient";
 import { Greeting } from "../mochi/greeting";
@@ -1183,12 +1183,14 @@ export class Island {
     // Something other than the song owns the session: the words stay up, frozen
     // on the line they reached. That is a grace period for a glance at another
     // tab, not a freeze: past HOLD_MAX_MS the user is watching something else,
-    // and the pill goes with the song.
+    // and the pill goes with the song — and so does the song's turn at its
+    // words, or a tab handed back afterwards would start the grace over.
     if (this.lyricsFeedHold) {
       if (holdStillUp(this.lyricsFeedSince, Date.now())) {
         this.lyricsPausedAt = null;
         return true;
       }
+      this.lyricsPlayed = false;
       return false;
     }
     if (s.track == null || !looksLikeSong(s.track, State.settings.lyricsVideos, true)) return false;
@@ -1199,11 +1201,13 @@ export class Island {
     // silence, and silence has no words.
     if (s.playing) {
       this.lyricsPausedAt = null;
+      this.lyricsPlayed = true;
       return true;
     }
-    if (!this.lyricsPlayed) return false;
-    this.lyricsPausedAt ??= Date.now();
-    return Date.now() - this.lyricsPausedAt < HIDE_AFTER_PAUSE_MS;
+    const grace = pauseGrace(this.lyricsPlayed, this.lyricsPausedAt, Date.now());
+    this.lyricsPausedAt = grace.pausedAt;
+    this.lyricsPlayed = grace.played;
+    return grace.show;
   }
 
   private lyricsShown(): boolean {
@@ -1238,16 +1242,15 @@ export class Island {
     // A hold is granted to a glance, and only to a glance: the song must have
     // been heard playing, and what took the session must not be playing itself.
     // A video that is playing is what the ears are on — the song is not the
-    // sound any more, and its words must never stand over the next video — and
-    // a song that was already paused had nothing left to hold for.
+    // sound any more, and its words must never stand over the next video — so
+    // the song loses its turn here: the next report for it is not a pause of
+    // something that was just playing, it is a tab that was left paused, and a
+    // paused tab has no words (see lyricsActive).
     if (!looksLikeSong(track, State.settings.lyricsVideos, !knownMissing(track))) {
-      if (this.lyricsPlayed && !s.playing) {
-        this.lyricsFeedHold = true;
-        this.lyricsFeedSince ??= Date.now();
-      } else {
-        this.lyricsFeedHold = false;
-        this.lyricsFeedSince = null;
-      }
+      const next = takeoverState(this.lyricsPlayed, s.playing, this.lyricsFeedSince, Date.now());
+      this.lyricsFeedHold = next.hold;
+      this.lyricsFeedSince = next.since;
+      this.lyricsPlayed = next.played;
       this.refreshLyricsPill();
       return;
     }

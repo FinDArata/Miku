@@ -2,6 +2,50 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.2.3",
+      "items": [
+        {
+          "icon": "bug",
+          "title": {
+            "en": "A paused tab is not a pause",
+            "zh-Hans": "暂停的分页不是暂停",
+            "hi": "रुका टैब ठहराव नहीं है",
+            "es": "Una pestaña en pausa no es una pausa",
+            "ar": "تبويب متوقف ليس توقفًا",
+            "fr": "Un onglet en pause n'est pas une pause",
+            "bn": "থামা ট্যাব মানে থামা নয়",
+            "pt-BR": "Uma aba pausada não é uma pausa",
+            "ru": "Вкладка на паузе — не пауза",
+            "id": "Tab yang dijeda bukan lagu yang dijeda",
+            "de": "Ein pausierter Tab ist keine Pause",
+            "tr": "Duraklatılmış sekme, duraklama değil",
+            "ko": "멈춘 탭은 일시정지가 아니에요",
+            "ja": "止まったタブは再生停止ではありません",
+            "th": "แท็บที่หยุดไว้ไม่ใช่การหยุดเพลง",
+            "zh-Hant": "暫停的分頁不是暫停"
+          },
+          "detail": {
+            "en": "The other tab's paused video no longer flashes the last song's words over what you are watching.",
+            "zh-Hans": "另一个分页里暂停的视频，不会再把你正在看的画面刷上上一首歌的歌词。",
+            "hi": "दूसरे टैब का रुका वीडियो अब आप जो देख रहे हैं उस पर पिछले गाने के बोल नहीं दिखाता।",
+            "es": "El vídeo en pausa de otra pestaña ya no muestra la letra anterior sobre lo que ve.",
+            "ar": "الفيديو المتوقف في تبويب آخر لم يعد يعرض كلمات الأغنية السابقة على ما تشاهده.",
+            "fr": "La vidéo en pause d'un autre onglet n'affiche plus les paroles précédentes sur ce que vous regardez.",
+            "bn": "অন্য ট্যাবের থামা ভিডিও এখন আপনি যা দেখছেন তার ওপর আগের গানের লিরিক্স দেখায় না।",
+            "pt-BR": "O vídeo pausado de outra aba não mostra mais a letra anterior sobre o que você assiste.",
+            "ru": "Вкладка с видео на паузе больше не показывает текст прошлой песни поверх того, что вы смотрите.",
+            "id": "Video yang dijeda di tab lain tak lagi menempelkan lirik lagu sebelumnya di atas yang kamu tonton.",
+            "de": "Ein pausiertes Video in einem anderen Tab zeigt den vorigen Songtext nicht mehr über dem, was du siehst.",
+            "tr": "Başka sekmedeki duraklatılmış video, izlediğinin üstüne önceki şarkının sözlerini göstermiyor.",
+            "ko": "다른 탭의 멈춘 영상이 보고 있는 화면 위에 이전 곡 가사를 더 이상 띄우지 않아요.",
+            "ja": "別タブの止まった動画が、見ている画面に前の曲の歌詞を出なくなりました。",
+            "th": "วิดีโอที่หยุดไว้ในแท็บอื่นจะไม่แสดงเนื้อร้องเพลงก่อนหน้าทับสิ่งที่คุณดูอยู่",
+            "zh-Hant": "另一個分頁裡暫停的影片，不會再把你正在看的畫面刷上上一首歌的歌詞。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.2",
       "items": [
         {

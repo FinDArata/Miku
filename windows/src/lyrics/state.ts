@@ -89,3 +89,66 @@ export function holdStillUp(since: number | null, now: number): boolean {
   // A clock that went backwards (a suspend, a time change) must not pin it up.
   return elapsed >= 0 && elapsed < HOLD_MAX_MS;
 }
+
+/**
+ * What a takeover by something that is not a song does to the words, and to the
+ * song's turn at them. `played` asks whether the song whose words are on stage
+ * was heard playing and has not lost the sound since.
+ *
+ * A browser publishes one media session for all of its tabs. The song keeps it
+ * while it plays; a paused tab hands it over while nothing is being heard. So:
+ *
+ * - a takeover by something **paused** is the browser pointing at a tab — the
+ *   song may still be sounding, and the words bridge the flap (`hold`);
+ * - a takeover by something **playing** is the sound itself moving to that
+ *   video — the song loses its turn, so the very next report of it is not a
+ *   pause of something that was just playing but a tab left paused, and a paused
+ *   tab has no words.
+ *
+ * Pure, so the rule is tested rather than argued about.
+ */
+export interface TakeoverState {
+  /** Whether the words stay up across this takeover. */
+  hold: boolean;
+  /** When that hold began, kept across reports; null when there is none. */
+  since: number | null;
+  /** Whether the song still has a turn at its words. */
+  played: boolean;
+}
+
+export function takeoverState(
+  played: boolean,
+  takeoverPlaying: boolean,
+  since: number | null,
+  now: number,
+): TakeoverState {
+  if (played && !takeoverPlaying) return { hold: true, since: since ?? now, played };
+  return { hold: false, since: null, played: takeoverPlaying ? false : played };
+}
+
+/**
+ * Whether a *paused* song still shows its words, and what the caller should
+ * remember for the next report. The grace belongs to a song that was playing: a
+ * track first met already paused is silence, and silence has no words. It is
+ * also spent once: after it runs out the song must be heard again, or a tab
+ * handed back a minute later would start the grace over.
+ *
+ * Pure, so the rule is tested rather than argued about.
+ */
+export interface PauseGrace {
+  /** Whether the words are still owed to this pause. */
+  show: boolean;
+  /** The instant the pause began, to keep for the next report. */
+  pausedAt: number | null;
+  /** Whether the song still has a turn at its words. */
+  played: boolean;
+}
+
+export function pauseGrace(played: boolean, pausedAt: number | null, now: number): PauseGrace {
+  if (!played) return { show: false, pausedAt, played };
+  const since = pausedAt ?? now;
+  const elapsed = now - since;
+  // A clock that went backwards must not grant a grace out of nowhere.
+  const show = elapsed >= 0 && elapsed < HIDE_AFTER_PAUSE_MS;
+  return { show, pausedAt: since, played: show };
+}

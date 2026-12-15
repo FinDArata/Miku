@@ -1,5 +1,13 @@
 # Changelog — Miku
 
+## 0.2.3 — 2026-12-15
+
+### A tab that was left paused is not a pause
+
+- **The flash of the last song over a video.** 0.2.2 stopped the *hold*, but the browser then handed back the previous song's paused tab a second later, and Miku read that report as "this song was playing, it is paused now" — the pause grace, ten seconds of words for a song nobody is listening to. A song now loses its turn when something that is **playing** takes the session: the next report for it is not a pause of something just playing but a tab left paused, and a paused tab has no words (`takeoverState`). A glance at a *paused* tab still bridges the flap.
+- **The grace is spent once.** Past `HIDE_AFTER_PAUSE_MS` the song must be heard again before its words return; a tab handed back a minute later no longer starts the grace over (`pauseGrace`). The same applies to a hold that ran out.
+- Both rules are pure functions in `lyrics/state.ts` with their own tests, so the next report of this kind is answered by a test rather than by an argument.
+
 ## 0.2.2 — 2026-12-13
 
 ### The words stop when the sound does

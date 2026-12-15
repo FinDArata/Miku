@@ -9,7 +9,7 @@ const { parseLrc, parseYrc, readSong, lineIndexAt, nextSungLine, previousSungLin
 const { romanizeJapanese, romanizeHangul, romanizeMixed, scriptOf, romanize, useJapanese, romanizeJapaneseFull, languageOfLines, japaneseReady } = await import(
   "../src/lyrics/romanize.ts"
 );
-const { prefsFrom, DEFAULT_PREFS, autoAction, HIDE_AFTER_PAUSE_MS, HOLD_MAX_MS, holdStillUp } = await import("../src/lyrics/state.ts");
+const { prefsFrom, DEFAULT_PREFS, autoAction, HIDE_AFTER_PAUSE_MS, HOLD_MAX_MS, holdStillUp, takeoverState, pauseGrace } = await import("../src/lyrics/state.ts");
 
 // ── LRC ───────────────────────────────────────────────────────────────────────
 
@@ -550,6 +550,60 @@ test("watching a video takes the words away with the song", () => {
   assert.equal(holdStillUp(since, since + 20_000), false);
   assert.equal(holdStillUp(since, since + 60_000), false);
   assert.equal(holdStillUp(since, since + 3_600_000), false);
+});
+
+// ── The one session a browser publishes ──────────────────────────────────────
+//
+// A song that loses the sound to a playing video must not come back as a "pause"
+// of itself: the browser points at a tab, not at a pause. That report is what
+// the flash of the previous song's words was made of.
+
+test("a video that is playing takes the song's turn at its words", () => {
+  const now = 5_000_000;
+  // Nothing held: the sound is the video, so even though the words were up a
+  // moment ago, they go — and the song must be heard again to get them back.
+  const video = takeoverState(true, true, null, now);
+  assert.deepEqual(video, { hold: false, since: null, played: false });
+  // The paused tab of that same song, handed back a second later, is silence:
+  // no grace, because the song no longer has its turn.
+  assert.equal(pauseGrace(video.played, null, now + 1_000).show, false);
+});
+
+test("a glance at a paused tab bridges the flap, and the song keeps its turn", () => {
+  const now = 5_000_000;
+  const glance = takeoverState(true, false, null, now);
+  assert.deepEqual(glance, { hold: true, since: now, played: true });
+  // Repeated reports of the same paused tab keep one hold, not a new one.
+  const again = takeoverState(glance.played, false, glance.since, now + 1_500);
+  assert.deepEqual(again, { hold: true, since: now, played: true });
+});
+
+test("a glance at a paused tab off a song that was not playing holds nothing", () => {
+  const now = 5_000_000;
+  // Nothing was on stage: there is nothing to bridge.
+  assert.deepEqual(takeoverState(false, false, null, now), { hold: false, since: null, played: false });
+  // A paused takeover off a *paused* song leaves the song's turn as it was.
+  assert.deepEqual(takeoverState(false, false, 7, now), { hold: false, since: null, played: false });
+});
+
+test("a pause grace belongs to a pause of a song that was playing", () => {
+  const now = 5_000_000;
+  // A tab met already paused has no grace at all.
+  assert.deepEqual(pauseGrace(false, null, now), { show: false, pausedAt: null, played: false });
+  // A pause right after the song played keeps the words for the grace period.
+  assert.deepEqual(pauseGrace(true, now, now), { show: true, pausedAt: now, played: true });
+  assert.equal(pauseGrace(true, now, now + HIDE_AFTER_PAUSE_MS - 1).show, true);
+  // And the grace is spent once: past it the song must be heard again, or a tab
+  // handed back a minute later would start the grace over.
+  const spent = pauseGrace(true, now, now + HIDE_AFTER_PAUSE_MS);
+  assert.deepEqual(spent, { show: false, pausedAt: now, played: false });
+  assert.equal(pauseGrace(spent.played, spent.pausedAt, now + 60_000).show, false);
+});
+
+test("a clock that went backwards grants nothing", () => {
+  const now = 5_000_000;
+  assert.equal(pauseGrace(true, now, now - 5_000).show, false);
+  assert.equal(holdStillUp(now, now - 5_000), false);
 });
 
 test("a line before an unstamped instrumental break does not crawl through it", () => {
