@@ -2,6 +2,89 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.2.2",
+      "items": [
+        {
+          "icon": "bug",
+          "title": {
+            "en": "The words stop with the song",
+            "zh-Hans": "歌声停，词也停",
+            "hi": "गाना रुका, बोल भी रुके",
+            "es": "Las palabras paran con la canción",
+            "ar": "الكلمات تتوقف مع الأغنية",
+            "fr": "Les paroles s'arrêtent avec la chanson",
+            "bn": "গান থামলে কথা থামে",
+            "pt-BR": "A letra para com a música",
+            "ru": "Слова смолкают с песней",
+            "id": "Lirik berhenti bersama lagunya",
+            "de": "Die Worte enden mit dem Lied",
+            "tr": "Sözler şarkıyla birlikte susar",
+            "ko": "노래가 멈추면 가사도 멈춰요",
+            "ja": "曲が止まれば歌詞も止まる",
+            "th": "เพลงหยุด เนื้อร้องก็หยุด",
+            "zh-Hant": "歌聲停，詞也停"
+          },
+          "detail": {
+            "en": "A video or a tab with nothing playing no longer wears the last song's lyrics.",
+            "zh-Hans": "看视频或打开什么都没播的分页，不再显示上一首歌的歌词。",
+            "hi": "वीडियो या खाली टैब पर अब पिछले गाने के बोल नहीं दिखते।",
+            "es": "Un vídeo o una pestaña en silencio ya no muestran la letra de la canción anterior.",
+            "ar": "الفيديو أو تبويب بلا تشغيل لم يعد يعرض كلمات الأغنية السابقة.",
+            "fr": "Une vidéo ou un onglet muet n'affiche plus les paroles de la chanson précédente.",
+            "bn": "ভিডিও বা নীরব ট্যাবে আর আগের গানের লিরিক্স দেখায় না।",
+            "pt-BR": "Um vídeo ou uma aba em silêncio não mostra mais a letra da música anterior.",
+            "ru": "Видео или вкладка без звука больше не показывают текст прошлой песни.",
+            "id": "Video atau tab yang tidak memutar apa pun tak lagi menampilkan lirik lagu sebelumnya.",
+            "de": "Ein Video oder ein stiller Tab zeigt nicht mehr den Text des vorigen Lieds.",
+            "tr": "Video ya da sessiz sekme artık önceki şarkının sözlerini göstermiyor.",
+            "ko": "영상이나 아무것도 재생하지 않는 탭에 이전 곡 가사가 더 이상 나오지 않아요.",
+            "ja": "動画や何も再生していないタブに、前の曲の歌詞が出なくなりました。",
+            "th": "วิดีโอหรือแท็บที่ไม่ได้เล่นอะไรจะไม่แสดงเนื้อร้องเพลงก่อนหน้าแล้ว",
+            "zh-Hant": "看影片或開啟什麼都沒播的分頁，不再顯示上一首歌的歌詞。"
+          }
+        },
+        {
+          "icon": "bug",
+          "title": {
+            "en": "Asked by its own name",
+            "zh-Hans": "只问歌曲本名",
+            "hi": "अपने ही नाम से पूछा जाता है",
+            "es": "Se pregunta por su propio nombre",
+            "ar": "يُسأل باسمه هو",
+            "fr": "Interrogée par son propre nom",
+            "bn": "নিজের নামেই খোঁজা হয়",
+            "pt-BR": "Perguntada pelo próprio nome",
+            "ru": "Спрашивают по её имени",
+            "id": "Ditanya dengan namanya sendiri",
+            "de": "Mit eigenem Namen gefragt",
+            "tr": "Kendi adıyla soruluyor",
+            "ko": "곡 이름 그대로 물어봐요",
+            "ja": "曲の名前そのままで尋ねます",
+            "th": "ถามด้วยชื่อเพลงจริง",
+            "zh-Hant": "只問歌曲本名"
+          },
+          "detail": {
+            "en": "A video title's tail is no longer part of the song, and a match must last as long as the track.",
+            "zh-Hans": "视频标题里竖线后的内容不再当作歌名；匹配到的歌词须与歌曲等长。",
+            "hi": "वीडियो शीर्षक का पूँछ अब गाने का हिस्सा नहीं; मेल की अवधि गाने जितनी होनी चाहिए।",
+            "es": "La cola del título de un vídeo ya no es parte de la canción, y la coincidencia debe durar como el tema.",
+            "ar": "ذيل عنوان الفيديو لم يعد جزءًا من الأغنية، والتطابق يجب أن يطابق مدة المقطع.",
+            "fr": "La fin du titre d'une vidéo n'est plus la chanson, et la réponse doit durer comme le morceau.",
+            "bn": "ভিডিও শিরোনামের শেষ অংশ আর গানের অংশ নয়, আর মিলটুকুর দৈর্ঘ্য গানের সমান হতে হবে।",
+            "pt-BR": "O trecho final do título de um vídeo não é mais a música, e o acerto deve durar como a faixa.",
+            "ru": "Хвост названия видео больше не часть песни, а совпадение должно длиться как трек.",
+            "id": "Ekor judul video bukan lagi bagian lagunya, dan kecocokan harus sepanjang lagunya.",
+            "de": "Der Rest eines Videotitels gehört nicht mehr zum Lied, und ein Treffer muss so lang sein wie der Titel.",
+            "tr": "Video başlığının kuyruğu artık şarkının parçası değil; eşleşme parçayla aynı uzunlukta olmalı.",
+            "ko": "영상 제목 뒤쪽은 더 이상 곡의 일부가 아니고, 맞는 가사는 곡 길이와 같아야 해요.",
+            "ja": "動画タイトルの後ろは曲名として扱わず、一致した歌詞は曲と同じ長さのときだけ表示します。",
+            "th": "ส่วนท้ายชื่อวิดีโอไม่นับเป็นเพลงอีกต่อไป และผลที่ตรงต้องยาวเท่าเพลง",
+            "zh-Hant": "影片標題裡直線後面的內容不再當作歌名；對上的歌詞須與歌曲等長。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.1",
       "items": [
         {

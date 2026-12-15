@@ -1,5 +1,21 @@
 # Changelog — Miku
 
+## 0.2.2 — 2026-12-13
+
+### The words stop when the sound does
+
+- **The last song's words over the next video.** One browser publishes **one** media session for all of its tabs, so switching to a YouTube video (or a stored stream, or the homepage with nothing playing) replaces the song's report with a title that is not a song. 0.2.1 kept the old words through that switch for twenty seconds as a grace period for a glance at another tab — long enough to see a rap record's lines over a stranger's game stream. The hold is now a bridge across the flap between a browser's tabs, four seconds, and it is granted only when the song **was heard playing** and what took the session is **not** playing itself: a video that plays is what the ears are on, and the words go with the song (`island/island.ts`, `lyrics/state.ts`).
+- **Words for a tab that never started.** Opening a YouTube tab that holds yesterday's paused video put its lyrics on screen for the pause grace, though that song had not played a note in this session. A song earns that grace by playing: a track first met already paused is silence, and silence has no words. When the song does pause after playing, the grace is unchanged (`HIDE_AFTER_PAUSE_MS`).
+- **And the pill comes back on its own.** The song's return used to draw into a pill that the takeover had hidden, so the words only reappeared after a manual pause/play. A returning song now refreshes the pill itself — the hold is short because nothing is lost by ending it.
+- **A hold shows the line the song reached.** While another session owns the screen the words were drawn against *that* player's clock, so a frozen line jumped to another timeline. The hold now keeps the song's own position, and the artwork and title stay the song's.
+
+### Under the hood, for the same report
+
+- **A video title's tail is not part of the song.** `Maria-n : Call my name, Again | GODDESS OF VICTORY: NIKKE OST` is one song's video and its game's album in one string; the pipe tail is dropped before anything is asked (`clean_query`), and the part after the colon is asked as a song of its own (`after_colon`) — the way to NetEase's *Call my name, Again* instead of the album's title theme.
+- **A dug-out title must fit the length.** A title dug out of a wrapped video name (a title run, or the after-colon tail) is accepted only from a record whose own length is within three seconds of the track — it no longer rides the credit rule that a name-and-artist match counts as exact. That is how a 3:09 album theme came to stand over a 4:39 song.
+- **NetEase answers with words or a timeline, not only with yrc.** Songs that carry a plain synced `lrc` and no `yrc` were dropped as if they had nothing; they are read now.
+- **The cache is asked again.** The store moves to `miku.lyrics.cache.v4`; entries written by 0.2.1 were answered with the old question (the pipe tail, the credit rule) and are dropped on first read, so every song is asked once more with the fixed one.
+
 ## 0.2.1 — 2026-12-13
 
 ### The words of the song, not another's

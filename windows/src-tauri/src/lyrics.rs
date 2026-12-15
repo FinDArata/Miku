@@ -690,11 +690,21 @@ pub async fn lyrics_fetch(app: AppHandle, artist: String, title: String, album: 
     // 触れられるなら)」 is "Unwritten in the Stars" to them, and 《予以明日的花束
     // A Bouquet for Tomorrow》 is either of its two names. The exact name is
     // asked first, then the names the title hid inside its runs of Latin and of
-    // CJK — each candidate runs the whole chain below.
-    let mut candidates = vec![clean];
-    for run in title_runs(&title) {
+    // CJK, and the one a "who sings it : song" title puts after the colon — each
+    // candidate runs the whole chain below. Every candidate but the first is a
+    // guess at the name, dug out of a wrapper, so each of those has to be vouched
+    // for by the record's length as well: a song of that name by the same artist
+    // is very often another song — "Goddess of Victory" is 3:09 on an album whose
+    // "Call my name, Again" runs 4:39.
+    let mut candidates = vec![clean.clone()];
+    for run in title_runs(&clean) {
         if !candidates.contains(&run) {
             candidates.push(run);
+        }
+    }
+    if let Some(song) = after_colon(&clean) {
+        if !candidates.contains(&song) {
+            candidates.push(song);
         }
     }
 
@@ -707,11 +717,13 @@ pub async fn lyrics_fetch(app: AppHandle, artist: String, title: String, album: 
     // in case nothing better is found.
     let mut fallback: Option<Lyrics> = None;
     for candidate in &candidates {
+        // The candidate the track's own title is; the rest were dug out of it.
+        let whole = candidate == &clean;
         // 0. NetEase, when the user turned it on: words timed one by one.
         if netease {
-            if let Some((lyrics, words)) = netease_song(&artist, candidate, duration).await {
+            if let Some((lyrics, words)) = netease_song(&artist, candidate, duration, whole).await {
                 if fits(&lyrics) {
-                    return Some(LyricsAnswer { lyrics, words: Some(words), busy: false, record: None });
+                    return Some(LyricsAnswer { lyrics, words, busy: false, record: None });
                 }
                 fallback.get_or_insert(lyrics);
             }
@@ -748,7 +760,7 @@ pub async fn lyrics_fetch(app: AppHandle, artist: String, title: String, album: 
                 busy = true;
                 continue;
             };
-            if let Some((lyrics, record)) = best_record(&records, duration, &artist, candidate, hint) {
+            if let Some((lyrics, record)) = best_record(&records, duration, &artist, candidate, hint, whole) {
                 if fits(&lyrics) {
                     return Some(LyricsAnswer { lyrics, words: None, busy: false, record: Some(record) });
                 }
@@ -929,8 +941,10 @@ fn alias_name(outside: &str, inner: &str) -> bool {
 /// NetEase's word-timed lyrics for a track: its search, then the song's yrc.
 /// The match is as strict as LRCLIB's: the very title, and its singer or
 /// length. A record only the length vouches for — a stranger's song of nearly
-/// the same name — is refused: it would sing for the wrong song.
-async fn netease_song(artist: &str, title: &str, duration: f64) -> Option<(Lyrics, String)> {
+/// the same name — is refused: it would sing for the wrong song. And a name dug
+/// out of the wrapper (`whole` is false) is a guess at the title, so the length
+/// has to vouch for that one as well.
+async fn netease_song(artist: &str, title: &str, duration: f64, whole: bool) -> Option<(Lyrics, Option<String>)> {
     let mut url = Url::parse(&format!("{NETEASE}/cloudsearch/pc")).ok()?;
     let main = split_artists(artist).into_iter().next().unwrap_or_default();
     url.query_pairs_mut()
@@ -968,6 +982,11 @@ async fn netease_song(artist: &str, title: &str, duration: f64) -> Option<(Lyric
         if !(credited || aliased || near) {
             continue;
         }
+        // The candidate was dug out of the title rather than being the title, so
+        // the name is a guess and only the length can confirm it.
+        if !whole && !near {
+            continue;
+        }
         let points = i64::from(credited) * 2 + i64::from(aliased) + i64::from(near);
         let strong = credited || aliased;
         let rank = (strong, points);
@@ -992,8 +1011,14 @@ async fn netease_song(artist: &str, title: &str, duration: f64) -> Option<(Lyric
             .filter(|s| !s.is_empty())
             .map(str::to_string)
     };
-    let words = field("yrc")?;
-    Some((Lyrics { synced: field("lrc"), plain: None, exact: points >= 2 }, words))
+    // The word-by-word sheet is a bonus: NetEase carries it for many songs and
+    // not for others, and a line-timed lrc alone is still the song's own words.
+    let lrc = field("lrc");
+    let words = field("yrc");
+    if lrc.is_none() && words.is_none() {
+        return None;
+    }
+    Some((Lyrics { synced: lrc, plain: None, exact: points >= 2 }, words))
 }
 
 /// `/get`: one record, when artist and title (and album or length) all line up.
@@ -1034,6 +1059,7 @@ fn best_record(
     artist: &str,
     title: &str,
     hint: Option<Script>,
+    whole: bool,
 ) -> Option<(Lyrics, LyricsRecord)> {
     let mut best: Option<(i64, Lyrics, LyricsRecord)> = None;
     for record in records {
@@ -1060,6 +1086,13 @@ fn best_record(
         // record's own length is the only thing left that can speak for the
         // track. Without it every record of the search is "this song".
         if artist.trim().is_empty() && !near {
+            continue;
+        }
+        // A name dug out of a wrapper is a guess at the song, and a song of that
+        // name by the same artist is very often another one: the album's title
+        // theme, the character's theme, the translation. Only a record that also
+        // plays as long as the track is this track.
+        if !whole && !near {
             continue;
         }
         let mut points = score(&lyrics, length, duration, named && credited);
@@ -1188,7 +1221,10 @@ fn score(lyrics: &Lyrics, length: Option<f64>, duration: f64, exact: bool) -> i6
 /// "Song (Official Music Video) [Lyrics] 【MV】" → "Song". A bracket about the
 /// release — a video, a lyric sheet, a live take — is dropped; a song whose own
 /// name is in parentheses stays. The Mac's `short_title` already ran upstream,
-/// so this is the long tail of what browsers and YouTube put in a title.
+/// so this is the long tail of what browsers and YouTube put in a title. So is
+/// what follows a pipe: "Call my name, Again | GODDESS OF VICTORY: NIKKE OST" is
+/// a song and the album it sits on, and searching the tail found the album's own
+/// title theme — a different song of that name by the same artists.
 fn clean_query(raw: &str) -> Option<String> {
     /// Words that say the bracket is about the release, not the song.
     const TAGS: [&str; 22] = [
@@ -1196,7 +1232,7 @@ fn clean_query(raw: &str) -> Option<String> {
         "han", "rom", "eng", "sub", "español", "live", "performance", "dance", "teaser", "shorts", "audio",
     ];
 
-    let mut current = raw.trim().to_string();
+    let mut current = raw.split(['|', '｜']).next().unwrap_or(raw).trim().to_string();
     // Inside out, so "((Official Video))" and "Song (Live) (Official)" both go.
     while let Some(group) = last_bracket(&current) {
         let inner = current[group.inner.0..group.inner.1].to_lowercase();
@@ -1221,6 +1257,25 @@ fn clean_query(raw: &str) -> Option<String> {
 /// side of it behind.
 fn tidy(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The song a "who sings it : song" title names. A game's soundtrack puts the
+/// performer — or the character, or the album — before a colon, and the services
+/// file the record under the song alone: "Maria-n : Call my name, Again" is
+/// "Call my name, Again". Nothing longer than a name is taken for a performer, so
+/// an ordinary song with a colon in its title is left alone.
+fn after_colon(title: &str) -> Option<String> {
+    let (before, after) = title.split_once(':')?;
+    let before = before.trim();
+    let after = after.trim();
+    if before.is_empty() || before.chars().count() > 32 || after.chars().count() < 2 {
+        return None;
+    }
+    // A clock is not a performer: "4:33" names what it is on its own.
+    if before.chars().all(|c| c.is_ascii_digit() || c.is_whitespace()) {
+        return None;
+    }
+    Some(after.to_string())
 }
 
 /// Whether a title is a site naming itself rather than a song: "(451) YouTube"
@@ -1527,20 +1582,49 @@ mod tests {
         });
         // A Short: the search shares a word with its title, and that is all.
         let random = [record("Cooking Song", "Someone", 180.0), record("Quick Fact", "Band", 30.0)];
-        assert_eq!(best_record(&random, 31.0, "Quick Fact Room", "That's an Insane Amount of Chili!", None), None);
+        assert_eq!(best_record(&random, 31.0, "Quick Fact Room", "That's an Insane Amount of Chili!", None, true), None);
         // The title alone is not enough either: another singer, another length.
-        assert_eq!(best_record(&[record("Chili", "Other", 200.0)], 31.0, "Quick Fact Room", "Chili", None), None);
+        assert_eq!(best_record(&[record("Chili", "Other", 200.0)], 31.0, "Quick Fact Room", "Chili", None, true), None);
         // The title and the singer: the song, whatever version's length.
-        assert!(best_record(&[record("Get Lucky", "Daft Punk", 369.0)], 248.0, "Daft Punk", "Get Lucky", None).is_some());
+        assert!(best_record(&[record("Get Lucky", "Daft Punk", 369.0)], 248.0, "Daft Punk", "Get Lucky", None, true).is_some());
         // The title and the length, the artist being a channel's name: the song.
-        assert!(best_record(&[record("Get Lucky", "Daft Punk", 248.0)], 249.0, "DaftPunkVEVO", "Get Lucky", None).is_some());
+        assert!(best_record(&[record("Get Lucky", "Daft Punk", 248.0)], 249.0, "DaftPunkVEVO", "Get Lucky", None, true).is_some());
         // Nobody named as the singer — a browser reporting a page's document
         // title — so a record that names the title but is a different length is
         // some other song: this is the "YouTube" record that once played its
         // words over a game video.
-        assert_eq!(best_record(&[record("YouTube", "Some Rapper", 196.0)], 33.0, "", "YouTube", None), None);
+        assert_eq!(best_record(&[record("YouTube", "Some Rapper", 196.0)], 33.0, "", "YouTube", None, true), None);
         // With the length to vouch for it, the same record is the track.
-        assert!(best_record(&[record("YouTube", "Some Rapper", 196.0)], 196.0, "", "YouTube", None).is_some());
+        assert!(best_record(&[record("YouTube", "Some Rapper", 196.0)], 196.0, "", "YouTube", None, true).is_some());
+        // A name dug out of the title rather than the title itself — the album's
+        // own name after a pipe — is credited to the same artists and is still
+        // another song: "Goddess of Victory" (3:09) over "Call my name, Again"
+        // (4:39). Only its length could say otherwise.
+        assert_eq!(
+            best_record(&[record("Goddess of Victory", "LEVEL NINE, Cosmograph", 189.0)], 279.0, "Cosmograph", "GODDESS OF VICTORY", None, false),
+            None
+        );
+        assert!(
+            best_record(&[record("Goddess of Victory", "LEVEL NINE, Cosmograph", 279.0)], 279.0, "Cosmograph", "GODDESS OF VICTORY", None, false).is_some()
+        );
+    }
+
+    #[test]
+    fn a_title_is_asked_about_without_its_release_tail() {
+        // YouTube puts the album or the game after a pipe; the song is the head,
+        // and searching the tail found the album's own title theme.
+        assert_eq!(
+            clean_query("Maria-n : Call my name, Again | GODDESS OF VICTORY: NIKKE OST").as_deref(),
+            Some("Maria-n : Call my name, Again")
+        );
+        // A title with nothing to strip is left to the caller, as before.
+        assert_eq!(clean_query("Get Lucky"), None);
+        // Game songs name their performer before a colon; the record is filed
+        // under the song alone. A colon inside an ordinary title is left alone.
+        assert_eq!(after_colon("Maria-n : Call my name, Again").as_deref(), Some("Call my name, Again"));
+        assert_eq!(after_colon("Spiral: From the Book of Saw").as_deref(), Some("From the Book of Saw"));
+        assert_eq!(after_colon("4:33"), None);
+        assert_eq!(after_colon("Get Lucky"), None);
     }
 
     #[test]
@@ -1572,10 +1656,10 @@ mod tests {
         ];
         let hint = Script::of("BESTie(베스티) Love Options");
         assert_eq!(hint, Some(Script::Hangul));
-        let best = best_record(&records, 194.0, "BESTie(베스티)", "Love Options", hint).unwrap().0;
+        let best = best_record(&records, 194.0, "BESTie(베스티)", "Love Options", hint, true).unwrap().0;
         assert!(best.synced.unwrap().contains("장미"));
         // No hint (a Latin name): the English title's record, as before.
-        let best = best_record(&records, 194.0, "BESTie", "Love Options", None).unwrap().0;
+        let best = best_record(&records, 194.0, "BESTie", "Love Options", None, true).unwrap().0;
         assert!(best.synced.unwrap().contains("roses"));
         // An alias names the song; a remix's bracket does not.
         assert!(names_song("연애의 조건 (Love Options)", "Love Options"));

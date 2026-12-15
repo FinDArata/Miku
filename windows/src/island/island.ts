@@ -126,11 +126,19 @@ export class Island {
   private lyricsPill!: HTMLElement;
   private lyricsSong: Song = { timed: [], plain: [] };
   private lyricsKey = "";
-  /** A feed app (Instagram, TikTok) has taken the session the song was on: the
-   *  words stay up, frozen, until the song reports again. */
+  /** A page that is not a song has taken the session while the song kept
+   *  playing (a paused tab, a glance): the words stay up, frozen. Only a song
+   *  that was heard playing earns this — see lyricsActive. */
   private lyricsFeedHold = false;
   /** When that takeover started: the hold lasts HOLD_MAX_MS at most. */
   private lyricsFeedSince: number | null = null;
+  /** Whether the song whose words are on stage has been heard playing. A tab
+   *  met already paused (a video left on pause, a page that never started) has
+   *  not: it earns no grace and its words never appear. */
+  private lyricsPlayed = false;
+  /** The position of the song's own clock at its last draw, so a hold shows the
+   *  line it reached instead of reading another player's timeline. */
+  private lyricsLastAt = 0;
   /** A song whose words could not be had: the key and when to ask again. */
   private lyricsRetryKey = "";
   private lyricsRetryAt = 0;
@@ -1159,6 +1167,10 @@ export class Island {
     if (this.lyricsFeedHold) {
       return holdStillUp(this.lyricsFeedSince, Date.now());
     }
+    // Words for a song that was never heard playing are not due: a tab met
+    // paused (a video left on pause, a page that never started) has nothing to
+    // say, and waking the island for it is the brief flash of another's lyrics.
+    if (!this.lyricsPlayed) return false;
     const track = Spotify.state.track;
     if (track == null || !looksLikeSong(track, State.settings.lyricsVideos, true)) return false;
     return Spotify.state.playing || this.lyricsPausedAt == null;
@@ -1168,10 +1180,10 @@ export class Island {
     const s = Spotify.state;
     if (State.mode !== "compact" || !this.lyricsInIsland() || !this.lyricsShown()) return false;
     if (!this.lyricsSong.timed.length) return false;
-    // A feed app or a video holds the session the song was on: the words stay
-    // up, frozen on the line they reached. That is a grace period for a glance
-    // at another tab, not a freeze: past HOLD_MAX_MS the user is watching
-    // something else, and the pill goes with the song.
+    // Something other than the song owns the session: the words stay up, frozen
+    // on the line they reached. That is a grace period for a glance at another
+    // tab, not a freeze: past HOLD_MAX_MS the user is watching something else,
+    // and the pill goes with the song.
     if (this.lyricsFeedHold) {
       if (holdStillUp(this.lyricsFeedSince, Date.now())) {
         this.lyricsPausedAt = null;
@@ -1181,11 +1193,15 @@ export class Island {
     }
     if (s.track == null || !looksLikeSong(s.track, State.settings.lyricsVideos, true)) return false;
     // A pause keeps the pill for its grace period, exactly like the floating
-    // card: a skip back is not the end of the song.
+    // card: a skip back is not the end of the song. That grace belongs to a song
+    // that was playing, though: a track met already paused (a tab reopened on
+    // yesterday's video, a page that never started) is not a pause, it is
+    // silence, and silence has no words.
     if (s.playing) {
       this.lyricsPausedAt = null;
       return true;
     }
+    if (!this.lyricsPlayed) return false;
     this.lyricsPausedAt ??= Date.now();
     return Date.now() - this.lyricsPausedAt < HIDE_AFTER_PAUSE_MS;
   }
@@ -1214,17 +1230,24 @@ export class Island {
       return;
     }
     // Something that is not a song has taken the session: an Instagram feed, a
-    // YouTube video, a Short. A browser publishes one media session for all of
-    // its tabs, so these reports alternate with the song's while it plays on.
-    // Hiding at once wiped the words and let the island fold, which is what made
-    // the lyrics need a manual pause/play to come back.
+    // YouTube video, a Short, an hour-long stream. A browser publishes one media
+    // session for all of its tabs, so these reports alternate with the song's
+    // while it plays on, and hiding at once made the words need a manual
+    // pause/play to come back.
     //
-    // The hold is a grace period, not a freeze: it covers a glance at another
-    // tab while the song keeps playing. Once the other thing has been on screen
-    // for HOLD_MAX_MS, the user has moved on to watching it, and the words go.
+    // A hold is granted to a glance, and only to a glance: the song must have
+    // been heard playing, and what took the session must not be playing itself.
+    // A video that is playing is what the ears are on — the song is not the
+    // sound any more, and its words must never stand over the next video — and
+    // a song that was already paused had nothing left to hold for.
     if (!looksLikeSong(track, State.settings.lyricsVideos, !knownMissing(track))) {
-      this.lyricsFeedHold = true;
-      this.lyricsFeedSince ??= Date.now();
+      if (this.lyricsPlayed && !s.playing) {
+        this.lyricsFeedHold = true;
+        this.lyricsFeedSince ??= Date.now();
+      } else {
+        this.lyricsFeedHold = false;
+        this.lyricsFeedSince = null;
+      }
       this.refreshLyricsPill();
       return;
     }
@@ -1233,7 +1256,11 @@ export class Island {
     // The source is part of the key: turning NetEase on asks the song again.
     const key = `${track.artist}\u0000${track.title}\u0000${Math.round(track.duration)}\u0000${State.settings.lyricsNetease === true}`;
     if (key === this.lyricsKey) {
-      this.drawLyricsPill(s);
+      if (s.playing) this.lyricsPlayed = true;
+      // Refreshed rather than drawn: a takeover may have hidden the pill a
+      // moment ago, and drawing into a hidden pill would leave the song silent
+      // on screen until something else woke the island.
+      this.refreshLyricsPill();
       return;
     }
     // A busy LRCLIB cleared this song's key a moment ago: do not ask again on
@@ -1260,12 +1287,17 @@ export class Island {
       this.lyricsTitle = "";
       this.lyricsArtist = "";
       this.lyricsArt = null;
+      this.lyricsPlayed = false;
       this.refreshLyricsPill();
       return;
     }
     this.lyricsSong = { timed: [], plain: [] };
     this.lyricsRomanized.clear();
     this.lyricsPausedAt = null;
+    // Whether this song was heard playing decides whether a pause in it is a
+    // pause (words keep a moment) or silence (no words at all).
+    this.lyricsPlayed = s.playing;
+    this.lyricsLastAt = Math.max(0, spotifyPosition(s, Date.now()));
     this.refreshLyricsPill();
     if (!cached) this.lyricsLoading = true;
     let words = cached;
@@ -1453,7 +1485,11 @@ export class Island {
     if (!lines.length) return;
     this.buildLyricsPill();
     this.paintStage(s);
-    const at = Math.max(0, spotifyPosition(s, Date.now()));
+    // A hold shows the song's own clock, stopped where it stopped: the track
+    // that owns the session has a timeline of its own, and reading it would
+    // scroll these words to a place they never reached.
+    const at = this.lyricsFeedHold ? this.lyricsLastAt : Math.max(0, spotifyPosition(s, Date.now()));
+    if (!this.lyricsFeedHold) this.lyricsLastAt = at;
     const index = Math.max(0, lineIndexAt(lines, at));
     // Music alone — a long intro, an interlude — is not words to sing.
     const interlude = instrumentalAt(lines, index, at, s.track?.duration ?? 0);
@@ -1551,6 +1587,8 @@ export class Island {
     this.lyricsArtist = "";
     this.lyricsArt = null;
     this.lyricsPausedAt = null;
+    this.lyricsPlayed = false;
+    this.lyricsLastAt = 0;
     this.lyricsPill.replaceChildren();
     this.lyricsEls = null;
     this.stopLyricsTicker();

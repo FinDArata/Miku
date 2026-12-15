@@ -531,20 +531,22 @@ test("the switch in Settings is the master: off, nothing happens on its own", ()
 //
 // One browser publishes one media session for all its tabs, so switching to a
 // YouTube video while a song plays replaces the song's report with the video's.
-// The pill keeps its words through a glance, but not through a film.
+// The pill keeps its words through the flap between the tabs, and no longer than
+// that: whatever is on screen after it is the sound the user is listening to.
 
 test("a glance at another tab keeps the words", () => {
-  assert.equal(HOLD_MAX_MS, 20_000);
+  assert.equal(HOLD_MAX_MS, 4_000);
   const since = 1_000_000;
   assert.equal(holdStillUp(since, since), true);
-  assert.equal(holdStillUp(since, since + 5_000), true);
-  assert.equal(holdStillUp(since, since + 19_999), true);
+  assert.equal(holdStillUp(since, since + 1_000), true);
+  assert.equal(holdStillUp(since, since + 3_999), true);
 });
 
 test("watching a video takes the words away with the song", () => {
   const since = 1_000_000;
-  // Past the grace period the lyrics go, even though the video is still playing
-  // and nothing about the session says the song stopped.
+  // Past the bridge the lyrics go, even though the video is still playing and
+  // nothing about the session says the song stopped.
+  assert.equal(holdStillUp(since, since + 4_000), false);
   assert.equal(holdStillUp(since, since + 20_000), false);
   assert.equal(holdStillUp(since, since + 60_000), false);
   assert.equal(holdStillUp(since, since + 3_600_000), false);

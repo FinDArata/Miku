@@ -21,7 +21,9 @@ const entry = (synced, at) => ({ synced, plain: null, at });
 // with nobody named as its singer, kept beside an honest one. "(186) YouTube" is
 // the document title of a tab with a hundred notifications waiting.
 const RAP = "[00:02] (Yeah) coupe got no roof (coupe), coupe got no roof";
-const KEY = "miku.lyrics.cache.v3";
+const KEY = "miku.lyrics.cache.v4";
+// An older build's store: nothing in it is trusted, whatever its key looks like.
+items.set("miku.lyrics.cache.v3", JSON.stringify({ "somebody|some song|200": entry(RAP, 1) }));
 items.set(
   KEY,
   JSON.stringify({

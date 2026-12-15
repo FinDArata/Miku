@@ -10,17 +10,20 @@ import { Bridge, type LyricsAnswer } from "../core/bridge";
 import { cacheKey, readSong, type Song } from "./lrc";
 import { siteName } from "./song";
 
-// v3: the asker learned to look inside a wrapped title (『鳴潮』…「Unwritten in
-// the Stars」) and to read NetEase's aliases, so songs stored as missing in the
-// days of the blunt question would stay missing for a week. The old entries are
-// dropped once.
-const KEY = "miku.lyrics.cache.v3";
-const MISS_KEY = "miku.lyrics.misses.v3";
+// v4: a video's title carries the game's album after a pipe — "Maria-n : Call my
+// name, Again | GODDESS OF VICTORY: NIKKE OST" — and the asker used to search
+// that tail, so the album's own title theme was kept in its place for as long as
+// the entry lived. The old entries are dropped once, so every song is asked
+// again with the question that asks about its own name.
+const KEY = "miku.lyrics.cache.v4";
+const MISS_KEY = "miku.lyrics.misses.v4";
 try {
-  globalThis.localStorage?.removeItem("miku.lyrics.cache");
-  globalThis.localStorage?.removeItem("miku.lyrics.misses");
-  globalThis.localStorage?.removeItem("miku.lyrics.cache.v2");
-  globalThis.localStorage?.removeItem("miku.lyrics.misses.v2");
+  for (const old of ["miku.lyrics.cache", "miku.lyrics.cache.v2", "miku.lyrics.cache.v3"]) {
+    globalThis.localStorage?.removeItem(old);
+  }
+  for (const old of ["miku.lyrics.misses", "miku.lyrics.misses.v2", "miku.lyrics.misses.v3"]) {
+    globalThis.localStorage?.removeItem(old);
+  }
 } catch {
   // Storage refused: nothing old to drop.
 }

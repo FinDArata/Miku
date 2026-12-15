@@ -70,11 +70,13 @@ export function autoAction(o: {
 
 /**
  * How long the top pill keeps its words while something other than the song owns
- * the one media session a browser publishes, in ms. This covers a glance at
- * another tab; past it the user is watching that video, and the lyrics have no
- * business still being on screen.
+ * the one media session a browser publishes, in ms. A browser flaps that one
+ * session between its tabs for a fraction of a second, and the words must not
+ * blink out with it; but the hold is a bridge across that flap, not a lease on
+ * the screen. Once it runs out, whatever took the session has the screen, and
+ * words for a song that is not being heard have no business on it.
  */
-export const HOLD_MAX_MS = 20_000;
+export const HOLD_MAX_MS = 4_000;
 
 /**
  * Whether the top pill still shows the words it holds, given how long another
