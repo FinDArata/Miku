@@ -4,10 +4,10 @@
 import { Tracked, Spring, clamp } from "../core/anim";
 import { Bridge, IS_TAURI, onDragDrop, onEvent } from "../core/bridge";
 import {
-  CLOSED_BOT_D, CLOSED_H, CLOSED_PAD, closedContent, closedIsland, closedWidth, type ClosedContent,
+  CLOSED_BOT_D, CLOSED_H, CLOSED_PAD, closedContent, closedIsland, closedWidth, compactClock, type ClosedContent,
 } from "../core/closed";
 import {
-  EXPANDED_CORNER, EXPANDED_W, NOTCH_W, PANEL_H, PANEL_W,
+  COMPACT_W, EXPANDED_CORNER, EXPANDED_W, NOTCH_W, PANEL_H, PANEL_W,
   ROUNDED_CORNER, STAGE_CORNER, VIEW_LAYOUTS, botGlowColor, botGlowOpacity, botPosition, chatPromptHeight,
   islandSize,
   QUESTION_PICKER_H,
@@ -80,6 +80,14 @@ const LYRICS_TICK_MS = 200;
  *  for the rest of the song. */
 const LYRICS_RETRY_MS = 20_000;
 
+/** The compact island's clock shares the notch with Miku's head (style.css pads it
+ *  50px from the left) and, when shown, the Claude plan gauge on the right. The
+ *  gauge's inset and the air kept between them decide how much room the clock has;
+ *  island.ts measures the text against that instead of letting it spill out. */
+const COMPACT_CLOCK_LEFT = 50;
+const COMPACT_PLAN_RIGHT = 12;
+const COMPACT_CLOCK_GAP = 8;
+
 const modeOrder = (m: IslandMode) => (m === "hidden" ? 0 : m === "compact" ? 1 : 2);
 
 export class Island {
@@ -98,6 +106,17 @@ export class Island {
   private greetingCanvas!: HTMLCanvasElement;
   private clockEl!: HTMLElement;
   private clockTimer?: number;
+  private clockCtx: CanvasRenderingContext2D | null = null;
+  /** How wide a line of the compact clock is in the island's own font. */
+  private clockTextWidth(text: string): number {
+    if (!this.clockCtx) this.clockCtx = document.createElement("canvas").getContext("2d");
+    const ctx = this.clockCtx;
+    if (!ctx) return 0;
+    const cs = getComputedStyle(this.clockEl);
+    // Always measured at the base 12px face so the .tight fallback cannot flip-flop.
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} 12px ${cs.fontFamily}`;
+    return Math.max(...text.split("\n").map((line) => ctx.measureText(line).width));
+  }
   /** The closed island's one line (core/closed.ts), and what it last showed. */
   private closedEl!: HTMLElement;
   private closedDot!: HTMLElement;
@@ -1422,9 +1441,11 @@ export class Island {
       void Bridge.spotifyControl("playPause");
     });
     const ctl = h("div", { class: "ms-ctl" },
-      button("ms-skip", t("Previous"), () => void Bridge.spotifyControl("previous"), svg(ICONS.backward, 14)),
-      play,
-      button("ms-skip", t("Next"), () => void Bridge.spotifyControl("next"), svg(ICONS.forward, 14)),
+      h("div", { class: "ms-nav" },
+        button("ms-skip", t("Previous"), () => void Bridge.spotifyControl("previous"), svg(ICONS.backward, 14)),
+        play,
+        button("ms-skip", t("Next"), () => void Bridge.spotifyControl("next"), svg(ICONS.forward, 14)),
+      ),
       // The way out to the floating card, where a right-click alone was before.
       button("ms-detach", t("Detach from top"), () => void Bridge.lyricsSetPlacement("floating"), `⇱ ${t("Detach lyrics")}`),
     );
@@ -1718,8 +1739,12 @@ export class Island {
         soonest: ev ? { text: Soon.capsuleText(ev), minutes: ev.minutes } : null,
       })
       : null;
+    // The synth strip is the mochi look itself: Miku's head sits in the left end
+    // whenever the island is folded in that style, whatever the line says (a
+    // song, the time, or the next event), so the line always keeps her room.
+    const strip = style === "mochi" && content != null;
     // The equaliser moves only while a song plays; without one it lies still.
-    const live = content?.eq === true && State.spotifyPlaying;
+    const live = strip && content?.eq === true && State.spotifyPlaying;
     this.closedEl.classList.toggle("live", live);
     // Files on the shelf ride along, small, after the text.
     const shelved = content ? Shelf.files.length : 0;
@@ -1730,14 +1755,15 @@ export class Island {
     this.closedKey = key;
     this.closedText.textContent = content?.text ?? "";
     this.closedEl.classList.toggle("note", content?.note === true);
-    this.closedEl.classList.toggle("synth", content?.eq === true);
+    this.closedEl.classList.toggle("synth", strip);
     this.closedDot.style.display = content?.dot ? "" : "none";
     this.closedShelf.textContent = shelved > 0 ? `📎 ${shelved}` : "";
     this.closedShelf.style.display = shelved > 0 ? "" : "none";
     if (content?.dot) this.closedDot.style.background = content.dot;
     // Measured as drawn: the font and the language decide the width.
-    // Miku's head always; the equaliser only while it shows (a song).
-    const extras = (content?.dot ? 12 : 0) + (content?.note ? 16 : 0) + (content?.eq ? (live ? SYNTH_EXTRA : SYNTH_HEAD) : 0)
+    // Miku's head always on the synth strip; the equaliser only while it shows (a song).
+    const extras = (content?.dot ? 12 : 0) + (content?.note ? 16 : 0)
+      + (strip ? (content?.eq === true && live ? SYNTH_EXTRA : SYNTH_HEAD) : 0)
       // The count, and the flex gap before it (7 px on the synth strip) plus a pixel of rounding.
       + (shelved > 0 ? 8 + this.closedShelf.getBoundingClientRect().width : 0);
     const w = closedWidth(content ? this.closedTextWidth() : 0, extras);
@@ -2351,7 +2377,7 @@ export class Island {
     if (showPlan) {
       // Nothing else lives on the right of the compact island any more, so the
       // gauge keeps a fixed inset instead of dodging the mini grid.
-      this.compactPlan.style.right = "20px";
+      this.compactPlan.style.right = `${COMPACT_PLAN_RIGHT}px`;
       const pct = dominantPct(State.planUsage);
       const color = planColor(pct);
       this.compactPlan.style.setProperty("--plan", color);
@@ -2376,15 +2402,25 @@ export class Island {
     if (due && this.notices?.soon(due)) Soon.markTold(due);
     const on = State.mode === "compact" && State.settings.showClock;
     this.clockEl.style.opacity = on ? "1" : "0";
-    // The compact island is only as wide as the notch now: when the plan
-    // gauge takes the right side, the clock yields to it instead of overlapping.
-    this.clockEl.style.right = claudeCompactPillVisible() ? "86px" : "56px";
+    // The compact island is only as wide as the notch (COMPACT_W): the clock gets
+    // what is left between Miku's head and the plan gauge, and island.ts picks
+    // the shape that fits that room instead of letting the line run underneath
+    // either of them.
+    const planOn = claudeCompactPillVisible();
+    const gaugeW = planOn ? Math.max(40, Math.round(this.compactPlan.offsetWidth) || 48) : 0;
+    const right = planOn ? COMPACT_PLAN_RIGHT + gaugeW + COMPACT_CLOCK_GAP : COMPACT_CLOCK_LEFT;
+    this.clockEl.style.right = `${right}px`;
     if (!on) return;
     const now = new Date();
-    const date = now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+    // The weekday stays for the closed "Date & time" pill; the notch keeps the
+    // date short so it can sit above the time in the narrow middle.
+    const date = now.toLocaleDateString([], { day: "numeric", month: "short" });
     const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const text = `${date}  ${time}`;
-    if (this.clockEl.textContent !== text) this.clockEl.textContent = text;
+    const room = Math.max(0, COMPACT_W - COMPACT_CLOCK_LEFT - right - 2);
+    const fit = compactClock(date, time, room, (line) => this.clockTextWidth(line));
+    this.clockEl.classList.toggle("stack", fit.stack);
+    this.clockEl.classList.toggle("tight", fit.tight);
+    if (this.clockEl.textContent !== fit.text) this.clockEl.textContent = fit.text;
   }
 
   /** Applies settings coming from Rust at boot. */

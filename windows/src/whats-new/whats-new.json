@@ -2,6 +2,128 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.2.4",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "The closed pill leaves room for Miku",
+            "zh-Hans": "折叠胶囊为 Miku 留出位置",
+            "hi": "बंद पिल में Miku के लिए जगह",
+            "es": "La píldora deja sitio a Miku",
+            "ar": "القرص المغلق يفسح مكانًا لميكو",
+            "fr": "La pilule laisse la place à Miku",
+            "bn": "বন্ধ পিলে Miku-র জায়গা",
+            "pt-BR": "A pílula abre espaço para a Miku",
+            "ru": "Капсула оставляет место Мику",
+            "id": "Pil mochi menyisakan ruang untuk Miku",
+            "de": "Die Kapsel lässt Miku Platz",
+            "tr": "Kapalı hap Miku'ya yer açıyor",
+            "ko": "닫힌 캡슐에 미쿠 자리 확보",
+            "ja": "閉じたピルがミクの場所を確保",
+            "th": "แคปซูลเปิดที่ให้มิกุ",
+            "zh-Hant": "摺疊膠囊為 Miku 留出位置"
+          },
+          "detail": {
+            "en": "The next event no longer slides under Miku's head in the mochi pill.",
+            "zh-Hans": "麻薯胶囊里的下一个日程不再滑到 Miku 的脑袋下面。",
+            "hi": "मोची पिल में अगला इवेंट अब Miku के सिर के नीचे नहीं खिसकता।",
+            "es": "El próximo evento ya no se desliza bajo la cabeza de Miku en la píldora mochi.",
+            "ar": "الحدث التالي لم يعد ينزلق تحت رأس ميكو في قرص الموتشي.",
+            "fr": "Le prochain événement ne glisse plus sous la tête de Miku dans la pilule mochi.",
+            "bn": "মোচি পিলে পরের ইভেন্ট আর Miku-র মাথার নিচে ঢোকে না।",
+            "pt-BR": "O próximo evento não desliza mais sob a cabeça da Miku na pílula mochi.",
+            "ru": "Следующее событие больше не заезжает под голову Мику в капсуле моти.",
+            "id": "Acara berikutnya tidak lagi menyelinap di bawah kepala Miku di pil mochi.",
+            "de": "Der nächste Termin rutscht in der Mochi-Kapsel nicht mehr unter Mikus Kopf.",
+            "tr": "Mochi hapında sıradaki etkinlik artık Miku'nun başının altına kaymıyor.",
+            "ko": "모찌 캡슐에서 다음 일정이 더 이상 미쿠 머리 아래로 들어가지 않아요.",
+            "ja": "もちピルで次の予定がミクの頭の下に潜り込まなくなりました。",
+            "th": "กิจกรรมถัดไปไม่ลื่นไปใต้หัวมิกุในแคปซูลโมจินี้อีกแล้ว",
+            "zh-Hant": "麻糬膠囊裡的下一個行程不再滑到 Miku 的頭下面。"
+          }
+        },
+        {
+          "icon": "clock",
+          "title": {
+            "en": "The clock fits the compact island",
+            "zh-Hans": "紧凑岛上的时钟不再越界",
+            "hi": "कॉम्पैक्ट आइलैंड में घड़ी फिट",
+            "es": "El reloj cabe en la isla compacta",
+            "ar": "الساعة تتسع في الجزيرة المدمجة",
+            "fr": "L'horloge tient dans l'îlot compact",
+            "bn": "কম্প্যাক্ট আইল্যান্ডে ঘড়ি মানানসই",
+            "pt-BR": "O relógio cabe na ilha compacta",
+            "ru": "Часы помещаются в компактный остров",
+            "id": "Jam muat di compact island",
+            "de": "Die Uhr passt in die kompakte Insel",
+            "tr": "Saat kompakt adaya sığıyor",
+            "ko": "컴팩트 아일랜드에 시계가 맞아요",
+            "ja": "コンパクト島に時計が収まる",
+            "th": "นาฬิกาพอดีกับเกาะกะทัดรัด",
+            "zh-Hant": "精簡島上的時鐘不再越界"
+          },
+          "detail": {
+            "en": "Date and time stay between Miku and the plan gauge, stacked or time alone if narrow.",
+            "zh-Hans": "日期和时间留在 Miku 与计划条之间，放不下就上下叠放或只显示时间。",
+            "hi": "तारीख़ और समय Miku और प्लान गेज के बीच रहते हैं; जगह कम हो तो ऊपर-नीचे या सिर्फ़ समय।",
+            "es": "Fecha y hora quedan entre Miku y el medidor del plan, apiladas o solo la hora si no caben.",
+            "ar": "يبقى التاريخ والوقت بين ميكو ومقياس الخطة، متراصّين أو الوقت وحده عند الضيق.",
+            "fr": "Date et heure restent entre Miku et la jauge du plan, empilées ou réduites à l'heure.",
+            "bn": "তারিখ ও সময় Miku ও প্ল্যান গেজের মাঝে থাকে; জায়গা কমলে নিচে-উপরে বা শুধু সময়।",
+            "pt-BR": "Data e hora ficam entre a Miku e o medidor do plano, empilhadas ou só a hora.",
+            "ru": "Дата и время остаются между Мику и шкалой плана: столбиком или только время.",
+            "id": "Tanggal dan jam tetap di antara Miku dan gauge rencana, ditumpuk atau jamnya saja.",
+            "de": "Datum und Uhrzeit bleiben zwischen Miku und der Plan-Anzeige, gestapelt oder nur die Zeit.",
+            "tr": "Tarih ve saat Miku ile plan göstergesi arasında kalır; sığmazsa alt alta ya da yalnız saat.",
+            "ko": "날짜와 시간이 미쿠와 플랜 게이지 사이에 머물며, 좁으면 두 줄이나 시간만 표시해요.",
+            "ja": "日付と時刻はミクとプランのゲージの間に収まり、狭ければ二段か時刻だけになります。",
+            "th": "วันที่และเวลาอยู่ระหว่างมิกุกับมาตรวัดแผน ถ้าไม่พอจะซ้อนสองบรรทัดหรือแสดงแค่เวลา",
+            "zh-Hant": "日期和時間留在 Miku 與計畫條之間，放不下就上下疊放或只顯示時間。"
+          }
+        },
+        {
+          "icon": "paint",
+          "title": {
+            "en": "Detach lyrics no longer hides Next",
+            "zh-Hans": "分离歌词不再挡住下一首",
+            "hi": "डिटैच लिरिक्स अब Next नहीं छिपाता",
+            "es": "Separar letra ya no tapa Siguiente",
+            "ar": "فصل الكلمات لم يعد يغطي التالي",
+            "fr": "Détacher les paroles ne masque plus Suivant",
+            "bn": "লিরিক্স আলাদা করা Next ঢাকে না",
+            "pt-BR": "Separar letra não cobre mais Avançar",
+            "ru": "Открепить текст не закрывает «Далее»",
+            "id": "Lepas lirik tak lagi menutup Next",
+            "de": "Songtext lösen verdeckt nicht mehr Weiter",
+            "tr": "Sözleri ayır artık İleri'yi kapatmıyor",
+            "ko": "가사 분리 버튼이 다음 곡을 가리지 않아요",
+            "ja": "歌詞を外すボタンが次へを隠さない",
+            "th": "แยกเนื้อร้องไม่บังปุ่มถัดไปแล้ว",
+            "zh-Hant": "分離歌詞不再擋住下一首"
+          },
+          "detail": {
+            "en": "A long translation ends in an ellipsis instead of covering the Next button.",
+            "zh-Hans": "较长的译文会以省略号收尾，而不是盖住下一首按钮。",
+            "hi": "लंबा अनुवाद Next बटन को ढकने के बजाय … पर ख़त्म होता है।",
+            "es": "Una traducción larga termina en puntos suspensivos en vez de cubrir el botón Siguiente.",
+            "ar": "الترجمة الطويلة تنتهي بعلامة حذف بدل أن تغطي زر التالي.",
+            "fr": "Une traduction longue finit par des points de suspension au lieu de couvrir Suivant.",
+            "bn": "লম্বা অনুবাদ Next বোতাম ঢাকার বদলে … দিয়ে শেষ হয়।",
+            "pt-BR": "Uma tradução longa termina em reticências em vez de cobrir o botão Avançar.",
+            "ru": "Длинный перевод обрывается многоточием, а не накрывает кнопку «Далее».",
+            "id": "Terjemahan panjang berakhir dengan elipsis alih-alih menutupi tombol Next.",
+            "de": "Eine lange Übersetzung endet mit Auslassungspunkten statt über dem Weiter-Knopf.",
+            "tr": "Uzun çeviri İleri düğmesini örtmek yerine üç noktayla kısalır.",
+            "ko": "긴 번역은 다음 곡 버튼을 덮는 대신 말줄임표로 끝나요.",
+            "ja": "長い翻訳は「次へ」ボタンを覆わず、末尾が省略記号になります。",
+            "th": "คำแปลยาวจะจบด้วยจุดไข่ปลาแทนที่จะคลุมปุ่มถัดไป",
+            "zh-Hant": "較長的譯文會以省略號收尾，而不是蓋住下一首按鈕。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.3",
       "items": [
         {

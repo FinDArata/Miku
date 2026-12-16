@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CLOSED_ISLANDS, CLOSED_MAX_W, CLOSED_MIN_W, CLOSED_PAD, closedContent, closedIsland, closedWidth,
+  CLOSED_ISLANDS, CLOSED_MAX_W, CLOSED_MIN_W, CLOSED_PAD, closedContent, closedIsland, closedWidth, compactClock,
 } from "../src/core/closed.ts";
 
 const NOW = new Date(2026, 10, 2, 20, 28);
@@ -84,4 +84,17 @@ test("the island is as wide as its line, within bounds", () => {
   assert.equal(closedWidth(100), 100 + CLOSED_PAD * 2);
   assert.equal(closedWidth(100, 12), 112 + CLOSED_PAD * 2);
   assert.equal(closedWidth(5000), CLOSED_MAX_W);
+});
+
+test("the compact island's clock fits the narrow middle without running under Miku", () => {
+  // Widths as Segoe UI renders them at 12px: the 12-hour English face is the tight one.
+  const w = (s) => ({ "12:22 PM": 48, "Dec 16": 35, "Dec 16  12:22 PM": 89, "12.22": 27, "16 Des": 34, "16 Des  12.22": 61 }[s] ?? 999);
+  // Date and time side by side only when the room (between head and gauge) holds both.
+  assert.deepEqual(compactClock("16 Des", "12.22", 76, w), { text: "16 Des  12.22", stack: false, tight: false });
+  assert.deepEqual(compactClock("Dec 16", "12:22 PM", 76, w), { text: "Dec 16\n12:22 PM", stack: true, tight: false });
+  // With the plan gauge taking the right end only 67px stay: still two lines, never wider.
+  assert.deepEqual(compactClock("Dec 16", "12:22 PM", 67, w), { text: "Dec 16\n12:22 PM", stack: true, tight: false });
+  // A date too wide for the room is dropped before anything spills out; an over-wide time shrinks.
+  assert.deepEqual(compactClock("very long date", "12:22 PM", 40, w), { text: "12:22 PM", stack: false, tight: true });
+  assert.deepEqual(compactClock("very long date", "12.22", 40, w), { text: "12.22", stack: false, tight: false });
 });

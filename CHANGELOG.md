@@ -1,5 +1,13 @@
 # Changelog — Miku
 
+## 0.2.4 — 2026-12-16
+
+### Nothing slides under the Miku head any more
+
+- **The closed pill's next event.** In the mochi style `closedContent` returns the upcoming event without the equaliser flag, and `island.ts` keyed the `.synth` strip and its 32 px left inset on that flag — so for the last fifteen minutes before an event the strip lost its inset and the line (`20:00 Bayar wifi promo · 5m`) was drawn from x = 0, through the head. The strip, its inset and the width reservation (`SYNTH_HEAD`, plus `SYNTH_EXTRA` while the equaliser is live) now follow the style itself whenever there is a line; the equaliser still shows only while a song is playing.
+- **The compact island's clock.** The notch is 184 px wide and the clock sat in `left: 50; right: 56` (78 px, or 48 px with the plan gauge on `right: 86`) with a full `Wed, Dec 16  12:22 PM` hour line (~100–120 px) and no overflow handling, so it ran under Miku's head on the left and under the plan gauge on the right. `compactClock` (`core/closed.ts`, tested) now measures the lines in the island's own font and picks the widest shape that fits: `date  time` on one line, `date` over `time` stacked, or the time alone in a smaller face. The gauge sits at `COMPACT_PLAN_RIGHT = 12`, the clock's right edge is `12 + gauge width + 8` (50 = centred when the gauge is off), and with no gauge the clock is properly centred in the pill.
+- **"⇱ Detach lyrics" over Next.** The detach button was absolutely positioned at `right: 14` while the transport was flex-centred; in long translations (Turkish, French, …) it reached back over the Next button. The control row is now a `1fr auto 1fr` grid with the transport in `.ms-nav` and the detach label clipped with an ellipsis in its own column (full text stays in `title`).
+
 ## 0.2.3 — 2026-12-15
 
 ### A tab that was left paused is not a pause

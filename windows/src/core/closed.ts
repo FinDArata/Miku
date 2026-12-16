@@ -120,3 +120,21 @@ export function closedWidth(textWidth: number, extras = 0): number {
   const w = Math.ceil(textWidth + extras + CLOSED_PAD * 2);
   return Math.max(CLOSED_MIN_W, Math.min(CLOSED_MAX_W, w));
 }
+
+/** The compact island's clock fitted to the room it has between Miku's head
+ *  (left) and whatever takes the right end (the plan gauge), in px.
+ *  `stack` draws the date over the time on two lines, `tight` keeps the time
+ *  alone in a smaller face. `measure` gives the width of one line. */
+export interface CompactClockFit {
+  text: string;
+  stack: boolean;
+  tight: boolean;
+}
+
+export function compactClock(date: string, time: string, room: number, measure: (line: string) => number): CompactClockFit {
+  const dateW = measure(date);
+  const timeW = measure(time);
+  if (measure(`${date}  ${time}`) <= room) return { text: `${date}  ${time}`, stack: false, tight: false };
+  if (dateW <= room && timeW <= room) return { text: `${date}\n${time}`, stack: true, tight: false };
+  return { text: time, stack: false, tight: timeW > room };
+}
