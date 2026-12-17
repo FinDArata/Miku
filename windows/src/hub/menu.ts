@@ -22,6 +22,8 @@ const BUBBLE_LOOKS: Partial<Record<PageId, [ChibiPose, PropName]>> = {
   wardrobe: ["wink", "dress"],
   dictation: ["singing", "mic"],
   notes: ["working", "notepad"],
+  remember: ["love", "book"],
+  routines: ["working", "gear"],
   words: ["searching", "book"],
   styles: ["love", "palette"],
   settingsView: ["thinking", "gear"],

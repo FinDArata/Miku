@@ -2878,3 +2878,277 @@ body.hub-open .hub-update {
   color: var(--hub-on-accent);
   font-weight: 600;
 }
+
+/* ── Remember page (facts, journal, semantic index) ─────────────────────── */
+
+.remember-card {
+  gap: 10px;
+}
+
+.remember-facts,
+.remember-journal,
+.remember-semantic {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.remember-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remember-add-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.remember-empty {
+  padding: 2px;
+}
+
+.remember-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--hub-line);
+  border-radius: 11px;
+  background: var(--hub-field);
+}
+
+.remember-item.editing {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.remember-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--hub-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.remember-item-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--hub-muted);
+  white-space: nowrap;
+}
+
+.remember-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.remember-edit {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.remember-day-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remember-day-title {
+  flex: 1 1 auto;
+  text-align: center;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--hub-text);
+}
+
+.remember-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.remember-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--hub-line);
+  border-radius: 11px;
+  background: var(--hub-field);
+}
+
+.remember-doc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remember-doc-head .memory-badge {
+  margin-left: auto;
+}
+
+.remember-doc-time {
+  font-size: 11px;
+  color: var(--hub-muted);
+}
+
+.remember-doc-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--hub-text);
+  overflow-wrap: anywhere;
+}
+
+.remember-doc-body {
+  font-size: 12px;
+  color: var(--hub-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow: hidden;
+}
+
+.remember-model-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.remember-model-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* ── Routines page (list, editor, recipes) ──────────────────────────────── */
+
+.routines-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.routine-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.routine-row.off {
+  opacity: 0.62;
+}
+
+.routine-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.routine-row-text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.routine-row-name {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--hub-text);
+}
+
+.routine-row-when {
+  font-size: 12px;
+  color: var(--hub-body);
+}
+
+.routine-row-then {
+  font-size: 12px;
+  color: var(--hub-secondary);
+  overflow-wrap: anywhere;
+}
+
+.routine-row-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.routine-note,
+.routine-empty {
+  padding: 0 2px;
+}
+
+.routine-editor {
+  gap: 8px;
+}
+
+.routine-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--hub-secondary);
+}
+
+.routine-time {
+  width: 120px;
+  flex: none;
+}
+
+.routine-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.routine-day {
+  min-width: 36px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid var(--hub-line);
+  background: var(--hub-field);
+  color: var(--hub-secondary);
+  font: 600 12px var(--font);
+  cursor: pointer;
+}
+
+.routine-day.on {
+  background: var(--hub-accent-soft);
+  border-color: var(--hub-accent-line);
+  color: var(--hub-accent-bright);
+}
+
+.routine-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.routine-recipes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.routine-recipe-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

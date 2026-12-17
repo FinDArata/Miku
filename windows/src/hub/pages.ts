@@ -6,6 +6,8 @@ import { homePage } from "./pages/home";
 import { wardrobePage } from "./pages/wardrobe";
 import { dictationPage } from "./pages/dictation";
 import { notesPage } from "./pages/notes";
+import { rememberPage } from "./pages/remember";
+import { routinesPage } from "./pages/routines";
 import { wordsPage } from "./pages/words";
 import { stylesPage } from "./pages/styles";
 import { settingsViewPage } from "./pages/flowsettings";
@@ -17,6 +19,8 @@ export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
   wardrobe: wardrobePage,
   dictation: dictationPage,
   notes: notesPage,
+  remember: rememberPage,
+  routines: routinesPage,
   words: wordsPage,
   styles: stylesPage,
   settingsView: settingsViewPage,

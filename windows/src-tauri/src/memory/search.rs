@@ -88,6 +88,7 @@ pub fn label(source: &str) -> &'static str {
         "mail" => "Mail",
         "gmail" => "Gmail",
         "agent" => "Agents",
+        "remembered" => "Remembered",
         _ => "Memory",
     }
 }

@@ -11,25 +11,18 @@ import { ICONS } from "./icons";
 import { renderMarkdown } from "./markdown";
 import { Bridge, emitToWindow, type MemoryAnswer, type MemoryHit, type MemorySource } from "../core/bridge";
 import { State } from "../core/state";
+import { MEMORY_SOURCE_ORDER, memorySourceLabel } from "../core/source-labels";
+import { COMMANDS, commandSuggestions, formatResult, parseCommandInput, type ParsedCommand } from "../core/commands";
+import { runRoutineNow } from "../island/routines";
 import { openCalendarOn, openDeckOn } from "./deck";
 import { openHandoff } from "../core/handoff";
 import type { ViewActions, ViewHost } from "./views";
 import { language, t } from "../i18n/i18n";
 
 /** The order results are stacked in: Miku's own words first. */
-const SOURCE_ORDER: readonly MemorySource[] = ["notes", "calendar", "gcal", "mail", "gmail", "notices", "agent"];
+const SOURCE_ORDER = MEMORY_SOURCE_ORDER;
 
-function sourceLabel(source: MemorySource): string {
-  switch (source) {
-    case "notes": return t("Notetaker");
-    case "calendar": return t("Calendar");
-    case "gcal": return t("Google Calendar");
-    case "mail": return t("Mail");
-    case "gmail": return t("Gmail");
-    case "notices": return t("Notices");
-    case "agent": return t("Agents");
-  }
-}
+const sourceLabel = memorySourceLabel;
 
 /** "14:02" today, "3 Mei" before — a result's own time. */
 function when(at: number): string {
@@ -74,20 +67,22 @@ export function openMemoryAsk(preset = ""): void {
   askPreset = preset;
 }
 
-export function buildMemory(actions: ViewActions): ViewHost {  const input = h("input", {
+export function buildMemory(actions: ViewActions): ViewHost {
+  const input = h("input", {
     type: "text",
     class: "memory-input",
-    placeholder: t("Search your memory…"),
+    placeholder: t("Search your memory… (type > for commands)"),
     spellcheck: "false",
     autocomplete: "off",
   }) as HTMLInputElement;
   const askBtn = h("button", { class: "memory-ask", text: t("Ask Miku") });
   const bar = h("div", { class: "memory-bar" }, svg(ICONS.magnifier, 13), input, askBtn);
+  const commandBox = h("div", { class: "memory-command" });
   const chips = h("div", { class: "memory-chips" });
   const status = h("div", { class: "memory-status" });
   const results = h("div", { class: "memory-results" });
   const answer = h("div", { class: "memory-answer" });
-  const body = h("div", { class: "memory-body" }, bar, chips, answer, status, results);
+  const body = h("div", { class: "memory-body" }, bar, commandBox, chips, answer, status, results);
   const el = h("div", { class: "view" }, h("div", { class: "card lit teal memory-card" }, body));
 
   let filter: MemorySource | null = null;
@@ -102,6 +97,234 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
   let asking: { loading: boolean; answer: MemoryAnswer | null; error: string | null } | null = null;
   let drawnLanguage = "";
   let shownFilter: MemorySource | null | undefined;
+  /** What Miku Command makes of the box's text; null = an ordinary search. */
+  let command: ParsedCommand | null = null;
+  /** A short confirmation under the bar ("Saved to Miku's memory."). */
+  let commandNote = "";
+
+  // ── Miku Command ─────────────────────────────────────────────────────────
+  //
+  // `> ingat …`, `> tanya …`, `12*7` and a pasted link are recognised on every
+  // keystroke and drawn above the results. Explicit commands never search;
+  // inline ones (the calculator, a link) sit above the search they don't hide.
+
+  function commandFailed(text: string): void {
+    commandNote = text;
+    drawCommand();
+  }
+
+  function fillCommand(keyword: string): void {
+    input.value = `> ${keyword} `;
+    rewriteInput();
+    input.focus();
+  }
+
+  function openLink(url: string): void {
+    actions.collapse();
+    void Bridge.openUrl(url).catch((err) => commandFailed(String(err).replace(/^Error:\s*/, "")));
+  }
+
+  function openPage(page: string): void {
+    actions.collapse();
+    void Bridge.openSettingsOn(page).catch((err) => commandFailed(String(err).replace(/^Error:\s*/, "")));
+  }
+
+  async function copyResult(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      commandNote = t("Copied {0}", { 0: text });
+    } catch {
+      commandNote = t("Could not copy the result.");
+    }
+    drawCommand();
+  }
+
+  async function rememberFact(text: string): Promise<void> {
+    const fact = text.trim();
+    if (!fact) return;
+    try {
+      await Bridge.memoryRemember(fact);
+      input.value = "";
+      command = null;
+      commandNote = t("Saved to Miku's memory.");
+      drawCommand();
+      void search();
+    } catch (err) {
+      commandFailed(String(err).replace(/^Error:\s*/, ""));
+    }
+  }
+
+  function runCommand(): void {
+    const parsed = command;
+    if (!parsed) return;
+    switch (parsed.kind) {
+      case "help": {
+        const list = commandSuggestions(parsed.arg);
+        if (list.length === 1) fillCommand(list[0].keyword);
+        return;
+      }
+      case "search": {
+        const query = parsed.arg.trim();
+        if (!query) return;
+        input.value = query;
+        command = null;
+        commandNote = "";
+        drawCommand();
+        void search();
+        return;
+      }
+      case "ask": {
+        const query = parsed.arg.trim();
+        if (!query) return;
+        input.value = query;
+        command = null;
+        commandNote = "";
+        drawCommand();
+        void ask();
+        return;
+      }
+      case "remember":
+        if (parsed.arg.trim()) void rememberFact(parsed.arg);
+        return;
+      case "calc":
+        if (parsed.value !== undefined) void copyResult(formatResult(parsed.value));
+        return;
+      case "open":
+        if (parsed.url) openLink(parsed.url);
+        else if (parsed.page) openPage(parsed.page);
+        return;
+      case "web": {
+        const query = parsed.arg.trim();
+        if (query) openLink(`https://www.google.com/search?q=${encodeURIComponent(query)}`);
+        return;
+      }
+      case "runRoutine": {
+        const routine = (State.settings.routines ?? []).find((r) => r.id === parsed.routineId);
+        if (!routine) return;
+        commandNote = t("Running \"{0}\"…", { 0: routine.name });
+        drawCommand();
+        void runRoutineNow(routine, "command");
+        return;
+      }
+    }
+  }
+
+  function drawCommand(): void {
+    clear(commandBox);
+    if (commandNote) commandBox.append(h("div", { class: "memory-note", text: commandNote }));
+    const parsed = command;
+    if (!parsed) return;
+
+    const row = (key: string, detail: string, run: () => void, error = false): void => {
+      const el = h(
+        "button",
+        { class: `memory-cmd${error ? " bad" : ""}` },
+        h("span", { class: "memory-cmd-key", text: key }),
+        h("span", { class: "memory-cmd-usage", text: detail }),
+      );
+      el.addEventListener("click", run);
+      commandBox.append(el);
+    };
+
+    const usage = (): string => {
+      const spec = COMMANDS.find((c) => c.kind === parsed.kind);
+      return spec ? `> ${spec.usage}` : ">";
+    };
+
+    switch (parsed.kind) {
+      case "help": {
+        const list = commandSuggestions(parsed.arg);
+        if (parsed.arg && !list.length) {
+          commandBox.append(
+            h("div", { class: "memory-note", text: t("No command matches \"{0}\".", { 0: parsed.arg }) }),
+          );
+        }
+        for (const spec of list) {
+          row(`> ${spec.keyword}`, spec.usage, () => fillCommand(spec.keyword));
+        }
+        return;
+      }
+      case "calc":
+        if (parsed.value === undefined) {
+          commandBox.append(
+            h("div", { class: "memory-note", text: t("Type an arithmetic expression, like 12*7+3.") }),
+          );
+        } else {
+          const result = formatResult(parsed.value);
+          row(`${parsed.arg} = ${result}`, t("Enter to copy"), () => void copyResult(result));
+        }
+        return;
+      case "open":
+        if (parsed.url) row(t("Open link"), parsed.url, () => openLink(parsed.url!));
+        else if (parsed.page) row(t("Open page"), pageTitle(parsed.page), () => openPage(parsed.page!));
+        else row(t("Open"), t("Type a hub page or a link after buka."), () => {}, true);
+        return;
+      case "search":
+        if (parsed.arg) row(t("Search memory"), parsed.arg, runCommand);
+        else row(usage(), t("Type what to look for."), () => {}, true);
+        return;
+      case "ask":
+        if (parsed.arg) row(t("Ask Miku"), parsed.arg, runCommand);
+        else row(usage(), t("Type your question."), () => {}, true);
+        return;
+      case "remember":
+        if (parsed.arg) row(t("Remember"), parsed.arg, runCommand);
+        else row(usage(), t("Type the fact to keep."), () => {}, true);
+        return;
+      case "web":
+        if (parsed.arg) row(t("Search the web"), parsed.arg, runCommand);
+        else row(usage(), t("Type what to search for."), () => {}, true);
+        return;
+      case "runRoutine": {
+        const routine = (State.settings.routines ?? []).find((r) => r.id === parsed.routineId);
+        if (routine) row(t("Run routine"), routine.name, runCommand);
+        else if (parsed.arg) {
+          commandBox.append(
+            h("div", { class: "memory-note", text: t("No routine matches \"{0}\".", { 0: parsed.arg }) }),
+          );
+        } else row(usage(), t("Type the routine's name."), () => {}, true);
+        return;
+      }
+    }
+  }
+
+  function pageTitle(page: string): string {
+    switch (page) {
+      case "home": return t("Today");
+      case "notes": return t("Notetaker");
+      case "remember": return t("Remember");
+      case "routines": return t("Routines");
+      case "chat": return t("Chat");
+      case "settingsView": return t("Settings");
+      default: return page;
+    }
+  }
+
+  /** Whether the box currently holds something Miku Command recognises. */
+  function hasCommand(): boolean {
+    return command !== null;
+  }
+
+  /** The box changed by something other than typing (a suggestion was clicked). */
+  function rewriteInput(): void {
+    asking = null;
+    commandNote = "";
+    command = parseCommandInput(input.value, State.settings.routines ?? []);
+    drawAnswer();
+    drawCommand();
+    if (command?.explicit) {
+      request++;
+      hits = [];
+      flat = [];
+      state = "idle";
+      selected = 0;
+      drawStatus();
+      drawResults();
+      window.clearTimeout(debounce);
+    } else {
+      scheduleSearch();
+    }
+  }
 
   const filters = (): (MemorySource | null)[] => [null, ...SOURCE_ORDER];
 
@@ -111,7 +334,8 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
     all.addEventListener("click", () => setFilter(null));
     chips.append(all);
     for (const source of SOURCE_ORDER) {
-      if (!(State.settings.memorySources?.[source] ?? true) && source !== "notes") continue;
+      // Notes and remembered facts are always searched; everything else can be switched off.
+      if (!(State.settings.memorySources?.[source] ?? true) && !alwaysOn(source)) continue;
       const chip = h("button", {
         class: `memory-chip${filter === source ? " on" : ""}`,
         text: sourceLabel(source),
@@ -126,7 +350,8 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
     filter = next;
     request++;
     drawChips();
-    void search();
+    // An explicit command owns the box; a filter chip must not search its `> …` text.
+    if (!command?.explicit) void search();
   }
 
   function drawStatus() {
@@ -235,9 +460,10 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
     shownFilter = filter;
     input.placeholder = asking
       ? t("Ask Miku about your memory…")
-      : t("Search your memory…");
+      : t("Search your memory… (type > for commands)");
     askBtn.classList.toggle("on", Boolean(asking));
     drawChips();
+    drawCommand();
     drawAnswer();
     drawStatus();
     drawResults();
@@ -283,6 +509,22 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
   }
 
   async function ask() {
+    // `> …` pressed with the Ask button: `> tanya` asks its argument, any
+    // other command still does its own job as it does with Ctrl+Enter, so a
+    // command line is never sent to Miku as a question.
+    if (command?.explicit) {
+      if (command.kind === "ask") {
+        const arg = command.arg.trim();
+        if (!arg) return;
+        input.value = arg;
+        command = null;
+        commandNote = "";
+        drawCommand();
+      } else {
+        runCommand();
+        return;
+      }
+    }
     const query = input.value.trim();
     if (!query || asking?.loading) return;
     request++;
@@ -342,6 +584,10 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
         actions.setView("overview");
         break;
       }
+      case "remembered":
+        actions.collapse();
+        void Bridge.openSettingsOn("remember");
+        break;
     }
   }
 
@@ -351,8 +597,10 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
     drawResults();
   }
 
+  const alwaysOn = (source: MemorySource): boolean => source === "notes" || source === "remembered";
+
   function cycleFilter(back: boolean) {
-    const list = filters().filter((s) => s === null || s === "notes" || (State.settings.memorySources?.[s] ?? true));
+    const list = filters().filter((s) => s === null || alwaysOn(s) || (State.settings.memorySources?.[s] ?? true));
     const i = list.indexOf(filter);
     const next = list[(i + (back ? -1 : 1) + list.length) % list.length];
     setFilter(next);
@@ -360,8 +608,23 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
 
   input.addEventListener("input", () => {
     asking = null;
+    commandNote = "";
+    command = parseCommandInput(input.value, State.settings.routines ?? []);
     drawAnswer();
-    scheduleSearch();
+    drawCommand();
+    if (command?.explicit) {
+      // `> …` is a command, never a search: drop results the previous text left.
+      request++;
+      hits = [];
+      flat = [];
+      state = "idle";
+      selected = 0;
+      window.clearTimeout(debounce);
+      drawStatus();
+      drawResults();
+    } else {
+      scheduleSearch();
+    }
   });
   input.addEventListener("keydown", (e) => {
     const key = e.key;
@@ -378,7 +641,11 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
     }
     if (key === "Enter") {
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) void ask();
+      if (e.ctrlKey || e.metaKey) {
+        // Ctrl+Enter asks; an explicit non-ask command still does its own job.
+        if (command?.explicit && command.kind !== "ask") runCommand();
+        else void ask();
+      } else if (command) runCommand();
       else if (flat[selected]) openHit(flat[selected]);
       return;
     }
@@ -421,6 +688,8 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
         askPreset = null;
         asking = { loading: false, answer: null, error: null };
         input.value = preset;
+        command = null;
+        commandNote = "";
         drawnLanguage = "";
         draw();
         window.setTimeout(() => input.focus(), 30);
@@ -428,7 +697,7 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
       }
       // A source switched off in Settings while its chip was picked falls back
       // to all, rather than searching a source that is no longer there.
-      if (filter && filter !== "notes" && !(State.settings.memorySources?.[filter] ?? true)) {
+      if (filter && !alwaysOn(filter) && !(State.settings.memorySources?.[filter] ?? true)) {
         filter = null;
         request++;
         void search();
@@ -443,7 +712,10 @@ export function buildMemory(actions: ViewActions): ViewHost {  const input = h("
       input.select();
     },
     command(command) {
-      if (command === "openSelection" && flat[selected]) openHit(flat[selected]);
+      if (command === "openSelection") {
+        if (hasCommand()) runCommand();
+        else if (flat[selected]) openHit(flat[selected]);
+      }
     },
   };
 }

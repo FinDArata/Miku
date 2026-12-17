@@ -37,6 +37,7 @@ mod platform;
 #[cfg(target_os = "linux")]
 mod portal;
 mod recap;
+mod routines;
 mod secrets;
 mod session_window;
 mod settings;
@@ -132,6 +133,9 @@ fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) {
         let shortcuts_changed = current.shortcuts != settings.shortcuts;
         // Where Mochi sits on the desktop is desktop.rs's to say, not a webview's.
         let mut settings = settings.clone();
+        // A routine that would misbehave on a clock tick (hand-edited file, a
+        // stale shape) never reaches the scheduler or the event handler.
+        settings.routines.retain(|routine| routines::validate(routine).is_ok());
         settings.desktop_mochi = current.desktop_mochi.clone();
         // The lyrics overlay's switch and spot are lyrics.rs's, same reason.
         settings.lyrics = current.lyrics.clone();
@@ -1454,6 +1458,15 @@ pub fn run() {
             memory::memory_put,
             memory::memory_remove,
             memory::memory_ask,
+            memory::memory_remember,
+            memory::memory_remember_update,
+            memory::memory_remembered,
+            memory::memory_forget,
+            memory::memory_journal,
+            memory::memory_semantic_status,
+            memory::memory_embed_pending,
+            memory::memory_embed_clear,
+            routines::routine_event,
             voice::voice_done,
             voice::voice_say_native,
             update::update_status,
@@ -1486,6 +1499,9 @@ pub fn run() {
             // Memory: the local index of what Miku already read. Its own
             // thread, a few seconds after launch; never on the boot path.
             memory::start(handle.clone());
+            // Rutinitas Miku: the clock for scheduled routines, on its own
+            // thread. Event routines are matched by routine_event.
+            routines::start(handle.clone());
             // And for the floating lyrics overlay (lyrics.rs).
             lyrics::setup(&handle);
 

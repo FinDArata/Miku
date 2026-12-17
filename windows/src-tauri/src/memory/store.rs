@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use rusqlite::types::Value as SqlValue;
@@ -16,11 +17,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Bumped when the schema below changes in a way an existing file must follow.
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 /// The sources Miku indexes. Frontend-owned ones arrive through
 /// memory_replace_source; Rust reads notes, mail and Gmail itself.
-pub const SOURCES: [&str; 7] = ["notes", "calendar", "gcal", "notices", "mail", "gmail", "agent"];
+/// "remembered" is the one source the user writes through Miku ("ingat ini");
+/// no indexer owns it, so it arrives through Store::remember.
+pub const SOURCES: [&str; 8] = ["notes", "calendar", "gcal", "notices", "mail", "gmail", "agent", "remembered"];
 
 pub fn is_source(source: &str) -> bool {
     SOURCES.contains(&source)
@@ -71,6 +74,28 @@ pub struct MemoryStats {
     pub bytes: u64,
     pub last_index: i64,
     pub sources: Vec<SourceCount>,
+}
+
+/// One document as the journal timeline draws it: the body comes along
+/// (bounded) because a day's page shows what was said, not only where.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalDoc {
+    pub id: String,
+    pub source: String,
+    pub source_id: String,
+    pub title: String,
+    pub body: String,
+    pub at: i64,
+    pub meta: Value,
+}
+
+/// How much of the semantic index is built for the current model.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VectorStats {
+    pub indexed: i64,
+    pub total: i64,
 }
 
 pub struct Store {
@@ -151,8 +176,33 @@ impl Store {
               hash TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS cleared_docs_source ON cleared_docs(source);
+
+            -- One embedding per document, little-endian f32: the semantic side
+            -- of search. A vector belongs to the model that made it; another
+            -- model's rows are ignored (and overwritten as they are rebuilt).
+            CREATE TABLE IF NOT EXISTS doc_vec (
+              id TEXT PRIMARY KEY,
+              model TEXT NOT NULL,
+              dim INTEGER NOT NULL,
+              vec BLOB NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS doc_vec_model ON doc_vec(model);
+
+            -- A vector only means something while the text it was made from
+            -- stands. An edited document drops its vector (Index embeds it
+            -- again with the new text); a deleted one takes its vector along,
+            -- so a later document reusing the id cannot inherit a stale one.
+            CREATE TRIGGER IF NOT EXISTS doc_vec_au AFTER UPDATE ON docs BEGIN
+              DELETE FROM doc_vec WHERE id = new.id;
+            END;
+            CREATE TRIGGER IF NOT EXISTS doc_vec_ad AFTER DELETE ON docs BEGIN
+              DELETE FROM doc_vec WHERE id = old.id;
+            END;
             "#,
         )?;
+        // Databases from before the triggers above may hold vectors whose
+        // document is long gone.
+        self.conn.execute("DELETE FROM doc_vec WHERE id NOT IN (SELECT id FROM docs)", [])?;
         let version: Option<String> = self
             .conn
             .query_row("SELECT value FROM meta WHERE key = 'schema_version'", [], |r| r.get(0))
@@ -549,6 +599,289 @@ impl Store {
             .query_row("SELECT body FROM docs WHERE id = ?1", [id], |r| r.get(0))
             .optional()
     }
+
+    /// A fact the user asked Miku to keep ("ingat ini"). Remembered facts are
+    /// their own source: no indexer owns them, retention leaves them, and
+    /// clearing another source cannot take them.
+    pub fn remember(
+        &mut self,
+        text: &str,
+        title: Option<&str>,
+        now: i64,
+    ) -> rusqlite::Result<MemoryHit> {
+        let body = text.trim().to_string();
+        let source_id = next_remember_id(now);
+        let doc = MemoryDoc {
+            source: "remembered".into(),
+            source_id: source_id.clone(),
+            title: remember_title(&body, title),
+            body: body.clone(),
+            at: now,
+            meta: Value::Object(Default::default()),
+        };
+        let id = doc_id("remembered", &source_id, 0);
+        // put() honours a Clear: a fact dated at or before the moment the user
+        // cleared remembered facts does not sneak back in.
+        let _ = self.put(&doc, &id, now)?;
+        Ok(MemoryHit {
+            id,
+            source: doc.source,
+            source_id,
+            title: doc.title,
+            snippet: body,
+            at: now,
+            meta: Value::Object(Default::default()),
+        })
+    }
+
+    /// "Yang Miku ingat": every remembered fact, newest first.
+    pub fn remembered(&self) -> rusqlite::Result<Vec<MemoryHit>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, source_id, title, body, at FROM docs
+             WHERE source = 'remembered' ORDER BY at DESC, rowid DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(MemoryHit {
+                id: r.get(0)?,
+                source: "remembered".into(),
+                source_id: r.get(1)?,
+                title: r.get(2)?,
+                snippet: r.get(3)?,
+                at: r.get(4)?,
+                meta: Value::Object(Default::default()),
+            })
+        })?;
+        rows.collect()
+    }
+
+    /// Edits one remembered fact in place. None when the id is not a remembered
+    /// fact (another source's document is never rewritten this way).
+    pub fn update_remembered(
+        &mut self,
+        id: &str,
+        text: &str,
+        title: Option<&str>,
+        now: i64,
+    ) -> rusqlite::Result<Option<MemoryHit>> {
+        let body = text.trim().to_string();
+        if body.is_empty() {
+            return Ok(None);
+        }
+        let existing: Option<(String, i64)> = self
+            .conn
+            .query_row(
+                "SELECT source_id, at FROM docs WHERE id = ?1 AND source = 'remembered'",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((source_id, at)) = existing else {
+            return Ok(None);
+        };
+        let doc = MemoryDoc {
+            source: "remembered".into(),
+            source_id: source_id.clone(),
+            title: remember_title(&body, title),
+            body: body.clone(),
+            at,
+            meta: Value::Object(Default::default()),
+        };
+        put_with(&self.conn, &doc, id, now)?;
+        Ok(Some(MemoryHit {
+            id: id.to_string(),
+            source: "remembered".into(),
+            source_id,
+            title: doc.title,
+            snippet: body,
+            at,
+            meta: Value::Object(Default::default()),
+        }))
+    }
+
+    /// Forgets one remembered fact. False when the id is not a remembered fact.
+    pub fn forget(&mut self, id: &str) -> rusqlite::Result<bool> {
+        let changed = self
+            .conn
+            .execute("DELETE FROM docs WHERE id = ?1 AND source = 'remembered'", [id])?;
+        if changed > 0 {
+            self.conn.execute("DELETE FROM doc_vec WHERE id = ?1", [id])?;
+        }
+        Ok(changed > 0)
+    }
+
+    /// One day's documents, oldest first, for the journal timeline.
+    pub fn journal(&self, from: i64, to: i64, limit: usize) -> rusqlite::Result<Vec<JournalDoc>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, source, source_id, title, substr(body, 1, 1600), at, meta
+             FROM docs WHERE at >= ?1 AND at < ?2 ORDER BY at ASC, rowid ASC LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(params![from, to, limit as i64], |r| {
+            let meta: String = r.get(6)?;
+            Ok(JournalDoc {
+                id: r.get(0)?,
+                source: r.get(1)?,
+                source_id: r.get(2)?,
+                title: r.get(3)?,
+                body: r.get(4)?,
+                at: r.get(5)?,
+                meta: serde_json::from_str(&meta).unwrap_or(Value::Object(Default::default())),
+            })
+        })?;
+        rows.collect()
+    }
+
+    /// How many documents have a vector for this model.
+    pub fn vec_stats(&self, model: &str) -> rusqlite::Result<VectorStats> {
+        let total: i64 = self.conn.query_row("SELECT COUNT(*) FROM docs", [], |r| r.get(0))?;
+        let indexed: i64 = self.conn.query_row(
+            "SELECT COUNT(*) FROM doc_vec v JOIN docs d ON d.id = v.id WHERE v.model = ?1",
+            [model],
+            |r| r.get(0),
+        )?;
+        Ok(VectorStats { indexed, total })
+    }
+
+    /// Documents with no vector for this model yet, newest first, as
+    /// (id, embed text). The embed model needs the text, not the markup.
+    pub fn docs_without_vec(
+        &self,
+        model: &str,
+        limit: usize,
+    ) -> rusqlite::Result<Vec<(String, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT d.id, d.title, d.body FROM docs d
+             LEFT JOIN doc_vec v ON v.id = d.id AND v.model = ?1
+             WHERE v.id IS NULL ORDER BY d.at DESC, d.rowid DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![model, limit as i64], |r| {
+            let id: String = r.get(0)?;
+            let title: String = r.get(1)?;
+            let body: String = r.get(2)?;
+            Ok((id, embed_text(&title, &body)))
+        })?;
+        rows.collect()
+    }
+
+    /// The same (id, embed text) for specific documents that still lack a
+    /// vector for `model` — a fact that was just written or edited. Ids that
+    /// no longer exist, or already have a vector, are skipped.
+    pub fn embed_texts_by_ids(
+        &self,
+        model: &str,
+        ids: &[String],
+    ) -> rusqlite::Result<Vec<(String, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT d.id, d.title, d.body FROM docs d
+             LEFT JOIN doc_vec v ON v.id = d.id AND v.model = ?1
+             WHERE d.id = ?2 AND v.id IS NULL",
+        )?;
+        let mut out = Vec::new();
+        for id in ids {
+            let row = stmt
+                .query_row(params![model, id], |r| {
+                    let id: String = r.get(0)?;
+                    let title: String = r.get(1)?;
+                    let body: String = r.get(2)?;
+                    Ok((id, embed_text(&title, &body)))
+                })
+                .optional()?;
+            if let Some(row) = row {
+                out.push(row);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Stores (or replaces) the vector of one document. A document keeps one
+    /// vector: rebuilding with another model overwrites the old one.
+    pub fn set_vec(&mut self, id: &str, model: &str, vec: &[f32]) -> rusqlite::Result<()> {
+        let mut bytes = Vec::with_capacity(vec.len() * 4);
+        for v in vec {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        self.conn.execute(
+            "INSERT INTO doc_vec(id, model, dim, vec) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(id) DO UPDATE SET model = excluded.model, dim = excluded.dim, vec = excluded.vec",
+            params![id, model, vec.len() as i64, bytes],
+        )?;
+        Ok(())
+    }
+
+    /// Drops every vector (the semantic index resets; facts stay).
+    pub fn clear_vecs(&mut self) -> rusqlite::Result<()> {
+        self.conn.execute("DELETE FROM doc_vec", [])?;
+        Ok(())
+    }
+
+    /// Cosine similarity of the query against every stored vector of `model`,
+    /// best first. `source` narrows the comparison to one kind of document
+    /// before the top `limit` is taken, so filtering to mail cannot lose mail
+    /// to a crowd of notes. Brute force is fine here: the store is one
+    /// person's notes.
+    pub fn semantic(
+        &self,
+        model: &str,
+        query: &[f32],
+        limit: usize,
+        source: Option<&str>,
+    ) -> rusqlite::Result<Vec<(String, f32)>> {
+        let q_norm = vec_norm(query);
+        if q_norm == 0.0 {
+            return Ok(Vec::new());
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT v.id, v.vec FROM doc_vec v JOIN docs d ON d.id = v.id
+             WHERE v.model = ?1 AND (?2 IS NULL OR d.source = ?2)",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![model, source], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?))
+        })?;
+        let mut scores: Vec<(String, f32)> = Vec::new();
+        for row in rows {
+            let (id, bytes) = row?;
+            if bytes.is_empty() || bytes.len() % 4 != 0 {
+                continue;
+            }
+            let vec: Vec<f32> = bytes
+                .chunks_exact(4)
+                .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect();
+            if vec.len() != query.len() {
+                continue;
+            }
+            let score = cosine_with_norm(query, q_norm, &vec);
+            if score.is_finite() {
+                scores.push((id, score));
+            }
+        }
+        scores.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        scores.truncate(limit);
+        Ok(scores)
+    }
+
+    /// The hit for one document id: semantic results that lexical search did
+    /// not already return come back through here.
+    pub fn hit_by_id(&self, id: &str) -> rusqlite::Result<Option<MemoryHit>> {
+        self.conn
+            .query_row(
+                "SELECT id, source, source_id, title, substr(body, 1, 240), at, meta
+                 FROM docs WHERE id = ?1",
+                [id],
+                |r| {
+                    let meta: String = r.get(6)?;
+                    Ok(MemoryHit {
+                        id: r.get(0)?,
+                        source: r.get(1)?,
+                        source_id: r.get(2)?,
+                        title: r.get(3)?,
+                        snippet: r.get(4)?,
+                        at: r.get(5)?,
+                        meta: serde_json::from_str(&meta).unwrap_or(Value::Object(Default::default())),
+                    })
+                },
+            )
+            .optional()
+    }
 }
 
 /// The id a document is stored under. Chunks of the same source_id get `#n`;
@@ -596,6 +929,61 @@ pub fn hash_parts(parts: &[&str]) -> String {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     format!("{hash:016x}")
+}
+
+/// Distinguishes two facts remembered in the same millisecond.
+static REMEMBER_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn next_remember_id(now: i64) -> String {
+    let seq = REMEMBER_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("{now}-{seq}")
+}
+
+/// A remembered fact's title: what the user typed, else the first line of the
+/// fact, cut to something a list row can hold.
+fn remember_title(body: &str, title: Option<&str>) -> String {
+    let given = title.map(str::trim).unwrap_or("");
+    let source = if given.is_empty() {
+        body.lines().next().unwrap_or("").trim()
+    } else {
+        given
+    };
+    let mut out: String = source.chars().take(80).collect();
+    out = out.trim().to_string();
+    if out.is_empty() {
+        "Remembered".into()
+    } else {
+        out
+    }
+}
+
+/// What the embedding model sees for a document: its title and the head of
+/// its body, bounded so one long mail cannot make a routine embedding slow.
+pub fn embed_text(title: &str, body: &str) -> String {
+    let mut out = String::new();
+    if !title.trim().is_empty() {
+        out.push_str(title.trim());
+        out.push('\n');
+    }
+    out.extend(body.trim().chars().take(1500));
+    out
+}
+
+fn vec_norm(v: &[f32]) -> f32 {
+    v.iter().map(|x| x * x).sum::<f32>().sqrt()
+}
+
+/// Cosine similarity when the first vector's norm is already known.
+fn cosine_with_norm(a: &[f32], a_norm: f32, b: &[f32]) -> f32 {
+    if a.len() != b.len() {
+        return 0.0;
+    }
+    let b_norm = vec_norm(b);
+    if a_norm == 0.0 || b_norm == 0.0 {
+        return 0.0;
+    }
+    let dot: f32 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+    dot / (a_norm * b_norm)
 }
 
 #[cfg(test)]
@@ -901,6 +1289,203 @@ mod tests {
         let count = |s: &str| stats.sources.iter().find(|x| x.source == s).map(|x| x.count).unwrap_or(0);
         assert_eq!(count("mail"), 1);
         assert_eq!(count("notices"), 100);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_remembered_fact_is_kept_listed_edited_searched_and_forgotten() {
+        let path = temp_db("remember");
+        let mut store = Store::open(&path).unwrap();
+        let fact = store.remember("Suka kopi tanpa gula", None, 1_000).unwrap();
+        assert_eq!(fact.source, "remembered");
+        assert_eq!(fact.title, "Suka kopi tanpa gula");
+        assert_eq!(fact.at, 1_000);
+        // A title can be given, and is cut to a row's length.
+        let long = "x".repeat(120);
+        let fact2 = store.remember("Isi panjang", Some(&long), 2_000).unwrap();
+        assert_eq!(fact2.title.chars().count(), 80);
+
+        // Newest first.
+        let all = store.remembered().unwrap();
+        assert_eq!(all.len(), 2);
+        assert_eq!(all[0].id, fact2.id);
+
+        // Found through the same index as every other source.
+        let hits = store
+            .search(&crate::memory::search::match_expr("kopi").unwrap(), Some("remembered"), &allowed(), 10, 1_100)
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source_id, fact.source_id);
+        assert!(hits[0].snippet.contains("[[kopi]]"));
+
+        // Edited in place: same id, new text, old text gone from the index.
+        let edited = store.update_remembered(&fact.id, "Suka teh tanpa gula", None, 3_000).unwrap().unwrap();
+        assert_eq!(edited.id, fact.id);
+        assert_eq!(edited.title, "Suka teh tanpa gula");
+        assert!(store
+            .search(&crate::memory::search::match_expr("kopi").unwrap(), None, &allowed(), 10, 3_100)
+            .unwrap()
+            .is_empty());
+        assert_eq!(
+            store
+                .search(&crate::memory::search::match_expr("teh").unwrap(), None, &allowed(), 10, 3_100)
+                .unwrap()[0]
+                .id,
+            fact.id
+        );
+
+        // A fact from another source is never rewritten or forgotten this way.
+        let note = doc("notes", "n1", "Note", "kopi", 1_000);
+        store.put(&note, &doc_id("notes", "n1", 0), 1_100).unwrap();
+        assert!(store.update_remembered(&doc_id("notes", "n1", 0), "ubah", None, 3_200).unwrap().is_none());
+        assert!(!store.forget(&doc_id("notes", "n1", 0)).unwrap());
+
+        assert!(store.forget(&fact.id).unwrap());
+        assert!(!store.forget(&fact.id).unwrap());
+        assert_eq!(store.remembered().unwrap().len(), 1);
+        assert!(store
+            .search(&crate::memory::search::match_expr("teh").unwrap(), None, &allowed(), 10, 3_300)
+            .unwrap()
+            .is_empty());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn a_remembered_fact_survives_retention_and_other_sources_clearing() {
+        let path = temp_db("remember-kept");
+        let mut store = Store::open(&path).unwrap();
+        let now = 10_000_000_000_000_i64;
+        let day = 24 * 60 * 60 * 1000_i64;
+        let old = store.remember("Fakta lama yang harus diingat", None, now - 400 * day).unwrap();
+        store.put(&doc("mail", "m1", "Mail", "kopi", now), &doc_id("mail", "m1", 0), now).unwrap();
+        store.maybe_retention(now).unwrap();
+        store.clear_user(Some("mail"), now).unwrap();
+        let all = store.remembered().unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].id, old.id, "retention and a mail Clear leave remembered facts alone");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn the_journal_lists_one_day_oldest_first_and_never_other_days() {
+        let path = temp_db("journal");
+        let mut store = Store::open(&path).unwrap();
+        // 2026-12-16 00:00 UTC, as millis.
+        let day = 1_797_379_200_000_i64;
+        let hour = 3_600_000_i64;
+        store
+            .put(&doc("notes", "later", "Sore", "rapat sore", day + 15 * hour), &doc_id("notes", "later", 0), day)
+            .unwrap();
+        store
+            .put(&doc("calendar", "first", "Pagi", "kopi pagi", day + 1 * hour), &doc_id("calendar", "first", 0), day)
+            .unwrap();
+        store
+            .put(&doc("notes", "before", "Kemarin", "lusa", day - hour), &doc_id("notes", "before", 0), day)
+            .unwrap();
+        store
+            .put(&doc("notes", "after", "Besok", "lusa", day + 24 * hour), &doc_id("notes", "after", 0), day)
+            .unwrap();
+        let docs = store.journal(day, day + 24 * hour, 100).unwrap();
+        assert_eq!(docs.len(), 2);
+        assert_eq!(docs[0].source_id, "first");
+        assert_eq!(docs[1].source_id, "later");
+        assert_eq!(docs[0].body, "kopi pagi");
+        assert_eq!(docs[0].source, "calendar");
+        // A limit bounds the page.
+        assert_eq!(store.journal(day, day + 24 * hour, 1).unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn vectors_are_counted_stored_per_model_and_ranked_by_cosine() {
+        let path = temp_db("vectors");
+        let mut store = Store::open(&path).unwrap();
+        let a = doc("notes", "a", "Kopi", "suka kopi", 1);
+        let b = doc("notes", "b", "Teh", "suka teh", 2);
+        store.put(&a, &doc_id("notes", "a", 0), 10).unwrap();
+        store.put(&b, &doc_id("notes", "b", 0), 10).unwrap();
+        let ida = doc_id("notes", "a", 0);
+        let idb = doc_id("notes", "b", 0);
+
+        // Nothing indexed yet for this model; the embed text carries the title.
+        let pending = store.docs_without_vec("m1", 10).unwrap();
+        assert_eq!(pending.len(), 2);
+        assert!(pending.iter().any(|(id, text)| id == &ida && text.contains("Kopi") && text.contains("suka kopi")));
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 0);
+        assert_eq!(store.vec_stats("m1").unwrap().total, 2);
+
+        store.set_vec(&ida, "m1", &[1.0, 0.0]).unwrap();
+        store.set_vec(&idb, "m1", &[0.0, 1.0]).unwrap();
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 2);
+        assert_eq!(store.docs_without_vec("m1", 10).unwrap().len(), 0);
+        // Another model's rows do not count.
+        assert_eq!(store.vec_stats("m2").unwrap().indexed, 0);
+
+        let hits = store.semantic("m1", &[0.9, 0.1], 10, None).unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].0, ida);
+        assert!(hits[0].1 > hits[1].1);
+        assert!(hits[0].1 > 0.9);
+        // A source filter narrows the comparison before the top list is cut.
+        assert_eq!(store.semantic("m1", &[0.9, 0.1], 1, Some("notes")).unwrap().len(), 1);
+        assert!(store.semantic("m1", &[0.9, 0.1], 10, Some("mail")).unwrap().is_empty());
+        // A dimension mismatch is skipped, a zero query finds nothing.
+        assert!(store.semantic("m1", &[1.0, 0.0, 0.0], 10, None).unwrap().is_empty());
+        assert!(store.semantic("m1", &[0.0, 0.0], 10, None).unwrap().is_empty());
+
+        // The hit for a semantic result carries the row's text.
+        let hit = store.hit_by_id(&ida).unwrap().unwrap();
+        assert_eq!(hit.source, "notes");
+        assert_eq!(hit.title, "Kopi");
+        assert_eq!(hit.snippet, "suka kopi");
+        assert!(store.hit_by_id("notes:missing").unwrap().is_none());
+
+        // Rebuilding with another model replaces the vector.
+        store.set_vec(&ida, "m2", &[0.0, 1.0]).unwrap();
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 1);
+        assert_eq!(store.vec_stats("m2").unwrap().indexed, 1);
+        assert_eq!(store.semantic("m2", &[0.0, 1.0], 10, None).unwrap()[0].0, ida);
+
+        // A forgotten fact takes its vector with it; a reset drops them all.
+        store.forget(&ida).unwrap();
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 1);
+        store.clear_vecs().unwrap();
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 0);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn editing_or_deleting_a_document_throws_away_its_vector() {
+        let path = temp_db("vec-fresh");
+        let mut store = Store::open(&path).unwrap();
+        let id = doc_id("notes", "a", 0);
+        store.put(&doc("notes", "a", "Kopi", "suka kopi", 1), &id, 10).unwrap();
+        store.set_vec(&id, "m1", &[1.0, 0.0]).unwrap();
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 1);
+
+        // The same text again changes nothing; the vector stays.
+        assert!(!store.put(&doc("notes", "a", "Kopi", "suka kopi", 1), &id, 20).unwrap());
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 1);
+
+        assert!(store.embed_texts_by_ids("m1", &[id.clone()]).unwrap().is_empty());
+
+        // New text: the old vector is gone and the document is pending again.
+        store.put(&doc("notes", "a", "Kopi", "tidak suka kopi", 1), &id, 30).unwrap();
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 0);
+        let pending = store.docs_without_vec("m1", 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert!(pending[0].1.contains("tidak suka kopi"));
+        let by_id = store.embed_texts_by_ids("m1", &[id.clone(), "missing".into()]).unwrap();
+        assert_eq!(by_id.len(), 1);
+        assert_eq!(by_id[0].0, id);
+        assert!(by_id[0].1.contains("tidak suka kopi"));
+
+        // A deleted document leaves no vector behind for an id that comes back.
+        store.set_vec(&id, "m1", &[1.0, 0.0]).unwrap();
+        store.delete_ids(&[id.clone()]).unwrap();
+        store.put(&doc("notes", "a", "Kopi", "baru lagi", 1), &id, 40).unwrap();
+        assert_eq!(store.vec_stats("m1").unwrap().indexed, 0);
+        assert_eq!(store.docs_without_vec("m1", 10).unwrap().len(), 1);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

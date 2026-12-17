@@ -1859,6 +1859,63 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 2px 0;
 }
 
+/* Miku Command: the suggestion card under the bar */
+.memory-command {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.memory-command:empty {
+  display: none;
+}
+
+.memory-cmd {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid var(--miku-line);
+  border-radius: 9px;
+  padding: 6px 9px;
+  background: var(--miku-tint);
+  color: var(--ink);
+  font: 500 12px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.memory-cmd:hover {
+  filter: brightness(1.08);
+}
+
+.memory-cmd.bad {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: default;
+}
+
+.memory-cmd-key {
+  flex: none;
+  color: var(--miku-bright);
+  font-family: var(--mono, var(--font));
+  white-space: nowrap;
+}
+
+.memory-cmd.bad .memory-cmd-key {
+  color: var(--dim);
+  opacity: 0.85;
+}
+
+.memory-cmd-usage {
+  min-width: 0;
+  color: var(--dim);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .memory-results {
   flex: 1 1 auto;
   min-height: 0;

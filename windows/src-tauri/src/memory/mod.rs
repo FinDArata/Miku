@@ -14,6 +14,7 @@
 // Ask runs one chat turn from these documents, in a chat of its own: the
 // conversation on screen is never touched.
 
+pub mod embed;
 pub mod search;
 pub mod sources;
 pub mod store;
@@ -26,7 +27,9 @@ use serde::Serialize;
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use store::{doc_id, is_source, MemoryDoc, MemoryHit, MemoryStats, Store};
+use store::{
+    doc_id, is_source, JournalDoc, MemoryDoc, MemoryHit, MemoryStats, Store, VectorStats,
+};
 
 /// How many documents Ask sends to the provider.
 const ASK_HITS: usize = 8;
@@ -129,9 +132,11 @@ impl Memory {
         *self.sources.lock().unwrap_or_else(PoisonError::into_inner) = sources.clone();
     }
 
-    /// Notes are always on; every other source follows Settings.
+    /// Notes and remembered facts are always on; every other source follows
+    /// Settings. A fact the user asked Miku to keep is not something a switch
+    /// in another source's pane can hide.
     pub fn enabled_for(&self, source: &str) -> bool {
-        if source == "notes" {
+        if source == "notes" || source == "remembered" {
             return true;
         }
         self.sources
@@ -267,6 +272,235 @@ impl Memory {
             store.stats()
         })
     }
+
+    /// "Ingat ini": one fact the user asked Miku to keep. Its own source, so
+    /// no indexer ever overwrites it and retention never touches it.
+    fn remember(&self, text: &str, title: Option<&str>) -> Result<MemoryHit, String> {
+        if text.trim().is_empty() {
+            return Err("memory: nothing to remember".into());
+        }
+        let now = crate::flow::store::now_ms() as i64;
+        self.with(|store| store.remember(text, title, now))
+    }
+
+    fn remember_update(
+        &self,
+        id: &str,
+        text: &str,
+        title: Option<&str>,
+    ) -> Result<Option<MemoryHit>, String> {
+        if text.trim().is_empty() {
+            return Err("memory: nothing to remember".into());
+        }
+        let now = crate::flow::store::now_ms() as i64;
+        self.with(|store| store.update_remembered(id, text, title, now))
+    }
+
+    fn remembered(&self) -> Result<Vec<MemoryHit>, String> {
+        self.with(|store| store.remembered())
+    }
+
+    fn forget(&self, id: &str) -> Result<bool, String> {
+        self.with(|store| store.forget(id))
+    }
+
+    /// One local day's documents, oldest first.
+    fn journal(&self, from: i64, to: i64) -> Result<Vec<JournalDoc>, String> {
+        self.with(|store| store.journal(from, to, JOURNAL_LIMIT))
+    }
+
+    fn semantic_status(&self, settings: &crate::settings::Settings) -> Result<SemanticStatus, String> {
+        let model = embed::model(settings);
+        let vector = match model.as_deref() {
+            Some(name) => self.with(|store| store.vec_stats(name))?,
+            None => VectorStats { indexed: 0, total: 0 },
+        };
+        Ok(SemanticStatus {
+            enabled: model.is_some(),
+            model: model.unwrap_or_default(),
+            indexed: vector.indexed,
+            pending: (vector.total - vector.indexed).max(0),
+            total: vector.total,
+        })
+    }
+
+    /// Embeds exactly these documents when they still have no vector for the
+    /// configured model — a fact that was just remembered or edited, so Ask
+    /// Miku can find it without the user pressing Index. Best effort: the
+    /// caller ignores errors, saving a fact must not depend on a server.
+    async fn embed_ids(
+        &self,
+        settings: &crate::settings::Settings,
+        ids: &[String],
+    ) -> Result<usize, String> {
+        let Some(model) = embed::model(settings) else {
+            return Ok(0);
+        };
+        let batch = self.with(|store| store.embed_texts_by_ids(&model, ids))?;
+        if batch.is_empty() {
+            return Ok(0);
+        }
+        let texts: Vec<String> = batch.iter().map(|(_, text)| text.clone()).collect();
+        let vecs = embed::embed(settings, &model, &texts).await?;
+        if vecs.len() != batch.len() {
+            return Err("The embedding server returned the wrong number of embeddings.".into());
+        }
+        self.with(|store| {
+            for ((id, _), vec) in batch.iter().zip(vecs.iter()) {
+                store.set_vec(id, &model, vec)?;
+            }
+            Ok(())
+        })?;
+        Ok(batch.len())
+    }
+
+    /// Embeds up to `limit` documents that have no vector for the configured
+    /// model yet. Batches go one request at a time; a failed request stops the
+    /// pass and is reported, never retried in a loop.
+    async fn embed_pending(
+        &self,
+        settings: &crate::settings::Settings,
+        limit: usize,
+    ) -> Result<EmbedReport, String> {
+        let Some(model) = embed::model(settings) else {
+            return Err("No embedding model is set. Name one on the Remember page.".into());
+        };
+        let limit = limit.clamp(1, 500);
+        let mut indexed = 0usize;
+        let mut failure: Option<String> = None;
+        while indexed < limit {
+            let want = embed::EMBED_BATCH.min(limit - indexed);
+            let batch = self.with(|store| store.docs_without_vec(&model, want))?;
+            if batch.is_empty() {
+                break;
+            }
+            let texts: Vec<String> = batch.iter().map(|(_, text)| text.clone()).collect();
+            match embed::embed(settings, &model, &texts).await {
+                Ok(vecs) if vecs.len() == batch.len() => {
+                    self.with(|store| {
+                        for ((id, _), vec) in batch.iter().zip(vecs.iter()) {
+                            store.set_vec(id, &model, vec)?;
+                        }
+                        Ok(())
+                    })?;
+                    indexed += batch.len();
+                }
+                Ok(_) => {
+                    failure = Some("The embedding server returned the wrong number of embeddings.".into());
+                    break;
+                }
+                Err(err) => {
+                    failure = Some(err);
+                    break;
+                }
+            }
+        }
+        let stats = self.with(|store| store.vec_stats(&model))?;
+        if indexed == 0 {
+            if let Some(err) = failure {
+                return Err(err);
+            }
+        }
+        Ok(EmbedReport {
+            indexed,
+            indexed_total: stats.indexed,
+            pending: (stats.total - stats.indexed).max(0),
+            total: stats.total,
+            model,
+            error: failure,
+        })
+    }
+
+    /// Lexical hits, plus (when an embedding model is set) semantic
+    /// similarity merged in. The two rankings combine by reciprocal rank
+    /// fusion, so a document both agree on rises and a semantic-only match is
+    /// found even when it shares no word with the query. Any failure in the
+    /// semantic half falls back to the lexical result, never an error.
+    async fn search_hybrid(
+        &self,
+        settings: &crate::settings::Settings,
+        query: &str,
+        source: Option<&str>,
+        limit: usize,
+        lexical: Vec<MemoryHit>,
+    ) -> Result<Vec<MemoryHit>, String> {
+        let limit = limit.clamp(1, 50);
+        let Some(model) = embed::model(settings) else {
+            return Ok(lexical);
+        };
+        // Asking for a source that is switched off cannot match anything;
+        // do not spend an embedding call to find that out.
+        if source.is_some_and(|asked| !self.enabled_for(asked)) {
+            return Ok(lexical);
+        }
+        let Ok(vecs) = embed::embed(settings, &model, &[query.to_string()]).await else {
+            return Ok(lexical);
+        };
+        let Some(query_vec) = vecs.into_iter().next() else {
+            return Ok(lexical);
+        };
+        let semantic =
+            match self.with(|store| store.semantic(&model, &query_vec, SEMANTIC_CANDIDATES, source)) {
+            Ok(rows) => rows,
+            Err(_) => return Ok(lexical),
+        };
+        if semantic.is_empty() {
+            return Ok(lexical);
+        }
+        Ok(merge_rankings(lexical, semantic, limit, |id| {
+            let hit = self.with(|store| store.hit_by_id(id)).ok().flatten()?;
+            if !self.enabled_for(&hit.source) {
+                return None;
+            }
+            if source.is_some_and(|asked| hit.source != asked) {
+                return None;
+            }
+            Some(hit)
+        }))
+    }
+}
+
+/// How many semantic candidates are merged into a search.
+const SEMANTIC_CANDIDATES: usize = 40;
+/// Reciprocal-rank-fusion constant: dampens the tail, keeps rank one ahead.
+const RRF_K: f64 = 60.0;
+/// One journal page holds at most this many documents.
+const JOURNAL_LIMIT: usize = 500;
+
+/// Lexical hits and semantic (id, similarity) pairs → one ranked list. A
+/// semantic hit lexical search did not return is resolved through `lookup`
+/// (None leaves it out: switched off, another source, or no longer stored).
+pub(crate) fn merge_rankings(
+    lexical: Vec<MemoryHit>,
+    semantic: Vec<(String, f32)>,
+    limit: usize,
+    mut lookup: impl FnMut(&str) -> Option<MemoryHit>,
+) -> Vec<MemoryHit> {
+    use std::collections::HashMap;
+    let mut scores: HashMap<String, f64> = HashMap::new();
+    let mut hits: HashMap<String, MemoryHit> = HashMap::new();
+    for (rank, hit) in lexical.into_iter().enumerate() {
+        *scores.entry(hit.id.clone()).or_default() += 1.0 / (RRF_K + (rank + 1) as f64);
+        hits.entry(hit.id.clone()).or_insert(hit);
+    }
+    for (rank, (id, _similarity)) in semantic.into_iter().enumerate() {
+        if !hits.contains_key(&id) {
+            match lookup(&id) {
+                Some(hit) => {
+                    hits.insert(id.clone(), hit);
+                }
+                None => continue,
+            }
+        }
+        *scores.entry(id).or_default() += 1.0 / (RRF_K + (rank + 1) as f64);
+    }
+    let mut ranked: Vec<(String, f64)> = scores.into_iter().collect();
+    ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    ranked
+        .into_iter()
+        .take(limit)
+        .filter_map(|(id, _)| hits.remove(&id))
+        .collect()
 }
 
 /// Settings → Memory: a source the user has not switched off is indexed.
@@ -324,13 +558,22 @@ pub async fn memory_search(
     let source = parse_source_arg(source)?;
     let limit = limit.unwrap_or(20).clamp(1, 50);
     let now = crate::flow::store::now_ms() as i64;
-    {
+    let settings = {
         let settings = shared.settings.lock().unwrap_or_else(PoisonError::into_inner);
         memory.set_sources(&settings.memory_sources);
-    }
-    tauri::async_runtime::spawn_blocking(move || memory.search(&query, source.as_deref(), limit, now))
+        settings.clone()
+    };
+    let lexical = {
+        let memory = memory.clone();
+        let query = query.clone();
+        let source = source.clone();
+        tauri::async_runtime::spawn_blocking(move || memory.search(&query, source.as_deref(), limit, now))
+            .await
+            .map_err(|e| e.to_string())?
+    }?;
+    memory
+        .search_hybrid(&settings, &query, source.as_deref(), limit, lexical)
         .await
-        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -490,6 +733,48 @@ pub struct MemoryAnswer {
     pub hits: Vec<MemoryHit>,
 }
 
+/// How the semantic half of search stands for the configured model.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SemanticStatus {
+    pub enabled: bool,
+    pub model: String,
+    pub indexed: i64,
+    pub pending: i64,
+    pub total: i64,
+}
+
+/// What one indexing pass did.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmbedReport {
+    pub indexed: usize,
+    pub indexed_total: i64,
+    pub pending: i64,
+    pub total: i64,
+    pub model: String,
+    pub error: Option<String>,
+}
+
+/// One day as the journal page draws it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalDay {
+    /// The local date, "YYYY-MM-DD".
+    pub date: String,
+    pub from: i64,
+    pub to: i64,
+    pub docs: Vec<JournalDoc>,
+    pub sources: Vec<JournalSource>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalSource {
+    pub source: String,
+    pub count: usize,
+}
+
 /// One-shot: a chat of its own, no history, nothing written to the chat view.
 #[tauri::command]
 pub async fn memory_ask(
@@ -505,17 +790,29 @@ pub async fn memory_ask(
     memory.set_sources(&settings.memory_sources);
     let memory = memory.inner().clone();
     let now = crate::flow::store::now_ms() as i64;
-    let asked = question.clone();
-    let (hits, bodies) = tauri::async_runtime::spawn_blocking(move || {
-        let hits = memory.search(&asked, None, ASK_HITS, now)?;
-        let mut bodies = Vec::with_capacity(hits.len());
-        for hit in &hits {
-            bodies.push(memory.with(|store| store.body_of(&hit.id))?.unwrap_or_else(|| hit.snippet.clone()));
-        }
-        Ok::<_, String>((hits, bodies))
-    })
-    .await
-    .map_err(|e| e.to_string())??;
+    let lexical = {
+        let memory = memory.clone();
+        let asked = question.clone();
+        tauri::async_runtime::spawn_blocking(move || memory.search(&asked, None, ASK_HITS, now))
+            .await
+            .map_err(|e| e.to_string())??
+    };
+    let hits = memory
+        .search_hybrid(&settings, &question, None, ASK_HITS, lexical)
+        .await?;
+    let bodies = {
+        let memory = memory.clone();
+        let hits = hits.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut bodies = Vec::with_capacity(hits.len());
+            for hit in &hits {
+                bodies.push(memory.with(|store| store.body_of(&hit.id))?.unwrap_or_else(|| hit.snippet.clone()));
+            }
+            Ok::<_, String>(bodies)
+        })
+        .await
+        .map_err(|e| e.to_string())??
+    };
 
     if hits.is_empty() {
         return Ok(MemoryAnswer {
@@ -546,6 +843,141 @@ pub async fn memory_ask(
         Ok(text) => Ok(MemoryAnswer { status: "ok".into(), text: Some(text), error: None, hits }),
         Err(err) => Ok(MemoryAnswer { status: "error".into(), text: None, error: Some(err), hits }),
     }
+}
+
+// ── Miku Ingat: remembered facts, the journal and the semantic index ──────────
+
+/// "Ingat ini": keeps one fact. Empty text is an error, not an empty note.
+#[tauri::command]
+pub async fn memory_remember(
+    memory: State<'_, Arc<Memory>>,
+    shared: State<'_, crate::Shared>,
+    text: String,
+    title: Option<String>,
+) -> Result<MemoryHit, String> {
+    let hit = memory.remember(&text, title.as_deref())?;
+    embed_in_background(memory.inner().clone(), &shared, vec![hit.id.clone()]);
+    Ok(hit)
+}
+
+/// Edits a remembered fact in place. None when the id is not a remembered fact.
+#[tauri::command]
+pub async fn memory_remember_update(
+    memory: State<'_, Arc<Memory>>,
+    shared: State<'_, crate::Shared>,
+    id: String,
+    text: String,
+    title: Option<String>,
+) -> Result<Option<MemoryHit>, String> {
+    let hit = memory.remember_update(&id, &text, title.as_deref())?;
+    if let Some(hit) = &hit {
+        embed_in_background(memory.inner().clone(), &shared, vec![hit.id.clone()]);
+    }
+    Ok(hit)
+}
+
+/// Gives freshly written facts a vector without making the caller wait for the
+/// embedding server (or fail when it is down). The next pass re-embeds anything
+/// that was missed.
+fn embed_in_background(memory: Arc<Memory>, shared: &crate::Shared, ids: Vec<String>) {
+    let settings = shared.settings.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    if embed::model(&settings).is_none() {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        let _ = memory.embed_ids(&settings, &ids).await;
+    });
+}
+
+/// "Yang Miku ingat": every remembered fact, newest first.
+#[tauri::command]
+pub fn memory_remembered(memory: State<'_, Arc<Memory>>) -> Result<Vec<MemoryHit>, String> {
+    memory.remembered()
+}
+
+/// Forgets one remembered fact. Only a remembered fact: another source's
+/// document is never deleted from here.
+#[tauri::command]
+pub fn memory_forget(memory: State<'_, Arc<Memory>>, id: String) -> Result<bool, String> {
+    memory.forget(&id)
+}
+
+/// One local day's documents, oldest first, for the journal page. No date
+/// means today.
+#[tauri::command]
+pub async fn memory_journal(
+    memory: State<'_, Arc<Memory>>,
+    date: Option<String>,
+) -> Result<JournalDay, String> {
+    use chrono::{Local, NaiveDate, TimeZone};
+    let day = match date.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+            .map_err(|_| format!("memory: bad date {raw}"))?,
+        None => Local::now().date_naive(),
+    };
+    let midnight = |d: NaiveDate| -> i64 {
+        let naive = d.and_hms_opt(0, 0, 0).expect("midnight is a valid time");
+        Local
+            .from_local_datetime(&naive)
+            .earliest()
+            .map(|dt| dt.timestamp_millis())
+            .unwrap_or_else(|| naive.and_utc().timestamp_millis())
+    };
+    let from = midnight(day);
+    let next = day.succ_opt().ok_or_else(|| "memory: date out of range".to_string())?;
+    let to = midnight(next);
+    let memory = memory.inner().clone();
+    let docs = tauri::async_runtime::spawn_blocking(move || memory.journal(from, to))
+        .await
+        .map_err(|e| e.to_string())??;
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for doc in &docs {
+        match counts.iter_mut().find(|(source, _)| source == &doc.source) {
+            Some(slot) => slot.1 += 1,
+            None => counts.push((doc.source.clone(), 1)),
+        }
+    }
+    Ok(JournalDay {
+        date: day.format("%Y-%m-%d").to_string(),
+        from,
+        to,
+        docs,
+        sources: counts
+            .into_iter()
+            .map(|(source, count)| JournalSource { source, count })
+            .collect(),
+    })
+}
+
+/// How the semantic half of search stands for the configured model.
+#[tauri::command]
+pub fn memory_semantic_status(
+    memory: State<'_, Arc<Memory>>,
+    shared: State<'_, crate::Shared>,
+) -> Result<SemanticStatus, String> {
+    let settings = shared.settings.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    memory.semantic_status(&settings)
+}
+
+/// Embeds documents that have no vector yet (newest first), up to `limit`.
+#[tauri::command]
+pub async fn memory_embed_pending(
+    memory: State<'_, Arc<Memory>>,
+    shared: State<'_, crate::Shared>,
+    limit: Option<usize>,
+) -> Result<EmbedReport, String> {
+    let memory = memory.inner().clone();
+    let settings = shared.settings.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    memory.embed_pending(&settings, limit.unwrap_or(24)).await
+}
+
+/// Drops the semantic index. Facts stay; the next Embed pass rebuilds it.
+#[tauri::command]
+pub async fn memory_embed_clear(memory: State<'_, Arc<Memory>>) -> Result<(), String> {
+    let memory = memory.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || memory.with(|store| store.clear_vecs()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Whether the chat provider can answer at all: its key, its own terminal
@@ -649,5 +1081,82 @@ mod tests {
         settings.chat_subscriptions.insert("openai".into(), false);
         assert!(!provider_ready_with(&settings, |_| false, || false, |_| false, |_, _| None));
         assert!(provider_ready_with(&settings, |_| false, || false, |_| true, |_, _| None));
+    }
+
+    fn hit(id: &str) -> MemoryHit {
+        MemoryHit {
+            id: id.into(),
+            source: "notes".into(),
+            source_id: id.into(),
+            title: id.into(),
+            snippet: id.into(),
+            at: 1,
+            meta: json!({}),
+        }
+    }
+
+    #[test]
+    fn remembered_facts_are_a_source_of_their_own_and_never_switch_off() {
+        assert!(is_source("remembered"));
+        let memory = Memory::new();
+        memory.set_sources(&BTreeMap::from([("remembered".to_string(), false)]));
+        assert!(memory.enabled_for("remembered"));
+        assert!(memory.allowed_sources().contains(&"remembered".to_string()));
+    }
+
+    #[test]
+    fn a_semantic_only_match_is_found_even_when_lexical_search_missed_it() {
+        let lexical = vec![hit("a")];
+        let semantic = vec![("b".to_string(), 0.91), ("a".to_string(), 0.80)];
+        let merged = merge_rankings(lexical, semantic, 10, |id| {
+            (id == "b").then(|| hit("b"))
+        });
+        let ids: Vec<&str> = merged.iter().map(|h| h.id.as_str()).collect();
+        // b is in one ranking only, a is in both: a comes first, b is still found.
+        assert_eq!(ids, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn fusion_prefers_what_both_halves_agree_on() {
+        // Lexical ranks c, a, b; semantic ranks a, b. a and b gain from both
+        // halves; c is merely first in one.
+        let lexical = vec![hit("c"), hit("a"), hit("b")];
+        let semantic = vec![("a".to_string(), 0.9), ("b".to_string(), 0.8)];
+        let merged = merge_rankings(lexical, semantic, 10, |_| None);
+        let ids: Vec<&str> = merged.iter().map(|h| h.id.as_str()).collect();
+        assert_eq!(ids, vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn a_semantic_hit_that_cannot_be_resolved_is_dropped_and_the_limit_holds() {
+        // lookup says None: switched-off source, another source, or gone.
+        let merged = merge_rankings(vec![hit("a")], vec![("ghost".to_string(), 0.99)], 10, |_| None);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].id, "a");
+        // Two lexical + two fresh semantic → capped at `limit`.
+        let lexical = vec![hit("a"), hit("b")];
+        let semantic = vec![("c".to_string(), 0.9), ("d".to_string(), 0.8)];
+        let merged = merge_rankings(lexical, semantic, 3, |id| Some(hit(id)));
+        assert_eq!(merged.len(), 3);
+    }
+
+    #[test]
+    fn without_a_model_search_hybrid_returns_the_lexical_hits_untouched() {
+        let settings = Settings::default();
+        assert_eq!(embed::model(&settings), None);
+        // No model: no embedding request can be made, so the lexical ranking is
+        // the answer. (Proven by it not needing a server or network.)
+        let memory = Memory::new();
+        let lexical = vec![hit("a"), hit("b")];
+        let out = tauri::async_runtime::block_on(memory.search_hybrid(
+            &settings,
+            "kopi",
+            None,
+            10,
+            lexical.clone(),
+        ))
+        .unwrap();
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].id, "a");
     }
 }

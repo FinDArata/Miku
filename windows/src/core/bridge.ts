@@ -46,7 +46,7 @@ export interface BootInfo {
 
 // ── Memory ────────────────────────────────────────────────────────────────────
 
-export type MemorySource = "notes" | "calendar" | "gcal" | "notices" | "mail" | "gmail" | "agent";
+export type MemorySource = "notes" | "calendar" | "gcal" | "notices" | "mail" | "gmail" | "agent" | "remembered";
 
 /** What the island sends: one note, one event, one turn. */
 export interface MemoryDoc {
@@ -85,6 +85,46 @@ export interface MemoryAnswer {
   text: string | null;
   error: string | null;
   hits: MemoryHit[];
+}
+
+/** One document as the journal page draws it: the body comes along, bounded. */
+export interface JournalDoc {
+  id: string;
+  source: MemorySource;
+  sourceId: string;
+  title: string;
+  body: string;
+  at: number;
+  meta: Record<string, unknown>;
+}
+
+/** One local day of memory (memory_journal). */
+export interface JournalDay {
+  /** The local date, "YYYY-MM-DD". */
+  date: string;
+  from: number;
+  to: number;
+  docs: JournalDoc[];
+  sources: { source: MemorySource; count: number }[];
+}
+
+/** How the semantic half of memory search stands for the configured model. */
+export interface SemanticStatus {
+  enabled: boolean;
+  model: string;
+  indexed: number;
+  pending: number;
+  total: number;
+}
+
+/** What one embedding pass did. `error` is set when a pass stopped early. */
+export interface EmbedReport {
+  indexed: number;
+  indexedTotal: number;
+  pending: number;
+  total: number;
+  model: string;
+  error: string | null;
 }
 
 /** handoff.rs: one agent a hand-off can run. */
@@ -506,6 +546,27 @@ export const Bridge = {
     callOrThrow<void>("memory_remove", { source, sourceId }),
   /** One-shot: the question, the eight sources, the answer. Never the chat. */
   memoryAsk: (question: string) => callOrThrow<MemoryAnswer>("memory_ask", { question }),
+  /** "Ingat ini": keeps one fact of the user's own (source "remembered"). */
+  memoryRemember: (text: string, title?: string | null) =>
+    callOrThrow<MemoryHit>("memory_remember", { text, title: title ?? null }),
+  /** Edits a remembered fact in place. Null when the id is not one. */
+  memoryRememberUpdate: (id: string, text: string, title?: string | null) =>
+    callOrThrow<MemoryHit | null>("memory_remember_update", { id, text, title: title ?? null }),
+  /** "Yang Miku ingat": every remembered fact, newest first. */
+  memoryRemembered: () => callOrThrow<MemoryHit[]>("memory_remembered"),
+  /** Forgets one remembered fact. False when the id is not one. */
+  memoryForget: (id: string) => callOrThrow<boolean>("memory_forget", { id }),
+  /** One local day of memory. No date means today. */
+  memoryJournal: (date?: string | null) =>
+    callOrThrow<JournalDay>("memory_journal", { date: date ?? null }),
+  memorySemanticStatus: () => callOrThrow<SemanticStatus>("memory_semantic_status"),
+  /** Embeds documents with no vector yet, newest first, up to `limit`. */
+  memoryEmbedPending: (limit?: number) =>
+    callOrThrow<EmbedReport>("memory_embed_pending", { limit: limit ?? 24 }),
+  /** Drops the semantic index; facts stay and a new pass rebuilds it. */
+  memoryEmbedClear: () => callOrThrow<void>("memory_embed_clear"),
+  /** Fires the routines that listen for `event` ("agent-done"). */
+  routineEvent: (event: string) => call<number>("routine_event", { event }),
 
   // ── Hand-off (src-tauri/src/handoff.rs + core/handoff.ts) ──────────────────
   /** The agents a hand-off can run; Claude Code for now, with its path when installed. */

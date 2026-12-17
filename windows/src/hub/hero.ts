@@ -601,6 +601,8 @@ export const THEMES: Record<string, { color: string }> = {
   home: { get color() { return mikuColor(); } },
   dictation: { color: "#FB923C" },
   notes: { color: "#3B9EFF" },
+  remember: { color: "#C084FC" },
+  routines: { color: "#F59E0B" },
   insights: { color: "#34D399" },
   dictionary: { color: "#A78BFA" },
   snippets: { color: "#F7B32B" },

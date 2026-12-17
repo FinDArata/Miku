@@ -94,7 +94,7 @@ function rememberPrompt(agentId: string, sessionId: string, prompt: string, proj
  * shows (agent, project, prompt, final answer, the task list and the last
  * steps). The raw log is never indexed.
  */
-function rememberTurn(agentId: string, sessionId: string, finalText: string, cwd: string) {
+function rememberTurn(agentId: string, sessionId: string, finalText: string, cwd: string): Promise<void> {
   const key = turnKey(agentId, sessionId);
   const note = turnNotes.get(key);
   turnNotes.delete(key);
@@ -115,16 +115,20 @@ function rememberTurn(agentId: string, sessionId: string, finalText: string, cwd
   ]
     .filter(Boolean)
     .join("\n");
-  if (body.trim().length < 20) return;
+  if (body.trim().length < 20) return Promise.resolve();
   const at = note?.at ?? Date.now();
-  void Bridge.memoryPut({
+  return Bridge.memoryPut({
     source: "agent",
     sourceId: `${agentId}:${sessionId || "no-session"}:${at}`,
     title: `${task?.name ?? agentId}${project ? ` · ${project}` : ""}`,
     body,
     at,
     meta: { agent: agentId, project, session: sessionId },
-  }).catch((err) => console.error("[miku] agent turn not indexed", err));
+  })
+    .then(() => undefined)
+    .catch((err) => {
+      console.error("[miku] agent turn not indexed", err);
+    });
 }
 
 function cancelStopTimer(id: string): boolean {
@@ -575,7 +579,11 @@ function handleHook(island: Island, payload: HookPayload) {
         if (t) t.finalLine = finalText;
       }
       // The turn is over: one searchable document, not the raw transcript.
-      rememberTurn(agentId, sessionId, finalText, cwd);
+      // Rutinitas Miku ("agent-done") waits for it, so a routine that asks
+      // Miku about the turn already finds it in memory.
+      rememberTurn(agentId, sessionId, finalText, cwd).finally(() => {
+        void Bridge.routineEvent("agent-done");
+      });
       Sound.notify("agent", agentVoice(validAgent));
       // A card waiting for an answer is never covered by another alert.
       if (showsAlert(agentId, focused)) surface("finished", true);

@@ -169,8 +169,8 @@ test("every page id a section or tab can show paints a body", async () => {
   // The window's real wiring: the ids FLOW_PAGE_RENDERERS registers draw
   // themselves; the island's renderer handles the sections its map lists.
   const flowIds = [
-    "home", "wardrobe", "dictation", "notes", "words", "styles", "settingsView",
-    "voice", "mailOverview", "mailRules", "mailBanned", "mailVIP",
+    "home", "wardrobe", "dictation", "notes", "remember", "routines", "words", "styles",
+    "settingsView", "voice", "mailOverview", "mailRules", "mailBanned", "mailVIP",
   ];
   const islandArms = ["general", "pills", "agents", "chat", "shortcuts"];
   const root = dom.root();

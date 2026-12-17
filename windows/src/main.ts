@@ -6,6 +6,7 @@ import { Sound } from "./core/sound";
 import { State, type Settings } from "./core/state";
 import { Island } from "./island/island";
 import { registerHookHandlers } from "./island/hooks";
+import { registerRoutines } from "./island/routines";
 import { registerIntegrationHandlers, refreshConfigured } from "./island/integrations";
 import { registerShortcutHandlers } from "./island/shortcuts";
 import { registerVoiceHandlers } from "./island/voice";
@@ -68,6 +69,11 @@ async function main() {
   // Rust shows the tray and its errors in the same language as the webview.
   void Bridge.setSystemLanguages(systemLanguages());
   island.applySettings();
+  // Rutinitas Miku: the Rust clock's routine-fire events become the island's
+  // own actions (a notice, a remembered fact, a page, a question to memory).
+  registerRoutines({
+    notify: (notice) => island.pcNotification({ app: "Miku", title: notice.title, body: notice.body }),
+  });
   State.loadIntegrationTasks();
   // The calendar, Google's events and the notices live in this window alone:
   // Memory gets them at boot and two seconds after each change.

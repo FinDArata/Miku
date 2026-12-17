@@ -24,6 +24,8 @@ export type PageId =
   | "home" | "wardrobe"
   | "dictation" | "notes" | "styles" | "words" | "settingsView" | "islandSettings"
   | "notch" | "mail"
+  // Miku Ingat and Rutinitas Miku: what she keeps, and what she does on cue.
+  | "remember" | "routines"
   // Drawn as tabs of a section, still addressable on their own.
   | "insights" | "dictionary" | "snippets" | "flowsettings"
   | "general" | "pills" | "agents" | "chat" | "voice" | "shortcuts"
@@ -73,6 +75,16 @@ export const FLOW_PAGES: PageDef[] = [
   // The notes and what Miku counted while you dictated: one page, so the
   // numbers sit next to the words they come from.
   { id: "notes", icon: "record", title: () => t("Notetaker") },
+  // Miku Ingat: the facts the user asked Miku to keep and the day's journal.
+  {
+    id: "remember", icon: "spark", title: () => t("Remember"),
+    subtitle: () => t("What Miku keeps for you, and what happened today."),
+  },
+  // Rutinitas Miku: "when this happens, do that".
+  {
+    id: "routines", icon: "bolt", title: () => t("Routines"),
+    subtitle: () => t("When this happens, do that."),
+  },
   // Dictionary and Snippets: both are about the words Miku keeps for you.
   { id: "words", icon: "book", title: () => t("Words") },
   { id: "styles", icon: "text", title: () => t("Styles") },

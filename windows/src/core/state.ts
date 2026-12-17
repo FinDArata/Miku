@@ -14,6 +14,7 @@ import { DEFAULT_OUTFIT, type Outfit } from "../mochi/wardrobe";
 import type { MikuVariantId } from "../mochi/variants";
 import { pillColor } from "./pill-colors";
 import { Spotify, musicPlaying } from "./spotify";
+import type { Routine } from "./routines";
 
 export type AgentSource = "claudeCode" | "n8n" | "agent";
 export type PillBadge = "approval" | "finished" | "error";
@@ -208,6 +209,17 @@ export interface Settings {
    */
   memorySources: Record<string, boolean>;
   /**
+   * Memory's semantic half: the local embedding model's name (Ollama, LM
+   * Studio or an OpenAI-compatible server). Empty means lexical search only;
+   * an embedding never goes to a cloud provider (src-tauri/src/memory/embed.rs).
+   */
+  memoryEmbedModel?: string;
+  /**
+   * Rutinitas Miku: "when this happens, do that". The Rust clock fires the
+   * scheduled ones; the island runs the action (core/routines.ts).
+   */
+  routines?: Routine[];
+  /**
    * Miku's outfit: "auto" (dresses for the season), "none" or an outfit id.
    * Same raw values as the Mac's "mochiOutfit"; read it through parseOutfit.
    */
@@ -291,6 +303,8 @@ export const DEFAULT_SETTINGS: Settings = {
   customUrl: "",
   shortcuts: {},
   memorySources: {},
+  memoryEmbedModel: "",
+  routines: [],
   mochiOutfit: DEFAULT_OUTFIT,
   mikuVariant: "auto",
   pillColors: {},

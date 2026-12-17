@@ -143,6 +143,11 @@ pub struct Settings {
     /// Memory: which sources the index keeps, by source id. Missing means on;
     /// notes have no switch and are always indexed (memory/mod.rs).
     pub memory_sources: BTreeMap<String, bool>,
+    /// Memory, semantic half: the local embedding model's name (Ollama, LM
+    /// Studio or an OpenAI-compatible server). Empty means lexical search only.
+    pub memory_embed_model: String,
+    /// Rutinitas Miku: "when this happens, do that" routines (routines.rs).
+    pub routines: Vec<crate::routines::Routine>,
     /// The dock (dock.rs): whether it lives at the bottom of the screen, and
     /// what is pinned to it. Off until the user turns it on.
     pub dock: crate::dock::DockPref,
@@ -238,6 +243,8 @@ impl Default for Settings {
             notify_sounds: BTreeMap::new(),
             approval_modes: BTreeMap::new(),
             memory_sources: BTreeMap::new(),
+            memory_embed_model: String::new(),
+            routines: Vec::new(),
             dock: crate::dock::DockPref::default(),
         }
     }
@@ -677,6 +684,10 @@ mod tests {
   "notifySounds": { "agent": "file", "line": "none" },
   "approvalModes": { "*": "always" },
   "memorySources": {},
+  "memoryEmbedModel": "nomic-embed-text",
+  "routines": [
+    { "id": "r1", "name": "Morning", "enabled": false, "trigger": { "kind": "schedule", "at": "08:00", "days": [1, 2] }, "action": { "kind": "notify", "title": "Hi", "body": "Wake up" } }
+  ],
   "dock": { "shown": false, "pins": [] }
 }"##;
 
@@ -1110,6 +1121,8 @@ mod tests {
                 "notifySounds",
                 "approvalModes",
                 "memorySources",
+                "memoryEmbedModel",
+                "routines",
                 "dock",
             ]
         );

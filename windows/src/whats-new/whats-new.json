@@ -2,6 +2,167 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.2.5",
+      "items": [
+        {
+          "icon": "heart",
+          "title": {
+            "en": "Miku Ingat",
+            "zh-Hans": "Miku 记住",
+            "hi": "मिकु याद रखे",
+            "es": "Miku Recuerda",
+            "ar": "ميكو يتذكّر",
+            "fr": "Miku Retient",
+            "bn": "Miku মনে রাখে",
+            "pt-BR": "Miku Lembra",
+            "ru": "Мику помнит",
+            "id": "Miku Ingat",
+            "de": "Miku merkt sich",
+            "tr": "Miku Hatırlar",
+            "ko": "미쿠가 기억해요",
+            "ja": "ミクの記憶",
+            "th": "มิกุจำได้",
+            "zh-Hant": "Miku 記住"
+          },
+          "detail": {
+            "en": "Save facts and a journal; Miku finds them by word or meaning and cites them in Ask Miku.",
+            "zh-Hans": "保存事实与日记；Miku 按关键词或含义找到它们，并在提问时引用。",
+            "hi": "तथ्य और डायरी सहेजें; मिकु उन्हें शब्द या अर्थ से ढूँढ़ता है और पूछने पर हवाला देता है।",
+            "es": "Guarda datos y un diario; Miku los encuentra por palabra o sentido y los cita al preguntar.",
+            "ar": "احفظ حقائق ويوميات؛ يجدها ميكو بالكلمة أو المعنى ويستشهد بها عند السؤال.",
+            "fr": "Enregistrez faits et journal ; Miku les trouve par mot ou sens et les cite quand on l'interroge.",
+            "bn": "তথ্য ও ডায়েরি রাখুন; Miku শব্দ বা অর্থে খুঁজে জিজ্ঞাসায় সেগুলো উল্লেখ করে।",
+            "pt-BR": "Salve fatos e um diário; a Miku acha por palavra ou sentido e cita ao responder.",
+            "ru": "Сохраняйте факты и дневник; Мику находит их по слову или смыслу и ссылается при ответе.",
+            "id": "Simpan fakta dan jurnal; Miku menemukannya lewat kata atau makna dan mengutipnya saat ditanya.",
+            "de": "Fakten und Tagebuch speichern; Miku findet sie nach Wort oder Sinn und zitiert sie beim Fragen.",
+            "tr": "Bilgi ve günlük kaydet; Miku bunları kelime ya da anlamla bulur ve sorunca kaynak gösterir.",
+            "ko": "사실과 일기를 저장하세요. 미쿠가 단어나 의미로 찾아 질문할 때 인용해요.",
+            "ja": "事実と日記を保存。ミクが言葉や意味で見つけ、質問時に引用します。",
+            "th": "บันทึกข้อเท็จจริงและไดอารี่ มิกุค้นด้วยคำหรือความหมายและอ้างอิงเมื่อถาม",
+            "zh-Hant": "儲存事實與日記；Miku 依關鍵字或含義找到它們，並在提問時引用。"
+          }
+        },
+        {
+          "icon": "clock",
+          "title": {
+            "en": "Miku Routines",
+            "zh-Hans": "Miku 例程",
+            "hi": "मिकु की दिनचर्या",
+            "es": "Rutinas de Miku",
+            "ar": "روتينات ميكو",
+            "fr": "Routines Miku",
+            "bn": "Miku রুটিন",
+            "pt-BR": "Rotinas da Miku",
+            "ru": "Рутины Мику",
+            "id": "Rutinitas Miku",
+            "de": "Mikus Routinen",
+            "tr": "Miku Rutinleri",
+            "ko": "미쿠 루틴",
+            "ja": "ミクのルーティン",
+            "th": "รูทีนของมิกุ",
+            "zh-Hant": "Miku 例行程序"
+          },
+          "detail": {
+            "en": "Routines on a time or event trigger can remember, notify, ask, or open a page or link.",
+            "zh-Hans": "按时间或事件触发的例程可记住、提醒、提问，或打开页面与链接。",
+            "hi": "समय या घटना पर चलने वाले रूटीन याद रख सकते हैं, सूचना दें, पूछें या पेज/लिंक खोलें।",
+            "es": "Rutinas por hora o evento: recordar, avisar, preguntar o abrir una página o enlace.",
+            "ar": "روتين بمؤقّت أو حدث يستطيع التذكير أو التنبيه أو السؤال أو فتح صفحة أو رابط.",
+            "fr": "Des routines sur heure ou événement peuvent retenir, notifier, demander ou ouvrir page ou lien.",
+            "bn": "সময় বা ঘটনায় চলা রুটিন মনে রাখে, জানায়, জিজ্ঞাসা করে বা পাতা/লিংক খোলে।",
+            "pt-BR": "Rotinas por hora ou evento podem lembrar, notificar, perguntar ou abrir página ou link.",
+            "ru": "Рутины по времени или событию: запомнить, уведомить, спросить или открыть страницу или ссылку.",
+            "id": "Rutinitas dengan pemicu jam atau peristiwa bisa mengingat, memberi tahu, bertanya, atau membuka tautan.",
+            "de": "Routinen nach Zeit oder Ereignis: merken, melden, fragen oder Seite bzw. Link öffnen.",
+            "tr": "Saat ya da olayla çalışan rutinler hatırlatır, bildirir, sorar veya sayfa ya da bağlantı açar.",
+            "ko": "시간이나 이벤트로 실행되는 루틴이 기억·알림·질문·페이지/링크 열기를 해요.",
+            "ja": "時刻やイベントで動くルーティンが記憶・通知・質問・ページやリンクを開くを行います。",
+            "th": "รูทีนตามเวลาหรือเหตุการณ์ จดจำ แจ้งเตือน ถาม หรือเปิดหน้าและลิงก์",
+            "zh-Hant": "依時間或事件觸發的例行程序可記住、提醒、提問，或開啟頁面與連結。"
+          }
+        },
+        {
+          "icon": "terminal",
+          "title": {
+            "en": "Miku Command",
+            "zh-Hans": "Miku 命令栏",
+            "hi": "Miku कमांड",
+            "es": "Comandos de Miku",
+            "ar": "أوامر ميكو",
+            "fr": "Commandes Miku",
+            "bn": "Miku কমান্ড",
+            "pt-BR": "Comandos da Miku",
+            "ru": "Команды Мику",
+            "id": "Miku Command",
+            "de": "Miku-Befehle",
+            "tr": "Miku Komutu",
+            "ko": "미쿠 명령",
+            "ja": "ミクコマンド",
+            "th": "คำสั่งมิกุ",
+            "zh-Hant": "Miku 指令列"
+          },
+          "detail": {
+            "en": "Type > to search, ask, remember, calculate, open pages or run a routine — plus inline maths.",
+            "zh-Hans": "输入 > 即可搜索、提问、记住、计算、打开页面或运行例程，还支持行内算式。",
+            "hi": "> टाइप करें: खोजें, पूछें, याद रखें, हिसाब लगाएँ, पेज या रूटीन खोलें — साथ में इनलाइन गणित।",
+            "es": "Escribe > para buscar, preguntar, recordar, calcular, abrir páginas o lanzar rutinas, y cuentas al vuelo.",
+            "ar": "اكتب > للبحث أو السؤال أو التذكّر أو الحساب أو فتح صفحة أو تشغيل روتين، مع حساب فوري.",
+            "fr": "Tapez > pour chercher, demander, retenir, calculer, ouvrir une page ou lancer une routine, avec calcul direct.",
+            "bn": "> লিখে খুঁজুন, জিজ্ঞাসা করুন, মনে রাখুন, হিসাব করুন, পাতা বা রুটিন খুলুন — সঙ্গে ইনলাইন গণিত।",
+            "pt-BR": "Digite > para buscar, perguntar, lembrar, calcular, abrir páginas ou rodar uma rotina, e contas na hora.",
+            "ru": "Введите >, чтобы искать, спросить, запомнить, посчитать, открыть страницу или запустить рутину.",
+            "id": "Ketik > untuk mencari, bertanya, mengingat, menghitung, membuka halaman, atau menjalankan rutinitas.",
+            "de": "Tippe > für Suche, Fragen, Merken, Rechnen, Seiten öffnen oder Routine starten – inklusive Kopfrechnen.",
+            "tr": "> yaz: ara, sor, hatırla, hesapla, sayfa aç ya da rutin çalıştır — satır içi hesapla birlikte.",
+            "ko": "> 입력으로 검색·질문·기억·계산·페이지 열기·루틴 실행, 인라인 계산까지.",
+            "ja": "> で検索・質問・記憶・計算・ページやルーティンの実行。インライン計算にも対応。",
+            "th": "พิมพ์ > เพื่อค้นหา ถาม จดจำ คำนวณ เปิดหน้าหรือรันรูทีน พร้อมคิดเลขในบรรทัด",
+            "zh-Hant": "輸入 > 即可搜尋、提問、記住、計算、開啟頁面或執例行程序，還支援行內算式。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Ask Miku cites sources",
+            "zh-Hans": "提问会引用来源",
+            "hi": "मिकु स्रोत बताता है",
+            "es": "Preguntar cita fuentes",
+            "ar": "اسأل ميكو يستشهد",
+            "fr": "Demander cite les sources",
+            "bn": "জিজ্ঞাসায় সূত্রসহ উত্তর",
+            "pt-BR": "Perguntar cita fontes",
+            "ru": "Спросите — со ссылками",
+            "id": "Tanya Miku mengutip sumber",
+            "de": "Fragen nennt Quellen",
+            "tr": "Sor, kaynak gösterir",
+            "ko": "질문하면 출처 표시",
+            "ja": "質問で出典を表示",
+            "th": "ถามแล้วอ้างอิงแหล่งที่มา",
+            "zh-Hant": "提問會引用來源"
+          },
+          "detail": {
+            "en": "Answers now come with the notes, mail and remembered facts they were drawn from, below the reply.",
+            "zh-Hans": "回答下方会列出所依据的笔记、邮件与记住的事实。",
+            "hi": "जवाब के नीचे अब वे नोट, मेल और याद किए तथ्य दिखते हैं जिनसे उत्तर बना।",
+            "es": "La respuesta ahora incluye debajo las notas, correos y datos recordados de los que salió.",
+            "ar": "تأتي الإجابة الآن مع الملاحظات والبريد والحقائق المذكورة التي بُنيت عليها أسفل الرد.",
+            "fr": "La réponse affiche dessous les notes, mails et faits retenus qui l'ont nourrie.",
+            "bn": "উত্তরের নিচে এখন সেই নোট, মেল ও মনে রাখা তথ্য দেখা যায় যা থেকে উত্তর এসেছে।",
+            "pt-BR": "A resposta agora traz abaixo as notas, e-mails e fatos lembrados que a basearam.",
+            "ru": "Под ответом теперь видны заметки, письма и факты из памяти, на которых он основан.",
+            "id": "Jawaban kini disertai catatan, email, dan fakta yang jadi dasarnya, tepat di bawah balasan.",
+            "de": "Unter der Antwort stehen jetzt die Notizen, Mails und gemerkten Fakten, aus denen sie stammt.",
+            "tr": "Yanıtın altında artık dayandığı notlar, postalar ve hatırlanan bilgiler listelenir.",
+            "ko": "답변 아래에 근거가 된 노트, 메일, 기억한 사실이 함께 표시돼요.",
+            "ja": "回答の下に、根拠となったノート・メール・記憶した事実が表示されます。",
+            "th": "คำตอบมีโน้ต เมล และข้อเท็จจริงที่ใช้เป็นที่มาอยู่ใต้คำตอบ",
+            "zh-Hant": "回答下方會列出所依據的筆記、郵件與記住的事實。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.4",
       "items": [
         {

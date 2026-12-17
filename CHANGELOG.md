@@ -1,5 +1,14 @@
 # Changelog — Miku
 
+## 0.2.5 — 2026-12-16
+
+### Miku remembers, keeps a routine, and takes a command
+
+- **Miku Ingat — facts, a journal, and meaning.** The new **Ingat** page holds facts you tell Miku to keep (add, edit, forget) and a dated journal of what happened (notes, mail, meetings, agent turns), all in the same local SQLite memory as everything else. Facts live in their own `remembered` source, are always searched, and show up in **Ask Miku** with their sources cited. Search is hybrid: FTS5 keywords plus, when a local embedding model is set (Ollama or LM Studio on this computer — nothing leaves it), vector similarity fused with Reciprocal Rank Fusion. Embeddings refresh automatically on remember and edit; the page shows how many documents are indexed, with **Index now** and **Clear index**.
+- **Rutinitas Miku — triggers on a clock or an event.** The new **Rutinitas** page lists, toggles, runs now, edits and deletes routines. A routine fires at `HH:MM` on the weekdays you pick, or on an event (`agent-done` when a Claude Code turn finishes). Its action can remember a fact, show a notification, ask Miku, open a page, or open an `http(s)` link. A Rust timer tick every 15 s emits `routine-fire`; `routines-state.json` remembers the last fired minute so a restart or a repeated tick cannot run the same routine twice. Text templates accept `{0}`, `{date}`, `{time}`, `{event}`, and three ready-made recipes are one click away.
+- **Miku Command — `>` at the search bar.** Typing `>` at the top of the Memory page opens a command line that understands Indonesian and English: `cari/find` searches, `tanya/ask` asks Miku, `ingat/remember` saves a fact, `hitung/calc` calculates, `buka/open` jumps to a page, `web/g` searches the web, `rutinitas/run` runs a routine, and `help` lists them all. Arithmetic typed without `>` (`12*8+3`) is evaluated inline by a small recursive-descent parser — no `eval` — and `http(s)` URLs are offered as they are typed. Suggestions match pages, routines and keywords; a calculator result can be copied.
+- **Review hardening.** An explicit `>` is required before any command runs, so a search is never mistaken for a command; links are limited to `http(s)`; routines are validated on both the Rust and the TypeScript side (clock, weekdays, event, page, action); routine ids stay stable when a routine is renamed; remembered text is rendered as text, never as HTML; the new settings fields default cleanly so existing settings files keep loading. The 80-odd new strings ship in all 15 extra languages (16 including English), and new tests cover the parser and the routine runner.
+
 ## 0.2.4 — 2026-12-16
 
 ### Nothing slides under the Miku head any more
