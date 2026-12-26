@@ -34,7 +34,6 @@ export const DESKTOP_EVENTS = {
   /** desktop window → island */
   ready: "desktop-mochi-ready",
   home: "desktop-mochi-home",
-  wardrobe: "desktop-mochi-wardrobe",
   /** Rust → island: a drag ended, `{ from: "island" | "desktop", home }`. */
   dropped: "desktop-mochi-dropped",
   /** Rust → desktop window */

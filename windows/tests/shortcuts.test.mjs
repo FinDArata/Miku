@@ -15,8 +15,8 @@ import { registerShortcutHandlers, runGlobalShortcut, runIslandKey } from "../sr
 import { DEFAULT_SETTINGS, State } from "../src/core/state.ts";
 
 const MAC_IDS = [
-  "toggleIsland", "openChat", "goToAlert", "jumpToTerminal", "attachFrontWindow",
-  "nextPill", "prevPill", "muteToggle", "desktopToggle", "wardrobeToggle", "openMemory",
+  "toggleIsland", "goToAlert", "jumpToTerminal",
+  "nextPill", "prevPill", "muteToggle", "desktopToggle",
 ];
 
 // ── Defaults (testDefaultsExhaustive, testAllDefaultsHaveModifier, testNoDefaultDuplicates) ──
@@ -56,11 +56,11 @@ test("no default types a character with AltGr on the checked European layouts", 
 
 test("the defaults are the same on both sides of the bridge", () => {
   const rust = readFileSync(new URL("../src-tauri/src/shortcuts.rs", import.meta.url), "utf8");
-  const rows = [...rust.matchAll(/^\s*action\("(\w+)", "([^"]+)", (true|false), (true|false)\),/gm)]
-    .map(([, id, keys, on, ported]) => ({ id, keys, on: on === "true", ported: ported === "true" }));
+  const rows = [...rust.matchAll(/^\s*action\("(\w+)", "([^"]+)", (true|false)\),/gm)]
+    .map(([, id, keys, on]) => ({ id, keys, on: on === "true" }));
   assert.deepEqual(
     rows,
-    SHORTCUTS.map((d) => ({ id: d.id, keys: d.defaultKeys, on: d.enabledByDefault, ported: d.ported })),
+    SHORTCUTS.map((d) => ({ id: d.id, keys: d.defaultKeys, on: d.enabledByDefault })),
   );
 });
 
@@ -73,14 +73,12 @@ test("the descriptions the Wayland portal shows are the labels Settings shows", 
 });
 
 // testEnabledByDefault
-test("only the island toggle is off by default; the one not ported yet is reserved", () => {
+test("only the island toggle is off by default", () => {
   for (const d of SHORTCUTS) {
     assert.equal(d.enabledByDefault, d.id !== "toggleIsland", d.id);
-    assert.equal(d.ported, d.id !== "attachFrontWindow", d.id);
   }
   assert.deepEqual(activeKeys({}).map(([id]) => id), [
-    "openChat", "goToAlert", "jumpToTerminal", "nextPill", "prevPill", "muteToggle", "desktopToggle",
-    "wardrobeToggle", "openMemory",
+    "goToAlert", "jumpToTerminal", "nextPill", "prevPill", "muteToggle", "desktopToggle",
   ]);
   // The Mac's ⌃⌥D, on the same letter.
   assert.equal(SHORTCUTS.find((d) => d.id === "desktopToggle").defaultKeys, "Ctrl+Alt+D");
@@ -140,18 +138,18 @@ test("duplicates flag both actions, and only the same modifiers and key", () => 
 
 test("a stored binding wins, the rest keep their default, and off ones hold no keys", () => {
   const stored = {
-    openChat: { keys: "Ctrl+Alt+K", enabled: true },
+    jumpToTerminal: { keys: "Ctrl+Alt+K", enabled: true },
     goToAlert: { keys: "Ctrl+Alt+A", enabled: false },
     toggleIsland: { keys: "Ctrl+Alt+N", enabled: true },
   };
-  const chat = SHORTCUTS.find((d) => d.id === "openChat");
-  assert.deepEqual(effective(chat, stored), { keys: "Ctrl+Alt+K", enabled: true });
-  assert.deepEqual(effective(chat, undefined), { keys: "Ctrl+Alt+Space", enabled: true });
+  const terminal = SHORTCUTS.find((d) => d.id === "jumpToTerminal");
+  assert.deepEqual(effective(terminal, stored), { keys: "Ctrl+Alt+K", enabled: true });
+  assert.deepEqual(effective(terminal, undefined), { keys: "Ctrl+Alt+T", enabled: true });
   const ids = activeKeys(stored).map(([id]) => id);
   assert.ok(ids.includes("toggleIsland"));
   assert.ok(!ids.includes("goToAlert"));
   // Same JSON shape as Rust's Bindings.
-  assert.deepEqual(JSON.parse(JSON.stringify(stored)).openChat, { keys: "Ctrl+Alt+K", enabled: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(stored)).jumpToTerminal, { keys: "Ctrl+Alt+K", enabled: true });
   assert.deepEqual(DEFAULT_SETTINGS.shortcuts, {});
 });
 
@@ -237,11 +235,9 @@ test("Ctrl stands in for ⌘ inside the island", () => {
   assert.equal(islandKeyAction(ctrl("0", "Digit0"), ctx), null);
   assert.deepEqual(islandKeyAction(ctrl("p", "KeyP"), ctx), { kind: "pin" });
   assert.deepEqual(islandKeyAction(ctrl(",", "Comma"), ctx), { kind: "settings" });
-  // Ctrl+K only means something in the chat.
   assert.equal(islandKeyAction(ctrl("k", "KeyK"), ctx), null);
-  assert.deepEqual(islandKeyAction(ctrl("k", "KeyK"), { view: "prompt", inTextField: true }), { kind: "newChat" });
   // In a text field Ctrl+← → move by word.
-  assert.equal(islandKeyAction(ctrl("ArrowRight"), { view: "prompt", inTextField: true }), null);
+  assert.equal(islandKeyAction(ctrl("ArrowRight"), { view: "note", inTextField: true }), null);
   // Anything with another modifier, or no Ctrl, is left alone.
   assert.equal(islandKeyAction(press({ key: "ArrowRight", ctrlKey: true, altKey: true }), ctx), null);
   assert.equal(islandKeyAction(press({ key: "p", code: "KeyP" }), ctx), null);
@@ -259,9 +255,9 @@ test("Ctrl+↓ ↑ walk a card's list, Ctrl+O opens, Ctrl+E is the overview's di
   assert.deepEqual(islandKeyAction(ctrl("E", "KeyE"), ctx), { kind: "diff" });
   assert.equal(islandKeyAction(press({ key: "E", code: "KeyE", ctrlKey: true, shiftKey: true }), ctx), null);
   // ⌘E only means something in the overview, where the diff opens.
-  assert.equal(islandKeyAction(ctrl("e", "KeyE"), { view: "prompt", inTextField: true }), null);
-  // In the chat field Ctrl+↑ ↓ keep moving by paragraph.
-  assert.equal(islandKeyAction(ctrl("ArrowDown", "ArrowDown"), { view: "prompt", inTextField: true }), null);
+  assert.equal(islandKeyAction(ctrl("e", "KeyE"), { view: "note", inTextField: true }), null);
+  // In a text field Ctrl+↑ ↓ keep moving by paragraph.
+  assert.equal(islandKeyAction(ctrl("ArrowDown", "ArrowDown"), { view: "note", inTextField: true }), null);
   // Settings lists them in the Mac's order (ShortcutLogic.islandShortcuts).
   assert.deepEqual(ISLAND_SHORTCUTS.map((s) => s.keys).slice(0, 5), [
     "Ctrl+→ / Ctrl+←", "Ctrl+1 – Ctrl+9", "Ctrl+↓ / Ctrl+↑", "Ctrl+O", "Ctrl+E",
@@ -281,7 +277,6 @@ const host = {
   emote: (e) => did.push(`emote:${e}`),
   setPinned: (on) => did.push(`pin:${on}`),
   takeKeyboard: () => did.push("keyboard"),
-  wardrobeAnywhere: () => did.push("wardrobe"),
   canLeaveIsland: () => desktopSupported,
   flyOutOrHome: () => did.push("desktop"),
   viewCommand: (c) => did.push(`view:${c}`),
@@ -303,7 +298,6 @@ beforeEach(() => {
   State.isPinned = false;
   State.pendingApproval = null;
   State.stateOverride = null;
-  State.chatHistory = [];
   State.settings = { ...DEFAULT_SETTINGS };
   State.mochiOnDesktop = false;
   State.cardSelection = null;
@@ -312,24 +306,7 @@ beforeEach(() => {
   State.loadIntegrationTasks();
 });
 
-test("the wardrobe shortcut's own event opens the wardrobe", () => {
-  emit("open-wardrobe", null);
-  assert.deepEqual(did, ["resume", "wardrobe"]);
-});
-
-test("a global shortcut arrives as an event and opens the chat", () => {
-  emit("shortcut", "openChat");
-  assert.deepEqual(did, ["resume", "alert:prompt"]);
-});
-
-test("the memory shortcut opens the command bar on the island", () => {
-  emit("shortcut", "openMemory");
-  assert.deepEqual(did, ["resume", "alert:memory", "keyboard"]);
-  // The Mac's ⌃⌥M is AltGr+µ on a German keyboard; K is free on the checked layouts.
-  assert.equal(SHORTCUTS.find((d) => d.id === "openMemory").defaultKeys, "Ctrl+Alt+K");
-});
-
-test("island keys are read before the chat field sees them, and only while open", () => {
+test("island keys are read before a text field sees them, and only while open", () => {
   const keydown = listeners.find((l) => l.type === "keydown");
   assert.equal(keydown.capture, true);
   const ev = (over) => {
@@ -348,7 +325,7 @@ test("island keys are read before the chat field sees them, and only while open"
   assert.ok(pin.prevented && pin.stopped);
   assert.deepEqual(did, ["pin:true"]);
 
-  // Typing in the chat is left alone, word jumps included.
+  // Typing in a field is left alone, word jumps included.
   const word = ev({ key: "ArrowLeft", ctrlKey: true });
   word.target = { tagName: "INPUT" };
   keydown.fn(word);
@@ -476,15 +453,15 @@ test("the desktop shortcut arrives like the others, and runs from the command li
   assert.match(rust, /from_args\(&args\(&\["miku", "--shortcut", "desktopToggle"\]\)\), Some\("desktopToggle"\)/);
 });
 
-test("actions that aren't the island's do nothing here", () => {
-  for (const id of ["wardrobeToggle", "attachFrontWindow", "nonsense"]) {
+test("actions taken out or unknown do nothing here", () => {
+  for (const id of ["openChat", "openMemory", "wardrobeToggle", "attachFrontWindow", "nonsense"]) {
     runGlobalShortcut(host, id, resume);
   }
   assert.deepEqual(did, []);
   assert.deepEqual(calls, []);
 });
 
-test("island keys: pills by number, new chat, settings, pin", () => {
+test("island keys: pills by number, settings, pin", () => {
   const ids = State.tasks.map((t) => t.id);
   runIslandKey(host, { kind: "pill", number: 2 });
   assert.equal(State.focusId, ids[1]);
@@ -493,22 +470,13 @@ test("island keys: pills by number, new chat, settings, pin", () => {
   runIslandKey(host, { kind: "cycle", delta: 1 });
   assert.equal(State.focusId, ids[2 % ids.length]);
 
-  State.chatHistory = [{ id: 1, role: "user", content: "hi" }];
-  State.stateOverride = "thinking";
-  runIslandKey(host, { kind: "newChat" });
-  assert.equal(State.chatHistory.length, 1, "not while an answer is on its way");
-  State.stateOverride = null;
-  runIslandKey(host, { kind: "newChat" });
-  assert.deepEqual(State.chatHistory, []);
-  assert.equal(sent("chat_reset").length, 1);
-
   runIslandKey(host, { kind: "settings" });
   assert.equal(sent("open_settings_window").length, 1);
 
   runIslandKey(host, { kind: "pin" });
   State.pendingApproval = { requestId: "r1", sessionId: "s", pillId: "integration_claude", tool: "Bash", command: "ls" };
   runIslandKey(host, { kind: "pin" });
-  assert.deepEqual(did, ["setView:overview", "setView:overview", "setView:prompt", "pin:true"]);
+  assert.deepEqual(did, ["setView:overview", "setView:overview", "pin:true"]);
 });
 
 test("island keys: the highlight walks the list on screen, Ctrl+O opens it, Ctrl+E the diff", () => {

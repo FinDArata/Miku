@@ -28,7 +28,7 @@ const LRCLIB: &str = "https://lrclib.net/api";
 /// NetEase Cloud Music: word-timed lyrics ("yrc"), the first source unless the
 /// user turned it off (Settings → Lyrics). Its API is unofficial and may change:
 /// LRCLIB is always the fallback.
-const NETEASE: &str = "https://music.163.com/api";
+pub(crate) const NETEASE: &str = "https://music.163.com/api";
 
 /// The window's logical size, only as a fallback: `LyricsPref` carries the
 /// user's own, and is what the window is actually built with.
@@ -389,22 +389,51 @@ fn is_hex_color(value: &str) -> bool {
     bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(u8::is_ascii_hexdigit)
 }
 
+/// Where the card stood before its menu pushed it up to stay on the screen.
+/// While this is set, the window's moves are ours and are not remembered.
+static BEFORE_MENU: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+
+/// The top-left that keeps a window of `size` inside the area starting at `at`.
+/// One larger than the area sits at its start.
+fn inside(pos: (i32, i32), size: (i32, i32), at: (i32, i32), area: (i32, i32)) -> (i32, i32) {
+    let axis = |p: i32, len: i32, start: i32, room: i32| p.min(start + room - len).max(start);
+    (axis(pos.0, size.0, at.0, area.0), axis(pos.1, size.1, at.1, area.1))
+}
+
 /// Grows or shrinks the window for a moment — the right-click menu needs more
-/// room than the card — without touching the card's saved size.
+/// room than the card — without touching the card's saved size or spot.
 #[tauri::command]
-pub fn lyrics_window_size(app: AppHandle, width: f64, height: f64) {
+pub fn lyrics_window_size(app: AppHandle, width: f64, height: f64, menu: bool) {
     let Some(win) = window(&app) else { return };
     let w = if width.is_finite() { width.clamp(200.0, 900.0) } else { 420.0 };
-    let h = if height.is_finite() { height.clamp(90.0, 600.0) } else { 170.0 };
-    let app2 = app.clone();
+    let mut h = if height.is_finite() { height.clamp(40.0, 900.0) } else { 170.0 };
     let w2 = win.clone();
     let _ = app.run_on_main_thread(move || {
-        let _ = w2.set_size(tauri::LogicalSize::new(w, h));
-        // Keep the top-left corner where it is: the menu is anchored in it.
-        if let Ok(pos) = w2.outer_position() {
-            let _ = w2.set_position(tauri::PhysicalPosition::new(pos.x, pos.y));
+        let Ok(mut pos) = w2.outer_position() else { return };
+        let mut before = BEFORE_MENU.lock().unwrap();
+        if let (false, Some((x, y))) = (menu, *before) {
+            pos = tauri::PhysicalPosition::new(x, y);
         }
-        let _ = &app2;
+        if let (true, Ok(Some(monitor))) = (menu, w2.current_monitor()) {
+            let scale = monitor.scale_factor();
+            let area = monitor.work_area();
+            // A screen shorter than the menu: the list scrolls instead.
+            h = h.min(area.size.height as f64 / scale);
+            let size = ((w * scale).round() as i32, (h * scale).round() as i32);
+            let fit = inside((pos.x, pos.y), size, (area.position.x, area.position.y), (area.size.width as i32, area.size.height as i32));
+            if fit != (pos.x, pos.y) {
+                before.get_or_insert((pos.x, pos.y));
+                pos = tauri::PhysicalPosition::new(fit.0, fit.1);
+            }
+        }
+        let back = !menu && before.is_some();
+        // Unlocked before the calls below: they raise `Moved`, which reads it.
+        drop(before);
+        let _ = w2.set_size(tauri::LogicalSize::new(w, h));
+        let _ = w2.set_position(pos);
+        if back {
+            *BEFORE_MENU.lock().unwrap() = None;
+        }
     });
 }
 
@@ -559,7 +588,7 @@ static MOVED_NOW: Condvar = Condvar::new();
 fn on_moved(app: &AppHandle, x: i32, y: i32) {
     // Parking a hidden window is a move too, and so is the first placement:
     // only where the user left a window they can see is worth keeping.
-    if (x as f64, y as f64) == PARKED {
+    if (x as f64, y as f64) == PARKED || BEFORE_MENU.lock().unwrap().is_some() {
         return;
     }
     if !window(app).and_then(|w| w.is_visible().ok()).unwrap_or(false) {
@@ -1040,7 +1069,7 @@ async fn get_exact(artist: &str, title: &str, album: &str, duration: f64) -> Ans
 
 /// `/search`: every record LRCLIB has for the words. `None` when it could not
 /// answer at all, which the caller must not read as "no such song".
-async fn search(query: &str) -> Option<Vec<serde_json::Value>> {
+pub(crate) async fn search(query: &str) -> Option<Vec<serde_json::Value>> {
     let mut url = Url::parse(&format!("{LRCLIB}/search")).ok()?;
     url.query_pairs_mut().append_pair("q", query);
     match get_json(url).await {
@@ -1116,7 +1145,7 @@ fn best_record(
 /// Two names are the same song's when they match ignoring case and the spacing
 /// around punctuation: "Get Lucky" and "get lucky" are, "Get Lucky" and
 /// "Get Lucky (Remix)" are not.
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     fn normal(s: &str) -> String {
         s.chars()
             .filter(|c| c.is_alphanumeric())
@@ -1131,7 +1160,7 @@ fn same(a: &str, b: &str) -> bool {
 /// "Calvin Harris" — so the lists are compared, not the strings: the first
 /// artist of each must be the same person. That is what a track's own credit is
 /// keyed on, and it is why a duet still earns the exact-match bonus.
-fn artist_matches(record_artist: &str, playing_artist: &str) -> bool {
+pub(crate) fn artist_matches(record_artist: &str, playing_artist: &str) -> bool {
     // An empty artist is not a wildcard: a browser that has not been told what is
     // playing reports the page's document title with nobody named, and crediting
     // every record for it let the first record of a search that merely shared a
@@ -1393,13 +1422,13 @@ fn from_record(record: &serde_json::Value, exact: bool) -> Lyrics {
 /// What a call to LRCLIB came back with: a body, "no such song", or "could not
 /// answer" (busy, offline, refused). The last one must never be remembered as
 /// a missing song.
-enum Answer {
+pub(crate) enum Answer {
     Found(serde_json::Value),
     None,
     Busy,
 }
 
-async fn get_json(url: Url) -> Answer {
+pub(crate) async fn get_json(url: Url) -> Answer {
     if !allowed(&url) {
         crate::log::line(format!("lyrics: refused {url}"));
         return Answer::None;
@@ -1512,6 +1541,14 @@ fn is_public(ip: std::net::IpAddr) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_menu_too_low_on_the_screen_moves_up_and_stays_inside() {
+        let (at, area) = ((0, 0), (1920, 1040));
+        assert_eq!(super::inside((100, 100), (420, 540), at, area), (100, 100));
+        assert_eq!(super::inside((1800, 900), (420, 540), at, area), (1500, 500));
+        assert_eq!(super::inside((-30, 10), (420, 1200), at, area), (0, 0));
+    }
+
     use super::*;
 
     #[test]

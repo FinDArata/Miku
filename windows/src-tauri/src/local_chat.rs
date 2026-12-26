@@ -1,11 +1,6 @@
-// Chat with a model server the user runs: Ollama, LM Studio, or any other
-// server that speaks the OpenAI API (vLLM, llama.cpp, Unsloth…) — the same
-// integration as LocalChat.swift, plus that last one.
-//
-// The answer is streamed token by token. Each step goes to the island as a
-// `chat-delta` event carrying the text visible so far, and the island shows it
-// growing; the reply of the command is the finished text. `<think>` blocks of
-// reasoning models stay hidden while open and are dropped from the answer.
+// Model servers the user runs: Ollama, LM Studio, or any other server that speaks
+// the OpenAI API (vLLM, llama.cpp, Unsloth…), plus their one-shot answers.
+// `<think>` blocks of reasoning models are dropped.
 //
 // Nothing leaves the machine unless the user pointed the server address
 // somewhere else: that address is the only place this module talks to.
@@ -15,10 +10,9 @@ use std::time::{Duration, Instant};
 use reqwest::Url;
 use serde::Serialize;
 use serde_json::{json, Value};
-use tauri::{AppHandle, Emitter};
 
-use crate::chat::{self, Chat, ChatContext, ChatReply, ModelInfo};
-use crate::island::WINDOW_LABEL;
+
+use crate::chat::ModelInfo;
 use crate::settings::Settings;
 use crate::i18n::{t, tf};
 use crate::{net, secrets};
@@ -27,8 +21,6 @@ use crate::{net, secrets};
 pub const CUSTOM_KEY: &str = "openai-compatible-key";
 
 const MAX_TOKENS: u32 = 4096;
-/// A text file is sent inline up to this many characters; the rest is cut.
-const MAX_INLINE_CHARS: usize = 24_000;
 /// The island is told about new text at most this often.
 const DELTA_INTERVAL: Duration = Duration::from_millis(1000 / 15);
 /// Ceilings for a streamed answer: one event line, and the whole answer.
@@ -81,7 +73,6 @@ fn key_for(stored: &str, url: &Url) -> Option<String> {
 
 /// A model server as the settings describe it.
 pub struct Server {
-    pub id: &'static str,
     pub name: &'static str,
     /// As stored: empty until the user connects it.
     pub url: String,
@@ -90,16 +81,16 @@ pub struct Server {
 
 /// Ollama, LM Studio or "custom", from the settings; None for any other id.
 pub fn server(settings: &Settings, id: &str) -> Option<Server> {
-    let (id, name, url, key) = match id {
-        "ollama" => ("ollama", "Ollama", &settings.ollama_url, None),
-        "lmstudio" => ("lmstudio", "LM Studio", &settings.lmstudio_url, None),
+    let (name, url, key) = match id {
+        "ollama" => ("Ollama", &settings.ollama_url, None),
+        "lmstudio" => ("LM Studio", &settings.lmstudio_url, None),
         "custom" => {
             let key = net::normalise_server_url(&settings.custom_url).ok().and_then(|u| custom_key_for(&u));
-            ("custom", crate::i18n::n_("OpenAI-compatible server"), &settings.custom_url, key)
+            (crate::i18n::n_("OpenAI-compatible server"), &settings.custom_url, key)
         }
         _ => return None,
     };
-    Some(Server { id, name, url: url.clone(), key })
+    Some(Server { name, url: url.clone(), key })
 }
 
 /// The usual address of a server on this machine; none for "custom". Ollama's
@@ -200,53 +191,6 @@ fn parse_models(body: &Value) -> Option<Vec<String>> {
 
 // ── Messages ──────────────────────────────────────────────────────────────────
 
-/// What a dropped file adds to the first message: text inline (cut), anything
-/// else by name only.
-fn file_note(name: &str, path: &str) -> String {
-    let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-    let binary = matches!(ext.as_str(), "pdf" | "jpg" | "jpeg" | "png" | "gif" | "webp");
-    // Read no more than the inline limit can use (4 bytes per character at most).
-    let text = if binary { None } else { read_prefix(path, MAX_INLINE_CHARS * 4) };
-    match text {
-        Some(text) if !text.is_empty() => {
-            let mut body: String = text.chars().take(MAX_INLINE_CHARS).collect();
-            if body.len() < text.len() {
-                body.push_str("\n[truncated]");
-            }
-            format!("File: {name}\nFile contents:\n{body}")
-        }
-        _ => format!("File: {name}"),
-    }
-}
-
-/// The first `limit` bytes of a file as UTF-8 text (a character cut in half at
-/// the end is dropped), or None for a file that is not text.
-fn read_prefix(path: &str, limit: usize) -> Option<String> {
-    use std::io::Read;
-    let mut bytes = Vec::new();
-    std::fs::File::open(path).ok()?.take(limit as u64).read_to_end(&mut bytes).ok()?;
-    match String::from_utf8(bytes) {
-        Ok(text) => Some(text),
-        Err(e) if e.utf8_error().error_len().is_none() => {
-            let valid = e.utf8_error().valid_up_to();
-            let mut bytes = e.into_bytes();
-            bytes.truncate(valid);
-            String::from_utf8(bytes).ok()
-        }
-        Err(_) => None,
-    }
-}
-
-fn user_text(first: bool, context: Option<&ChatContext>, query: &str) -> String {
-    match context.filter(|_| first) {
-        Some(ChatContext::File { name, path }) => format!("{}\n\n{query}", file_note(name, path)),
-        Some(ChatContext::Window { app_name, title, url }) => {
-            format!("{}\n\n{query}", chat::window_line(app_name, title, url.as_deref()))
-        }
-        None => query.to_string(),
-    }
-}
-
 fn request_body(model: &str, system: &str, history: &[Value], user: &Value) -> Value {
     let mut messages = vec![json!({ "role": "system", "content": system })];
     messages.extend(history.iter().cloned());
@@ -254,53 +198,12 @@ fn request_body(model: &str, system: &str, history: &[Value], user: &Value) -> V
     json!({ "model": model, "messages": messages, "stream": true, "max_tokens": MAX_TOKENS })
 }
 
-/// One chat turn with a model server; the island gets the streamed text as `chat-delta` events.
-pub async fn send(
-    app: &AppHandle,
-    chat: &Chat,
-    server: &Server,
-    model: &str,
-    query: String,
-    context: Option<ChatContext>,
-) -> Result<ChatReply, String> {
-    send_with(chat, server, model, query, context, |visible| {
-        let _ = app.emit_to(WINDOW_LABEL, "chat-delta", visible);
-    })
-    .await
-}
-
-/// The same turn, with the streamed text handed to `on_delta` instead of emitted as `chat-delta`.
-pub(crate) async fn send_with(
-    chat: &Chat,
-    server: &Server,
-    model: &str,
-    query: String,
-    context: Option<ChatContext>,
-    on_delta: impl FnMut(String),
-) -> Result<ChatReply, String> {
-    let base = base_url(server)?;
-    if model.is_empty() {
-        return Err(t("Pick a model above the chat box first."));
-    }
-    let turn = chat.begin(server.id);
-    let user = json!({ "role": "user", "content": user_text(turn.first, context.as_ref(), &query) });
-    let body = request_body(model, &chat::system_prompt(false), &turn.history, &user);
-
-    let answer = stream(&base, server.key.as_deref(), model, &body, on_delta).await?;
-    if answer.is_empty() {
-        return Err(t("No response text."));
-    }
-    let plain = chat::plain_question(turn.first, context.as_ref(), &query);
-    chat.commit(&turn, user, json!({ "role": "assistant", "content": answer }), &plain, &answer);
-    Ok(ChatReply { text: answer })
-}
-
 /// One tool-free answer for Ask: no Chat, no history, and the stream is
 /// swallowed (no `chat-delta` can reach the chat view).
 pub(crate) async fn ask_once(server: &Server, model: &str, system: &str, prompt: &str) -> Result<String, String> {
     let base = base_url(server)?;
     if model.is_empty() {
-        return Err(t("Pick a model above the chat box first."));
+        return Err(t("Pick a model in Settings → Chat first."));
     }
     let user = json!({ "role": "user", "content": prompt });
     let body = request_body(model, system, &[], &user);
@@ -372,7 +275,7 @@ async fn stream(
 
     let status = reply.status();
     if status.as_u16() == 404 {
-        return Err(tf("{model} isn't installed. Pick another model above the chat box.", &[("model", model)]));
+        return Err(tf("{model} isn't installed. Pick another model in Settings → Chat.", &[("model", model)]));
     }
     if !status.is_success() {
         let body = net::read_capped(reply, net::MAX_ERROR_BODY).await.unwrap_or_default();
@@ -426,14 +329,6 @@ mod tests {
     }
 
     #[test]
-    fn ask_body_has_no_tools_and_no_history() {
-        let body = request_body("llama", "system rules", &[], &json!({ "role": "user", "content": "sources and question" }));
-        assert!(body.get("tools").is_none());
-        assert_eq!(body["messages"].as_array().unwrap().len(), 2);
-        assert_eq!(body["messages"][0]["content"], json!("system rules"));
-    }
-
-    #[test]
     fn only_content_deltas_are_taken_from_the_event_stream() {
         let line = r#"data: {"choices":[{"delta":{"content":"Hel"}}]}"#;
         assert_eq!(parse_sse_line(line), Some(Ok("Hel".into())));
@@ -459,16 +354,6 @@ mod tests {
         assert_eq!(progressive_filter("<think>done</think>Visible <think>again"), "Visible");
         // A tag that is only half written is not a block yet.
         assert_eq!(progressive_filter("text <thi"), "text <thi");
-    }
-
-    #[test]
-    fn the_request_streams_with_system_history_and_the_new_turn() {
-        let history = vec![json!({"role":"user","content":"a"}), json!({"role":"assistant","content":"b"})];
-        let body = request_body("llama3.2", "sys", &history, &json!({"role":"user","content":"c"}));
-        assert_eq!(body["stream"], true);
-        assert_eq!(body["model"], "llama3.2");
-        assert_eq!(body["messages"].as_array().unwrap().len(), 4);
-        assert_eq!(body["messages"][0]["role"], "system");
     }
 
     #[test]
@@ -542,7 +427,7 @@ mod tests {
     fn stream_errors_say_what_happened() {
         let u = serve_once("404 Not Found", "Content-Length: 2\r\n", b"{}".to_vec());
         let err = block_on(stream(&url(&u), None, "unknown-model", &json!({}), |_| {})).unwrap_err();
-        assert_eq!(err, "unknown-model isn't installed. Pick another model above the chat box.");
+        assert_eq!(err, "unknown-model isn't installed. Pick another model in Settings → Chat.");
         let body = br#"{"error":{"message":"context too long"}}"#;
         let u = serve_once("400 Bad Request", &format!("Content-Length: {}\r\n", body.len()), body.to_vec());
         assert_eq!(block_on(stream(&url(&u), None, "m", &json!({}), |_| {})).unwrap_err(), "context too long");
@@ -558,31 +443,6 @@ mod tests {
     }
 
     #[test]
-    fn text_files_go_inline_cut_and_everything_else_by_name() {
-        let dir = std::env::temp_dir().join(format!("kanon-local-chat-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let txt = dir.join("notes.txt");
-        std::fs::write(&txt, "é".repeat(MAX_INLINE_CHARS + 500)).unwrap();
-        let note = file_note("notes.txt", txt.to_str().unwrap());
-        let body = note.strip_prefix("File: notes.txt\nFile contents:\n").expect("inline text");
-        let body = body.strip_suffix("\n[truncated]").expect("marked as cut");
-        assert_eq!(body.chars().count(), MAX_INLINE_CHARS);
-
-        let small = dir.join("small.md");
-        std::fs::write(&small, "# hi").unwrap();
-        assert_eq!(file_note("small.md", small.to_str().unwrap()), "File: small.md\nFile contents:\n# hi");
-
-        let png = dir.join("pic.png");
-        std::fs::write(&png, "not really a picture").unwrap();
-        assert_eq!(file_note("pic.png", png.to_str().unwrap()), "File: pic.png");
-        assert_eq!(file_note("gone.txt", "/no/such/file"), "File: gone.txt");
-        let bin = dir.join("blob.bin");
-        std::fs::write(&bin, [0xff, 0xfe, 0x00, 0x80]).unwrap();
-        assert_eq!(file_note("blob.bin", bin.to_str().unwrap()), "File: blob.bin");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
     fn the_custom_key_only_goes_to_the_address_it_was_entered_for() {
         let url = |u: &str| net::normalise_server_url(u).unwrap();
         let stored = serde_json::to_string(&BoundKey { url: "https://llm.example.com".into(), key: "sk-1".into() }).unwrap();
@@ -594,5 +454,13 @@ mod tests {
         let local = serde_json::to_string(&BoundKey { url: "http://127.0.0.1:8080".into(), key: "k".into() }).unwrap();
         assert_eq!(key_for(&local, &url("http://127.0.0.1:8080")).as_deref(), Some("k"));
         assert!(!may_carry_key(&url("http://192.168.1.20:8080")));
+    }
+
+    #[test]
+    fn ask_body_has_no_tools_and_no_history() {
+        let body = request_body("llama", "system rules", &[], &json!({ "role": "user", "content": "sources and question" }));
+        assert!(body.get("tools").is_none());
+        assert_eq!(body["messages"].as_array().unwrap().len(), 2);
+        assert_eq!(body["messages"][0]["content"], json!("system rules"));
     }
 }

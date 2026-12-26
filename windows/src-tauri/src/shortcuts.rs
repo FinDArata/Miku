@@ -6,8 +6,7 @@
 // where there is no such portal Settings lists `kanon --shortcut <id>` commands
 // to bind by hand. A press is handed to the island
 // as a `shortcut` event carrying the action id; the island does the rest, the
-// same way it handles the tray menu. The wardrobe is the exception: it goes out
-// as its own `open-wardrobe` event, which the wardrobe view listens to.
+// same way it handles the tray menu.
 //
 // Default keys. The Mac uses ⌃⌥ + a letter. On Windows Ctrl+Alt *is* AltGr on
 // most European layouts, so a global Ctrl+Alt+E would swallow every € typed on
@@ -16,11 +15,9 @@
 // Portuguese and Brazilian (ABNT2) layouts, which between them put a character
 // on E, Q, M, W, C and on every digit and most punctuation keys:
 //
-//   Ctrl+Alt+Space   open the chat           Ctrl+Alt+→ / ←  next / previous pill
-//   Ctrl+Alt+A       waiting permission      Ctrl+Alt+S      mute Mochi
-//   Ctrl+Alt+T       open the terminal       Ctrl+Alt+G      wardrobe
+//   Ctrl+Alt+A       waiting permission      Ctrl+Alt+→ / ←  next / previous pill
+//   Ctrl+Alt+T       open the terminal       Ctrl+Alt+S      mute Mochi
 //   Ctrl+Alt+D       Mochi to the desktop, or home again (the Mac's ⌃⌥D)
-//   Ctrl+Alt+K       search Miku's memory (the Mac's ⌃⌥M is AltGr+µ in German)
 //   Ctrl+Alt+N       open / close the island (off by default, as on the Mac)
 //
 // ⌃⌥[ and ⌃⌥] became the arrows (brackets are AltGr characters almost
@@ -48,31 +45,21 @@ pub struct ActionDef {
     pub id: &'static str,
     pub default_keys: &'static str,
     pub enabled_by_default: bool,
-    /// False for the Mac actions this version cannot do yet. Their ids and
-    /// defaults stay reserved so a later port lands on the same keys.
-    pub ported: bool,
 }
 
-const fn action(id: &'static str, keys: &'static str, on: bool, ported: bool) -> ActionDef {
-    ActionDef { id, default_keys: keys, enabled_by_default: on, ported }
+const fn action(id: &'static str, keys: &'static str, on: bool) -> ActionDef {
+    ActionDef { id, default_keys: keys, enabled_by_default: on }
 }
 
 /// Same order as `ShortcutAction.allCases`.
 pub const ACTIONS: &[ActionDef] = &[
-    action("toggleIsland", "Ctrl+Alt+N", false, true),
-    action("openChat", "Ctrl+Alt+Space", true, true),
-    action("goToAlert", "Ctrl+Alt+A", true, true),
-    action("jumpToTerminal", "Ctrl+Alt+T", true, true),
-    // Dragging Mochi onto a window is not in this version.
-    action("attachFrontWindow", "Ctrl+Alt+F", true, false),
-    action("nextPill", "Ctrl+Alt+Right", true, true),
-    action("prevPill", "Ctrl+Alt+Left", true, true),
-    action("muteToggle", "Ctrl+Alt+S", true, true),
-    action("desktopToggle", "Ctrl+Alt+D", true, true),
-    action("wardrobeToggle", "Ctrl+Alt+G", true, true),
-    // The command bar (views/memory.ts). Ctrl+Alt+M — the Mac's letter — is
-    // AltGr+µ on a German keyboard, so the checked layouts keep K free.
-    action("openMemory", "Ctrl+Alt+K", true, true),
+    action("toggleIsland", "Ctrl+Alt+N", false),
+    action("goToAlert", "Ctrl+Alt+A", true),
+    action("jumpToTerminal", "Ctrl+Alt+T", true),
+    action("nextPill", "Ctrl+Alt+Right", true),
+    action("prevPill", "Ctrl+Alt+Left", true),
+    action("muteToggle", "Ctrl+Alt+S", true),
+    action("desktopToggle", "Ctrl+Alt+D", true),
 ];
 
 pub fn find(id: &str) -> Option<&'static ActionDef> {
@@ -87,16 +74,12 @@ pub fn description(id: &str) -> &'static str {
     use crate::i18n::n_;
     match id {
         "toggleIsland" => n_("Open or close the island"),
-        "openChat" => n_("Open the chat"),
         "goToAlert" => n_("Go to the waiting permission or question"),
         "jumpToTerminal" => n_("Open the terminal"),
-        "attachFrontWindow" => n_("Attach the front window to the chat"),
         "nextPill" => n_("Next pill"),
         "prevPill" => n_("Previous pill"),
         "muteToggle" => n_("Mute or unmute Miku"),
         "desktopToggle" => n_("Send Miku to the desktop"),
-        "wardrobeToggle" => n_("Open the wardrobe"),
-        "openMemory" => n_("Search Miku's memory"),
         _ => "Miku",
     }
 }
@@ -146,8 +129,6 @@ pub enum Status {
     TypesCharacter,
     /// Global shortcuts can't be registered in this session (Wayland).
     Unsupported,
-    /// The action itself isn't in this version.
-    NotPorted,
     /// Wayland: handed to the desktop, which hasn't answered yet (it may be
     /// showing its own dialog).
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -276,9 +257,7 @@ pub fn plan(
         .map(|def| {
             let refuse = |status, typed| Err(ActionStatus { id: def.id, status, typed, trigger: None });
             let binding = effective(def, stored);
-            let outcome = if !def.ported {
-                refuse(Status::NotPorted, None)
-            } else if !binding.enabled || binding.keys.trim().is_empty() {
+            let outcome = if !binding.enabled || binding.keys.trim().is_empty() {
                 refuse(Status::Off, None)
             } else {
                 match parse(&binding.keys) {
@@ -299,11 +278,11 @@ pub fn plan(
         .collect()
 }
 
-/// `kanon --shortcut <id>` → the action id, when it names a ported one.
+/// `kanon --shortcut <id>` → the action id, when it names one.
 pub fn from_args(args: &[String]) -> Option<&'static str> {
     let at = args.iter().position(|a| a == "--shortcut")?;
     let def = find(args.get(at + 1)?)?;
-    def.ported.then_some(def.id)
+    Some(def.id)
 }
 
 // ── Registration ──────────────────────────────────────────────────────────────
@@ -327,11 +306,7 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
 /// Hands an action to the island.
 pub fn dispatch<R: Runtime>(app: &AppHandle<R>, action: &str) {
     crate::log::line(format!("shortcut {action}"));
-    if action == "wardrobeToggle" {
-        let _ = app.emit_to(WINDOW_LABEL, "open-wardrobe", ());
-    } else {
-        let _ = app.emit_to(WINDOW_LABEL, "shortcut", action.to_string());
-    }
+    let _ = app.emit_to(WINDOW_LABEL, "shortcut", action.to_string());
 }
 
 /// Unregisters everything Miku holds.
@@ -529,7 +504,7 @@ mod wayland {
     fn on_event<R: Runtime>(app: &AppHandle<R>, event: Event) {
         let Some(registry) = app.try_state::<Registry>() else { return };
         if let Event::Activated(id) = &event {
-            if let Some(def) = find(id).filter(|d| d.ported) {
+            if let Some(def) = find(id) {
                 dispatch(app, def.id);
             }
             return;
@@ -635,10 +610,10 @@ mod wayland {
         #[test]
         fn the_desktop_answer_marks_each_shortcut() {
             let mut r = report();
-            let answer = [bound("openChat", Some("Ctrl+Alt+Space")), bound("goToAlert", None)];
+            let answer = [bound("jumpToTerminal", Some("Ctrl+Alt+Space")), bound("goToAlert", None)];
             mark_bound(&mut r, Some(&answer));
-            assert_eq!(of(&r, "openChat").status, Status::Active);
-            assert_eq!(of(&r, "openChat").trigger.as_deref(), Some("Ctrl+Alt+Space"));
+            assert_eq!(of(&r, "jumpToTerminal").status, Status::Active);
+            assert_eq!(of(&r, "jumpToTerminal").trigger.as_deref(), Some("Ctrl+Alt+Space"));
             assert_eq!(of(&r, "goToAlert").status, Status::Active);
             assert_eq!(of(&r, "goToAlert").trigger, None);
             // Left out of the answer.
@@ -646,23 +621,22 @@ mod wayland {
             assert_eq!(of(&r, "desktopToggle").status, Status::Refused);
             // Never handed over: untouched.
             assert_eq!(of(&r, "toggleIsland").status, Status::Off);
-            assert_eq!(of(&r, "attachFrontWindow").status, Status::NotPorted);
         }
 
         #[test]
         fn an_answer_without_a_list_takes_them_all() {
             let mut r = report();
             mark_bound(&mut r, None);
-            assert!(r.iter().all(|s| matches!(s.status, Status::Active | Status::Off | Status::NotPorted)));
+            assert!(r.iter().all(|s| matches!(s.status, Status::Active | Status::Off)));
             assert_eq!(of(&r, "nextPill").status, Status::Active);
         }
 
         #[test]
         fn new_keys_from_the_desktop_replace_the_old_ones() {
             let mut r = report();
-            mark_bound(&mut r, Some(&[bound("openChat", Some("Ctrl+Alt+Space"))]));
-            mark_changed(&mut r, &[bound("openChat", Some("Meta+C")), bound("muteToggle", Some("Meta+M"))]);
-            assert_eq!(of(&r, "openChat").trigger.as_deref(), Some("Meta+C"));
+            mark_bound(&mut r, Some(&[bound("jumpToTerminal", Some("Ctrl+Alt+Space"))]));
+            mark_changed(&mut r, &[bound("jumpToTerminal", Some("Meta+C")), bound("muteToggle", Some("Meta+M"))]);
+            assert_eq!(of(&r, "jumpToTerminal").trigger.as_deref(), Some("Meta+C"));
             assert_eq!(of(&r, "muteToggle").status, Status::Active);
             assert_eq!(of(&r, "muteToggle").trigger.as_deref(), Some("Meta+M"));
             assert_eq!(of(&r, "toggleIsland").status, Status::Off);
@@ -671,13 +645,13 @@ mod wayland {
         #[test]
         fn a_failure_goes_back_to_unsupported() {
             let mut r = report();
-            mark_bound(&mut r, Some(&[bound("openChat", Some("Ctrl+Alt+Space"))]));
+            mark_bound(&mut r, Some(&[bound("jumpToTerminal", Some("Ctrl+Alt+Space"))]));
             mark_failed(&mut r);
             for s in &r {
                 assert!(matches!(s.status, Status::Unsupported | Status::Off | Status::NotPorted), "{}", s.id);
                 assert_eq!(s.trigger, None);
             }
-            assert_eq!(of(&r, "openChat").status, Status::Unsupported);
+            assert_eq!(of(&r, "jumpToTerminal").status, Status::Unsupported);
         }
 
         #[test]
@@ -693,9 +667,9 @@ mod wayland {
 mod tests {
     use super::*;
 
-    const MAC_IDS: [&str; 11] = [
-        "toggleIsland", "openChat", "goToAlert", "jumpToTerminal", "attachFrontWindow",
-        "nextPill", "prevPill", "muteToggle", "desktopToggle", "wardrobeToggle", "openMemory",
+    const MAC_IDS: [&str; 7] = [
+        "toggleIsland", "goToAlert", "jumpToTerminal",
+        "nextPill", "prevPill", "muteToggle", "desktopToggle",
     ];
 
     fn never(_: &Shortcut) -> Option<String> {
@@ -737,14 +711,10 @@ mod tests {
     }
 
     #[test]
-    fn the_action_not_ported_yet_is_reserved_not_registered() {
-        let plan = plan(&Bindings::new(), never);
-        for (def, outcome) in plan {
-            let reserved = def.id == "attachFrontWindow";
-            assert_eq!(def.ported, !reserved);
+    fn the_default_plan_registers_every_action_but_the_island_toggle() {
+        for (def, outcome) in plan(&Bindings::new(), never) {
             match outcome {
-                Ok(_) => assert!(def.ported && def.enabled_by_default, "{}", def.id),
-                Err(s) if reserved => assert_eq!(s.status, Status::NotPorted),
+                Ok(_) => assert!(def.enabled_by_default, "{}", def.id),
                 Err(s) => assert_eq!((def.id, s.status), ("toggleIsland", Status::Off)),
             }
         }
@@ -803,7 +773,7 @@ mod tests {
         // Same key, other modifiers: not a duplicate.
         stored.insert("jumpToTerminal".into(), Binding { keys: "Ctrl+Shift+A".into(), enabled: true });
         let plan = super::plan(&stored, never);
-        assert!(plan.iter().all(|(d, o)| o.is_ok() || !d.ported || d.id == "toggleIsland"));
+        assert!(plan.iter().all(|(d, o)| o.is_ok() || d.id == "toggleIsland"));
 
         // A disabled action doesn't hold its keys.
         stored.insert("goToAlert".into(), Binding { keys: "Ctrl+Alt+A".into(), enabled: false });
@@ -826,9 +796,9 @@ mod tests {
     #[test]
     fn stored_bindings_override_the_defaults_and_the_rest_fall_back() {
         let mut stored = Bindings::new();
-        stored.insert("openChat".into(), Binding { keys: "Ctrl+Shift+K".into(), enabled: true });
+        stored.insert("jumpToTerminal".into(), Binding { keys: "Ctrl+Shift+K".into(), enabled: true });
         stored.insert("muteToggle".into(), Binding { keys: String::new(), enabled: true });
-        let chat = effective(find("openChat").unwrap(), &stored);
+        let chat = effective(find("jumpToTerminal").unwrap(), &stored);
         assert_eq!(chat.keys, "Ctrl+Shift+K");
         let alert = effective(find("goToAlert").unwrap(), &stored);
         assert_eq!(alert, Binding { keys: "Ctrl+Alt+A".into(), enabled: true });
@@ -843,24 +813,24 @@ mod tests {
     #[test]
     fn bindings_round_trip_through_json() {
         let mut stored = Bindings::new();
-        stored.insert("openChat".into(), Binding { keys: "Ctrl+Alt+K".into(), enabled: false });
+        stored.insert("jumpToTerminal".into(), Binding { keys: "Ctrl+Alt+K".into(), enabled: false });
         let json = serde_json::to_string(&stored).unwrap();
-        assert_eq!(json, r#"{"openChat":{"keys":"Ctrl+Alt+K","enabled":false}}"#);
+        assert_eq!(json, r#"{"jumpToTerminal":{"keys":"Ctrl+Alt+K","enabled":false}}"#);
         assert_eq!(serde_json::from_str::<Bindings>(&json).unwrap(), stored);
         // A hand-edited entry without `enabled` stays on.
-        let partial: Bindings = serde_json::from_str(r#"{"openChat":{"keys":"Ctrl+Alt+K"}}"#).unwrap();
-        assert!(partial["openChat"].enabled);
+        let partial: Bindings = serde_json::from_str(r#"{"jumpToTerminal":{"keys":"Ctrl+Alt+K"}}"#).unwrap();
+        assert!(partial["jumpToTerminal"].enabled);
     }
 
     #[test]
     fn the_command_line_names_an_action() {
         let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(from_args(&args(&["miku", "--shortcut", "openChat"])), Some("openChat"));
-        assert_eq!(from_args(&args(&["miku", "--shortcut", "wardrobeToggle"])), Some("wardrobeToggle"));
+        assert_eq!(from_args(&args(&["miku", "--shortcut", "nextPill"])), Some("nextPill"));
+        // An action a later version took out does nothing.
+        assert_eq!(from_args(&args(&["miku", "--shortcut", "openChat"])), None);
         assert_eq!(from_args(&args(&["miku", "--shortcut"])), None);
         assert_eq!(from_args(&args(&["miku", "--shortcut", "rm -rf"])), None);
         assert_eq!(from_args(&args(&["miku", "--shortcut", "desktopToggle"])), Some("desktopToggle"));
-        assert_eq!(from_args(&args(&["miku", "--shortcut", "attachFrontWindow"])), None);
         assert_eq!(from_args(&args(&["miku"])), None);
     }
 }

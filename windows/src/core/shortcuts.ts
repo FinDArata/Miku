@@ -6,7 +6,7 @@
 // (the recorder in Settings), spots duplicates, and maps the keys pressed
 // inside the open island to what they do.
 //
-// Why Ctrl+Alt+Space / A / T / S / G / ← → rather than the Mac's letters: see
+// Why Ctrl+Alt+A / T / S / ← → rather than the Mac's letters: see
 // the top of src-tauri/src/shortcuts.rs. In short, Windows reads Ctrl+Alt as
 // AltGr, and AltGr+E, Q, M, W, C, the digits and most punctuation type a
 // character on at least one of the French, German, Spanish, Italian,
@@ -20,24 +20,18 @@ import { N_ } from "../i18n/i18n";
 
 export const SHORTCUT_TEXT = {
   toggleIsland: N_("Open or close the island"),
-  openChat: N_("Open the chat"),
   goToAlert: N_("Go to the waiting permission or question"),
   jumpToTerminal: N_("Open the terminal"),
-  attachFrontWindow: N_("Attach the front window to the chat"),
   nextPill: N_("Next pill"),
   prevPill: N_("Previous pill"),
   muteToggle: N_("Mute or unmute Miku"),
   desktopToggle: N_("Send Miku to the desktop"),
-  wardrobeToggle: N_("Open the wardrobe"),
-  openMemory: N_("Search Miku's memory"),
   island: {
     nextPrev: N_("Next or previous pill"),
     byNumber: N_("Go to pill 1 to 9"),
     navItems: N_("Navigate list items"),
     open: N_("Open selected item"),
     diff: N_("Open / close current diff"),
-    send: N_("Send the message"),
-    newChat: N_("Start a new chat"),
     settings: N_("Open Settings"),
     pin: N_("Keep the island open"),
     close: N_("Close the island"),
@@ -49,43 +43,31 @@ export const SHORTCUT_TEXT = {
 /** Mac `ShortcutAction` raw values. Stored in settings.json: never rename one. */
 export type ShortcutId =
   | "toggleIsland"
-  | "openChat"
   | "goToAlert"
   | "jumpToTerminal"
-  | "attachFrontWindow"
   | "nextPill"
   | "prevPill"
   | "muteToggle"
-  | "desktopToggle"
-  | "wardrobeToggle"
-  | "openMemory";
+  | "desktopToggle";
 
 export interface ShortcutDef {
   id: ShortcutId;
   defaultKeys: string;
   enabledByDefault: boolean;
-  /** False for the Mac actions this version can't do yet: reserved, never registered. */
-  ported: boolean;
 }
 
-const def = (id: ShortcutId, defaultKeys: string, enabledByDefault: boolean, ported: boolean): ShortcutDef =>
-  ({ id, defaultKeys, enabledByDefault, ported });
+const def = (id: ShortcutId, defaultKeys: string, enabledByDefault: boolean): ShortcutDef =>
+  ({ id, defaultKeys, enabledByDefault });
 
 /** Same order and defaults as ACTIONS in src-tauri/src/shortcuts.rs. */
 export const SHORTCUTS: readonly ShortcutDef[] = [
-  def("toggleIsland", "Ctrl+Alt+N", false, true),
-  def("openChat", "Ctrl+Alt+Space", true, true),
-  def("goToAlert", "Ctrl+Alt+A", true, true),
-  def("jumpToTerminal", "Ctrl+Alt+T", true, true),
-  def("attachFrontWindow", "Ctrl+Alt+F", true, false),
-  def("nextPill", "Ctrl+Alt+Right", true, true),
-  def("prevPill", "Ctrl+Alt+Left", true, true),
-  def("muteToggle", "Ctrl+Alt+S", true, true),
-  def("desktopToggle", "Ctrl+Alt+D", true, true),
-  def("wardrobeToggle", "Ctrl+Alt+G", true, true),
-  // The command bar. The Mac would say ⌃⌥M, but AltGr+M is µ on a German
-  // keyboard, so the checked layouts keep K free (see the top of shortcuts.rs).
-  def("openMemory", "Ctrl+Alt+K", true, true),
+  def("toggleIsland", "Ctrl+Alt+N", false),
+  def("goToAlert", "Ctrl+Alt+A", true),
+  def("jumpToTerminal", "Ctrl+Alt+T", true),
+  def("nextPill", "Ctrl+Alt+Right", true),
+  def("prevPill", "Ctrl+Alt+Left", true),
+  def("muteToggle", "Ctrl+Alt+S", true),
+  def("desktopToggle", "Ctrl+Alt+D", true),
 ];
 
 export interface Binding {
@@ -303,7 +285,7 @@ export function duplicates(entries: Iterable<[string, string]>): Set<string> {
 
 /** The (id, keys) pairs Miku would register with `stored`. */
 export function activeKeys(stored: Bindings | undefined): [string, string][] {
-  return SHORTCUTS.filter((d) => d.ported)
+  return SHORTCUTS
     .map((d) => [d.id, effective(d, stored)] as const)
     .filter(([, b]) => b.enabled && b.keys)
     .map(([id, b]) => [id, b.keys]);
@@ -364,8 +346,6 @@ export const ISLAND_SHORTCUTS: readonly { keys: string; description: string }[] 
   { keys: "Ctrl+↓ / Ctrl+↑", description: SHORTCUT_TEXT.island.navItems },
   { keys: "Ctrl+O", description: SHORTCUT_TEXT.island.open },
   { keys: "Ctrl+E", description: SHORTCUT_TEXT.island.diff },
-  { keys: "Ctrl+Enter", description: SHORTCUT_TEXT.island.send },
-  { keys: "Ctrl+K", description: SHORTCUT_TEXT.island.newChat },
   { keys: "Ctrl+,", description: SHORTCUT_TEXT.island.settings },
   { keys: "Ctrl+P", description: SHORTCUT_TEXT.island.pin },
   { keys: "Esc", description: SHORTCUT_TEXT.island.close },
@@ -380,7 +360,6 @@ export type IslandKeyAction =
   | { kind: "openSelection" }
   /** Ctrl+E: the latest edit's diff, or closes the one open (⌘E). */
   | { kind: "diff" }
-  | { kind: "newChat" }
   | { kind: "settings" }
   | { kind: "pin" };
 
@@ -405,7 +384,6 @@ export function islandKeyAction(
   const digit = /^Digit([1-9])$/.exec(e.code);
   if (digit) return { kind: "pill", number: Number(digit[1]) };
   const letter = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key([A-Z])$/.exec(e.code)?.[1].toLowerCase();
-  if (letter === "k") return ctx.view === "prompt" ? { kind: "newChat" } : null;
   if (letter === "p") return { kind: "pin" };
   if (letter === "o") return { kind: "openSelection" };
   // The diff lives in the overview's left card: ⌘E means something only there.

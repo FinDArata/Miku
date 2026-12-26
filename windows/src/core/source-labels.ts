@@ -1,4 +1,4 @@
-// Human labels for every memory source. Shared by the island's command bar and
+// Human labels for every memory source. Shared by the island and
 // the hub's Remember page so a badge reads the same everywhere.
 import type { MemorySource } from "./bridge";
 import { t } from "../i18n/i18n";

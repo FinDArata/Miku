@@ -24,6 +24,7 @@ class FakeElement {
     this.listeners = new Map();
     this.className = "";
     this.title = "";
+    this.value = "";
     this.dataset = {};
     this.scrollTop = 0;
     this.scrollHeight = 0;
@@ -116,6 +117,10 @@ class FakeElement {
   querySelector(selector) {
     const wanted = selector.split(".").filter(Boolean);
     return [...this.walk()].find((e) => wanted.every((c) => e.classList.contains(c))) ?? null;
+  }
+  querySelectorAll(selector) {
+    const wanted = selector.split(".").filter(Boolean);
+    return [...this.walk()].filter((e) => wanted.every((c) => e.classList.contains(c)));
   }
   scrollIntoView() {}
   focus() {}

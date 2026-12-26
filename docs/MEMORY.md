@@ -46,7 +46,7 @@ dedupes per `source_id`, so two chunks are one result.
 | `notices` | island | the last notices Miku showed | newest 100 |
 | `mail` | Rust | subject, sender, account, date, preview Miku read | 90 days |
 | `gmail` | Rust | sender, subject, date — **headers only** | 90 days |
-| `agent` | island | agent, project, prompt, final answer, to-dos, last steps; one document per agent turn (Hand-off, shipping in 0.2.1, writes one when it ends) | 90 days |
+| `agent` | island | agent, project, prompt, final answer, to-dos, last steps; one document per agent turn | 90 days |
 
 Rules:
 
@@ -58,11 +58,6 @@ Rules:
   than the envelope headers.
 - A `Stop` hook writes one agent document: prompt, answer, to-dos and the last
   steps. The raw transcript/log is never indexed.
-- A **Hand-off** run (0.2.1, `docs/HANDOFF.md`) writes one more agent document when it
-  ends: `source: "agent"`, `meta.kind: "handoff"`, with the agent, the project
-  folder, the prompt, the result (or the error) and the time. It is written by
-  the island through `memory_put`, so the source switch and the Clear barrier
-  apply; a cancelled run writes nothing and the log itself is never indexed.
 - Calendar, Google events and notices are pushed by the island with
   `memory_replace_source` at boot and two seconds after a change (a burst of
   edits is one write). Successive pushes replace the source atomically.
@@ -104,27 +99,13 @@ Rules:
   matched words. The page renders those markers as `<mark>`; the database
   never returns HTML.
 - `source` filters one source; `limit` is 1–50 (default 20).
-- Results are deduplicated per `source_id` and then grouped by source in the
-  command bar: notes, calendar, Google, mail, Gmail, notices, agents.
-
-## The command bar
-
-`Ctrl+Alt+K` (the Mac’s ⌃⌥M would be AltGr+µ on a German keyboard; K is free on
-the French, German, Spanish, Italian, Portuguese and Brazilian layouts the
-project checks). It opens as an island view, not a new window.
-
-- ↑/↓ walk the results, `Enter` opens the highlighted one, `Tab` / `Shift+Tab`
-  cycle the source filter, `Ctrl+Enter` asks Miku, `Esc` closes.
-- Opening a result: a note in the hub’s Notetaker (the id is left in
-  `miku.openNote` and the page opens it), the deck’s Calendar on the event’s
-  day, the deck’s Notif page, the hub’s Mail page (Gmail lands on General,
-  where its account lives), or the deck’s Agents page on the agent.
-- Empty, loading and error states are visible. The field takes the keyboard
-  only while the view is open, and it gives it back when the view closes.
+- Results are deduplicated per `source_id` and then grouped by source:
+  notes, calendar, Google, mail, Gmail, notices, agents.
 
 ## Ask Miku
 
-`Ctrl+Enter` in the command bar, or the **Ask Miku** button.
+A routine whose action asks Miku is what runs this (Miku window → Routines). The
+island has no question field of its own.
 
 1. The top **8** results are taken with the body behind each, then each body is
    shortened to about a page (1200 characters).
@@ -140,18 +121,17 @@ project checks). It opens as an island view, not a new window.
    WebSearch WebFetch`); OpenAI-compatible and local servers get a body with
    no tools. Cursor and Antigravity have no switch for every tool: they run in
    their read-only plan/ask mode, which is the best those CLIs offer.
-4. The answer is shown with clickable source cards underneath; those open like
-   any result.
+4. The answer comes back with the memories it was built from.
 
 No provider configured (no key, no local server, no installed terminal tool):
-the search results stay on screen with a line pointing to Settings → Chat. A
+the routine says so and nothing is sent. A
 subscription switched on but not installed counts as no provider. A provider
-error: the error and the results. No hits: Miku says it could not find it and
+error: the error. No hits: Miku says it could not find it and
 no provider is called.
 
 Nothing goes over the network while idle. Ask is the only thing here that
-sends anything, and only when the button (or `Ctrl+Enter`) is pressed — the
-eight sources it shows, each shortened to about a page (1200 characters).
+sends anything, and only when such a routine runs — the
+eight sources it found, each shortened to about a page (1200 characters).
 
 ## Rebuild, clear, stats
 

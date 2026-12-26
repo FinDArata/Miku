@@ -41,7 +41,7 @@ test("English is the key itself, other languages come from either table", () => 
   assert.equal(t("Allow"), "Allow");
   inLanguage("fr", () => {
     assert.equal(t("Allow"), "Autoriser"); // the Mac's catalog
-    assert.equal(t("Open the chat"), "Ouvrir le chat"); // extra.json
+    assert.equal(t("Needs your answer"), "Attend votre réponse"); // extra.json
   });
   inLanguage("zh-Hans", () => assert.equal(t("Cancel"), "取消"));
 });
@@ -126,7 +126,7 @@ test("German translates both tables, fills placeholders and falls back to Englis
   inLanguage("de", () => {
     assert.equal(t("Allow"), "Zulassen");
     assert.equal(t("Deny"), "Ablehnen");
-    assert.equal(t("Open the chat"), "Chat öffnen");
+    assert.equal(t("Needs your answer"), "Braucht deine Antwort");
     assert.equal(t("Uploading {name}", { name: "Grüße.pdf" }), "Grüße.pdf wird hochgeladen");
     assert.equal(t("API error {code}", { code: 401 }), "API-Fehler 401");
     assert.equal(t("A string nobody translated"), "A string nobody translated");
@@ -205,7 +205,7 @@ test("Turkish translates both tables, interpolates and falls back to English", (
   inLanguage("tr", () => {
     assert.equal(t("Allow"), "İzin ver");
     assert.equal(t("Deny"), "Reddet");
-    assert.equal(t("Open the chat"), "Sohbeti aç");
+    assert.equal(t("Needs your answer"), "Yanıtınız gerekiyor");
     assert.equal(t("Uploading {name}", { name: "öğrenci.pdf" }), "öğrenci.pdf yükleniyor");
     assert.equal(t("Some brand new sentence."), "Some brand new sentence.");
     assert.equal(t("Hello {name}", { name: "Mochi" }), "Hello Mochi");
@@ -238,7 +238,7 @@ test("Korean translates both tables, interpolates and falls back to English", ()
   inLanguage("ko", () => {
     assert.equal(t("Allow"), "허용");
     assert.equal(t("Deny"), "거부");
-    assert.equal(t("Open the chat"), "채팅 열기");
+    assert.equal(t("Needs your answer"), "답변이 필요합니다");
     assert.equal(t("Uploading {name}", { name: "보고서.pdf" }), "보고서.pdf 업로드 중");
     assert.equal(t("API error {code}", { code: 401 }), "API 오류 401");
     assert.equal(t("Some brand new sentence."), "Some brand new sentence.");
@@ -270,7 +270,7 @@ test("Japanese translates both tables, interpolates and falls back to English", 
   inLanguage("ja", () => {
     assert.equal(t("Allow"), "許可");
     assert.equal(t("Deny"), "拒否");
-    assert.equal(t("Open the chat"), "チャットを開く");
+    assert.equal(t("Needs your answer"), "回答を待っています");
     assert.equal(t("API error {code}", { code: 401 }), "API エラー 401");
     assert.equal(t("Some brand new sentence."), "Some brand new sentence.");
     assert.equal(isRtl(), false);
@@ -434,7 +434,7 @@ test("lookup() answers from the merged tables", () => {
 // recap that is exactly a translated string, and is not
 // the argument of t() / tl() / tn() / N_(), is English that would stay English.
 
-const CHECKED = ["src/views", "src/settings", "src/island", "src/recap", "src/hub", "src/mochi/wardrobe.ts", "src/main.ts"];
+const CHECKED = ["src/views", "src/settings", "src/island", "src/hub", "src/mochi/wardrobe.ts", "src/main.ts"];
 /** Literals that are a translated word but are values in the code, not text on screen. */
 const NOT_TEXT = new Set([
   "file", // the kind of a chat context: { kind: "file" }

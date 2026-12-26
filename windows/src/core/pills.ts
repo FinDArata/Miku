@@ -17,7 +17,7 @@ export type PillCategory = "workspace" | "agent" | "ai" | "service";
 export const PILL_CATEGORIES: { id: PillCategory; title: string }[] = [
   { id: "workspace", title: N_("Where you code") },
   { id: "agent", title: N_("Agents") },
-  { id: "ai", title: N_("AI for the chat") },
+  { id: "ai", title: N_("AI for Miku") },
   { id: "service", title: N_("Services") },
 ];
 

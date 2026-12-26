@@ -482,49 +482,58 @@ test("preferences default to on, and a stored false is respected", () => {
 
 // ── Opening and closing by itself ─────────────────────────────────────────────
 
-const auto = (o) => autoAction({ enabled: true, up: false, waiting: false, playing: false, hasSong: false, ...o });
+const auto = (o) => autoAction({ enabled: true, up: false, waiting: null, playing: false, hasTrack: true, hasSong: true, words: "found", ...o });
 
 test("a pause keeps the card ten seconds, so a skip back is not a stop", () => {
   assert.equal(HIDE_AFTER_PAUSE_MS, 10_000);
 });
 
-test("a song starting opens the card, and a song already playing changes nothing", () => {
-  assert.equal(auto({ playing: true, hasSong: true }), "show");
-  assert.equal(auto({ playing: true, hasSong: true, up: true }), "stay");
+test("a playing song with words opens the card, and one already up changes nothing", () => {
+  assert.equal(auto({ playing: true }), "show");
+  assert.equal(auto({ playing: true, up: true }), "stay");
 });
 
 test("a pause waits once, then the caller hides it", () => {
-  assert.equal(auto({ playing: false, hasSong: true, up: true }), "wait");
+  assert.equal(auto({ up: true }), "wait");
   // Already counting: a second event must not restart the grace period.
-  assert.equal(auto({ playing: false, hasSong: true, up: true, waiting: true }), "stay");
+  assert.equal(auto({ up: true, waiting: "pause" }), "stay");
   // Hidden already, nothing to wait for.
-  assert.equal(auto({ playing: false, hasSong: true, up: false }), "stay");
+  assert.equal(auto({}), "stay");
 });
 
-test("nothing loaded hides at once, without a grace period", () => {
-  assert.equal(auto({ up: true }), "hide");
-  assert.equal(auto({ up: false }), "stay");
+test("a song with no words has no card", () => {
+  assert.equal(auto({ playing: true, words: "none" }), "stay");
+  assert.equal(auto({ playing: true, words: "none", up: true }), "hide");
+  assert.equal(auto({ words: "none", up: true }), "hide");
 });
 
-test("a video never opens the card, and never closes one the user detached", () => {
-  // A YouTube video or Short: something is loaded, but it is not a song. It
-  // must not take away a card the user asked for by detaching it.
-  const video = { playing: true, hasTrack: true, hasSong: false };
-  assert.equal(auto({ ...video, up: true, waiting: false }), "stay");
-  // Nor does it open one of its own.
-  assert.equal(auto({ ...video, up: false }), "stay");
-  // Paused on a video: still nothing to hide.
-  assert.equal(auto({ ...video, playing: false, up: true }), "stay");
+test("while the next song loads the card neither opens nor closes", () => {
+  assert.equal(auto({ playing: true, words: "loading" }), "stay");
+  assert.equal(auto({ playing: true, words: "loading", up: true }), "stay");
 });
 
-test("a stop is still a stop, even with the card up", () => {
-  // Nothing loaded at all: the player closed, or released the session.
+test("a playing video closes an open card and never opens one", () => {
+  const video = { playing: true, hasSong: false };
+  assert.equal(auto({ ...video, up: true }), "hide");
+  assert.equal(auto(video), "stay");
+});
+
+test("a paused non-song taking the session gets the short hold, once", () => {
+  assert.equal(auto({ hasSong: false, up: true }), "hold");
+  assert.equal(auto({ hasSong: false, up: true, waiting: "pause" }), "hold");
+  assert.equal(auto({ hasSong: false, up: true, waiting: "takeover" }), "stay");
+  assert.equal(auto({ hasSong: false }), "stay");
+  // The song handed back paused is a pause of it again.
+  assert.equal(auto({ up: true, waiting: "takeover" }), "wait");
+});
+
+test("a stop or an advert closes the card at once", () => {
   assert.equal(auto({ up: true, hasTrack: false, hasSong: false }), "hide");
 });
 
 test("the switch in Settings is the master: off, nothing happens on its own", () => {
-  assert.equal(auto({ enabled: false, playing: true, hasSong: true }), "stay");
-  assert.equal(auto({ enabled: false, up: true }), "stay");
+  assert.equal(auto({ enabled: false, playing: true }), "stay");
+  assert.equal(auto({ enabled: false, up: true, hasSong: false }), "stay");
 });
 
 // ── Holding the words while a video owns the session ─────────────────────────

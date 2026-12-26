@@ -254,7 +254,7 @@ mod tests {
         // From the Mac's catalog.
         assert_eq!(t("Allow"), "Autoriser");
         // From extra.json.
-        assert_eq!(t("Open the chat"), "Ouvrir le chat");
+        assert_eq!(t("Needs your answer"), "Attend votre réponse");
         assert_eq!(t("A string nobody translated"), "A string nobody translated");
         assert_eq!(tf("Open {name}", &[("name", "Vercel")]), "Ouvrir Vercel");
         set_for_test("en");
@@ -298,7 +298,7 @@ mod tests {
         set_for_test("de");
         assert_eq!(t("Allow"), "Zulassen");
         assert_eq!(t("Deny"), "Ablehnen");
-        assert_eq!(t("Open the chat"), "Chat öffnen");
+        assert_eq!(t("Needs your answer"), "Braucht deine Antwort");
         assert_eq!(tf("Uploading {name}", &[("name", "Grüße.pdf")]), "Grüße.pdf wird hochgeladen");
         assert_eq!(t("A string nobody translated"), "A string nobody translated");
         for count in [0, 1, 2, 21] {
@@ -322,7 +322,7 @@ mod tests {
         set_for_test("tr");
         assert_eq!(t("Allow"), "İzin ver");
         assert_eq!(t("Deny"), "Reddet");
-        assert_eq!(t("Open the chat"), "Sohbeti aç");
+        assert_eq!(t("Needs your answer"), "Yanıtınız gerekiyor");
         assert_eq!(tf("Uploading {name}", &[("name", "öğrenci.pdf")]), "öğrenci.pdf yükleniyor");
         assert_eq!(t("A string nobody translated"), "A string nobody translated");
         for n in [0, 1, 2, 21] {

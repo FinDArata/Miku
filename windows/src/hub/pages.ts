@@ -2,7 +2,6 @@
 // from the island's settings).
 
 import type { FlowPageRenderer, PageId } from "./shell";
-import { homePage } from "./pages/home";
 import { wardrobePage } from "./pages/wardrobe";
 import { dictationPage } from "./pages/dictation";
 import { notesPage } from "./pages/notes";
@@ -10,12 +9,11 @@ import { rememberPage } from "./pages/remember";
 import { routinesPage } from "./pages/routines";
 import { wordsPage } from "./pages/words";
 import { stylesPage } from "./pages/styles";
-import { settingsViewPage } from "./pages/flowsettings";
+import { insightsBlock } from "./pages/insights";
 import { voicePage } from "./pages/voice";
-import { mailBannedPage, mailOverviewPage, mailRulesPage, mailVIPPage } from "./pages/mail";
+import { mailPage } from "./pages/mail";
 
 export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
-  home: homePage,
   wardrobe: wardrobePage,
   dictation: dictationPage,
   notes: notesPage,
@@ -23,10 +21,7 @@ export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
   routines: routinesPage,
   words: wordsPage,
   styles: stylesPage,
-  settingsView: settingsViewPage,
+  insights: (page) => insightsBlock(page),
   voice: voicePage,
-  mailOverview: mailOverviewPage,
-  mailRules: mailRulesPage,
-  mailBanned: mailBannedPage,
-  mailVIP: mailVIPPage,
+  mail: mailPage,
 };

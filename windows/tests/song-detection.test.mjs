@@ -72,15 +72,17 @@ test("browser music evidence accepts official uploads and artist-title tracks", 
     "Adele - Hello official audio",
     "Adele - Hello [lyrics]",
     "Adele - Hello (M/V)",
-    "Adele - Hello Topic",
-    "Adele - Hello single",
   ]) {
     assert.equal(songVerdict(track({ source: "chrome.exe", title, album: "" })), "music-evidence", title);
     assert.equal(looksLikeSong(track({ source: "chrome.exe", title, album: "" })), true, title);
   }
   assert.equal(songVerdict(track({ source: "chrome.exe", title: "Adele - Hello", album: "25" })), "music-evidence");
   assert.equal(songVerdict(track({ source: "chrome.exe", title: "Adele - Hello", duration: 12 * 60, album: "" })), "browser-length");
-  // Whole words only: "mv" inside another word, "audio" inside "audiobook" are not music.
+  // Bare "audio", "single" and "topic" turn up in ordinary videos' titles.
+  for (const title of ["How to fix audio lag", "Living single in Tokyo", "Today's topic"]) {
+    assert.equal(songVerdict(track({ source: "chrome.exe", title, album: "" })), "browser-length", title);
+  }
+  // Whole words only: "mv" inside another word is not music.
   assert.equal(songVerdict(track({ source: "chrome.exe", title: "Improving my LMVO setup", album: "", duration: 200 })), "browser-length");
   // A channel that only posts music says so by its name.
   assert.equal(songVerdict(track({ source: "chrome.exe", title: "Hello", artist: "Adele - Topic", album: "" })), "music-evidence");

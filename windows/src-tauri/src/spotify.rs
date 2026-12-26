@@ -444,12 +444,14 @@ fn emit_state(app: &AppHandle, state: &PlayerState) {
     use tauri::Emitter;
     let _ = app.emit_to(crate::island::WINDOW_LABEL, STATE_EVENT, state);
     let _ = app.emit_to(crate::lyrics::WINDOW_LABEL, STATE_EVENT, state);
+    let _ = app.emit_to(crate::finder::WINDOW_LABEL, STATE_EVENT, state);
 }
 
 fn emit_artwork(app: &AppHandle, art: Artwork) {
     use tauri::Emitter;
     let _ = app.emit_to(crate::island::WINDOW_LABEL, ARTWORK_EVENT, art.clone());
-    let _ = app.emit_to(crate::lyrics::WINDOW_LABEL, ARTWORK_EVENT, art);
+    let _ = app.emit_to(crate::lyrics::WINDOW_LABEL, ARTWORK_EVENT, art.clone());
+    let _ = app.emit_to(crate::finder::WINDOW_LABEL, ARTWORK_EVENT, art);
 }
 
 // ── Commands ──────────────────────────────────────────────────────────────────

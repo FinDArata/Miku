@@ -8,7 +8,6 @@
 
 import { isBusy, type UpdateStatus } from "../core/update";
 import type { BotStateName } from "../core/layout";
-import { mergedSeconds, type RecapHistory } from "../recap/summary";
 
 /** The icons an entry may use (the same names as the Mac's). */
 export const ICON_NAMES = [
@@ -78,8 +77,8 @@ export interface LaunchFacts {
   lastSeen: string | null;
   /**
    * Signs that Miku ran here before, for installs from before this card
-   * (0.5.1 stored no version): the update question answered, agent sessions
-   * or decisions in the recap, dictations, notes.
+   * (0.5.1 stored no version): the update question answered, a coding history
+   * from before it stopped being recorded, dictations, notes.
    */
   usedBefore: boolean;
   /** whats-new.json has an entry for `current`. */
@@ -105,53 +104,16 @@ export function decideOnLaunch(f: LaunchFacts): LaunchDecision {
   return { show: cmp > 0 && f.hasEntry, record: true };
 }
 
-// ── "Your Miku so far" ──────────────────────────────────────────────────────
-
-export type StatKind = "agentSessions" | "agentTime" | "linesAdded" | "approvals" | "words" | "saved" | "calls";
-
-export interface Stat {
-  kind: StatKind;
-  /** A count, or minutes for agentTime and saved. */
-  value: number;
-}
-
-export interface StatsInput {
-  history: RecapHistory | null | undefined;
-  /** Flow's totals over everything kept. */
-  flow: { words: number; minutesSaved: number; dictations: number } | null | undefined;
-  /** Calls the Notetaker transcribed. */
-  calls: number;
-}
-
-const whole = (n: unknown) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
-
-/** Every number the island kept, in the card's order; zeros are left out. */
-export function soFar(input: StatsInput): Stat[] {
-  const turns = input.history?.turns ?? [];
-  const decisions = input.history?.decisions ?? [];
-  const answered = decisions.filter((d) => d.decision === "allow" || d.decision === "always" || d.decision === "deny");
-  const all: Stat[] = [
-    { kind: "agentSessions", value: turns.length },
-    { kind: "agentTime", value: whole(mergedSeconds(turns) / 60) },
-    { kind: "linesAdded", value: turns.reduce((n, t) => n + whole(t.linesAdded), 0) },
-    { kind: "approvals", value: answered.length },
-    { kind: "words", value: whole(input.flow?.words) },
-    { kind: "saved", value: whole(input.flow?.minutesSaved) },
-    { kind: "calls", value: whole(input.calls) },
-  ];
-  return all.filter((s) => s.value > 0);
-}
-
 /** Whether anything shows Miku ran here before (see LaunchFacts.usedBefore). */
 export function usedBefore(facts: {
   consent: boolean | null;
-  history: RecapHistory | null | undefined;
+  /** recap.rs found turns or decisions in the old history file. */
+  history: boolean | null | undefined;
   dictations: number;
   notes: number;
 }): boolean {
   return facts.consent != null
-    || (facts.history?.turns.length ?? 0) > 0
-    || (facts.history?.decisions.length ?? 0) > 0
+    || facts.history === true
     || facts.dictations > 0
     || facts.notes > 0;
 }

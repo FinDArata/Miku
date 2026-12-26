@@ -21,7 +21,7 @@ const entry = (synced, at) => ({ synced, plain: null, at });
 // with nobody named as its singer, kept beside an honest one. "(186) YouTube" is
 // the document title of a tab with a hundred notifications waiting.
 const RAP = "[00:02] (Yeah) coupe got no roof (coupe), coupe got no roof";
-const KEY = "miku.lyrics.cache.v4";
+const KEY = "miku.lyrics.cache.v5";
 // An older build's store: nothing in it is trusted, whatever its key looks like.
 items.set("miku.lyrics.cache.v3", JSON.stringify({ "somebody|some song|200": entry(RAP, 1) }));
 items.set(
@@ -95,4 +95,25 @@ test("an exact match needs no record to vouch for it", async (t) => {
   t.mock.method(Bridge, "lyricsFetch", async () => ({ synced: "[00:12] words", plain: null, exact: true }));
   const song = await fetchSong({ artist: "", title: "Nuvole Bianche", album: "", duration: 240 });
   assert.equal(song.timed.length, 1);
+});
+
+test("an ordinary browser video needs title, singer and length to match", async (t) => {
+  let record;
+  t.mock.method(Bridge, "lyricsFetch", async () => ({ synced: "[00:12] words", plain: null, exact: false, record }));
+  const video = (title) => ({ artist: "Daily Channel", title, album: "", duration: 200, source: "chrome.exe", id: "x" });
+  // A similar name only: another singer's song, however close the length.
+  record = { trackName: "Morning", artistName: "Some Band", duration: 200 };
+  assert.deepEqual(await fetchSong(video("My Morning routine")), { timed: [], plain: [] });
+  // The singer is named but the length is another cut's.
+  record = { trackName: "Morning", artistName: "Some Band", duration: 260 };
+  assert.deepEqual(await fetchSong(video("Some Band - Morning")), { timed: [], plain: [] });
+  // The right singer, another song.
+  record = { trackName: "Evening", artistName: "Some Band", duration: 200 };
+  assert.deepEqual(await fetchSong(video("Some Band - Noon")), { timed: [], plain: [] });
+  record = { trackName: "Dawn (Remastered)", artistName: "Some Band feat. Guest", duration: 201 };
+  assert.equal((await fetchSong(video("Some Band - Dawn"))).timed.length, 1);
+  record = { trackName: "夜明け", artistName: "バンド", duration: 200 };
+  assert.equal((await fetchSong(video("バンド「夜明け」"))).timed.length, 1);
+  record = { trackName: "Dusk", artistName: "Some Band", duration: 200 };
+  assert.equal((await fetchSong({ ...video("Dusk"), artist: "SomeBandOfficial" })).timed.length, 1);
 });

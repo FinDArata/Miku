@@ -3,9 +3,10 @@
 // `npm run dev` alone.
 
 import { invoke } from "@tauri-apps/api/core";
-import { emitTo, listen } from "@tauri-apps/api/event";
+import { emit, emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type { Settings } from "./state";
+import type { Found } from "../finder/model";
 import type { GcalEntry } from "./gcal";
 import type { GmailSnapshot } from "./gmail";
 /** A window the dock shows (dock.rs): the page treats `hwnd` as opaque. */
@@ -16,7 +17,6 @@ export interface DockWindow {
   icon: string | null;
   minimized: boolean;
 }
-import type { RecapHistory, RecapPrefs } from "../recap/summary";
 import type { SpotifyState } from "./spotify";
 import type { UpdateStatus } from "./update";
 import type { WaIslandView, WaSettingsView, WaTestResult } from "./whatsapp";
@@ -124,30 +124,6 @@ export interface EmbedReport {
   pending: number;
   total: number;
   model: string;
-  error: string | null;
-}
-
-/** handoff.rs: one agent a hand-off can run. */
-export interface HandoffAgentInfo {
-  id: string;
-  name: string;
-  installed: boolean;
-  /** The executable Rust found, or null. */
-  exe: string | null;
-}
-
-/** handoff.rs: one run, as the page shows it. */
-export interface HandoffSessionInfo {
-  id: string;
-  agent: string;
-  agentName: string;
-  project: string;
-  title: string;
-  prompt: string;
-  status: "queued" | "running" | "finished" | "error" | "cancelled";
-  startedAt: number;
-  endedAt: number | null;
-  result: string | null;
   error: string | null;
 }
 
@@ -267,9 +243,6 @@ export const Bridge = {
    */
   emitSkinPreview: (variant: string | null) => call<void>("emit_skin_preview", { variant }),
 
-  // ── Miku window's character stage (src-tauri/src/stage.rs) ────────────────
-  /** What the agents are up to, as the stage's four states name them. */
-  hubStageState: () => call<string>("hub_stage_state"),
 
   /** Writes to %LOCALAPPDATA%\Miku\miku.log, next to the Rust lines. */
   log: (message: string) => call<void>("log_line", { message }),
@@ -323,14 +296,7 @@ export const Bridge = {
   approvalDecline: (requestId: string) => call<void>("approval_decline", { requestId }),
 
   // ── Chat, files, secrets ──────────────────────────────────────────────────
-  /** One chat turn. The API key and any file bytes never leave Rust. */
-  chatSend: (query: string, context: ChatContext | null, mail = false) =>
-    callOrThrow<{ text: string }>("chat_send", { query, context, mail }),
-  chatReset: () => call<void>("chat_reset"),
-  /**
-   * The models a provider offers, for the picker in the chat view. Rust asks
-   * the provider only when it has a key (or a server address).
-   */
+  /** The models a provider offers, asked only when Settings shows its list. */
   chatModels: (provider: string) => callOrThrow<ModelInfo[]>("chat_models", { provider }),
   claudeApiModels: () => callOrThrow<ModelInfo[]>("claude_api_models"),
   /** Settings → Local models → Connect: does the server answer, and with which models? */
@@ -388,19 +354,8 @@ export const Bridge = {
   /** Lets go of every global shortcut while Settings records a new one. */
   shortcutsSuspend: (suspended: boolean) => call<void>("shortcuts_suspend", { suspended }),
 
-  // ── Weekly recap ──────────────────────────────────────────────────────────
-  /** Turns and decisions from `since` (Unix seconds) on, plus the recap prefs. */
-  recapHistory: (since: number) => call<RecapHistory>("recap_history", { since: Math.floor(since) }),
-  recapPrefs: () => call<RecapPrefs>("recap_prefs"),
-  recapSetEnabled: (enabled: boolean) => call<void>("recap_set_enabled", { enabled }),
-  recapSetHideProjects: (hide: boolean) => call<void>("recap_set_hide_projects", { hide }),
-  /** `week` is the Monday (YYYY-MM-DD) the recap opened on its own for. */
-  recapMarkShown: (week: string) => call<void>("recap_mark_shown", { week }),
-  recapClear: () => call<void>("recap_clear"),
-  /** Writes the PNG (a data URL) into Pictures or Downloads; returns its path. */
-  recapSavePng: (data: string, week: string) => callOrThrow<string>("recap_save_png", { data, week }),
-  /** Opens the folder of the image saved last. */
-  recapRevealSaved: () => call<void>("recap_reveal_saved"),
+  /** Whether the coding history an earlier Miku recorded holds anything. */
+  recapUsed: () => call<boolean>("recap_used"),
 
   // ── Mochi on the desktop (src-tauri/src/desktop.rs) ───────────────────────
   desktopInfo: () => call<DesktopInfo>("desktop_mochi_info"),
@@ -454,7 +409,7 @@ export const Bridge = {
   /** Resizes the overlay's window, keeping its top-left corner. */
   lyricsResize: (width: number, height: number) => call<void>("lyrics_resize", { width, height }),
   /** Resizes the window for a moment (the right-click menu), saving nothing. */
-  lyricsWindowSize: (width: number, height: number) => call<void>("lyrics_window_size", { width, height }),
+  lyricsWindowSize: (width: number, height: number, menu = false) => call<void>("lyrics_window_size", { width, height, menu }),
   /** Changes only the card's look, from its own right-click menu. Anything left
    *  null keeps its value. */
   lyricsSetLook: (look: {
@@ -483,6 +438,16 @@ export const Bridge = {
   widgetWeather: (city: string) => call<WeatherNow | null>("widget_weather", { city }),
   lyricsFetch: (artist: string, title: string, album: string, duration: number) =>
     call<LyricsAnswer | null>("lyrics_fetch", { artist, title, album, duration }),
+
+  // ── Change lyrics (src-tauri/src/finder.rs) ───────────────────────────────
+  finderOpen: () => call<void>("finder_open"),
+  finderClose: () => call<void>("finder_close"),
+  finderVisible: () => call<boolean>("finder_visible"),
+  /** Throws when the service cannot be reached. */
+  lyricsSearch: (query: string, duration: number) => callOrThrow<Found[]>("lyrics_search", { query, duration }),
+  /** A data URL, or null: no such cover, covers off, or Apple said wait. */
+  lyricsCover: (artist: string, album: string, title: string) =>
+    call<string | null>("lyrics_cover", { artist, album, title }),
 
   // ── WhatsApp (src-tauri/src/whatsapp) ─────────────────────────────────────
   /** The island's copy, asked once at start (then the "whatsapp" event). Island only. */
@@ -568,24 +533,6 @@ export const Bridge = {
   /** Fires the routines that listen for `event` ("agent-done"). */
   routineEvent: (event: string) => call<number>("routine_event", { event }),
 
-  // ── Hand-off (src-tauri/src/handoff.rs + core/handoff.ts) ──────────────────
-  /** The agents a hand-off can run; Claude Code for now, with its path when installed. */
-  handoffAgents: () => call<HandoffAgentInfo[]>("handoff_agents"),
-  /** The project folders of the last hand-offs, newest first. */
-  handoffRecents: () => call<string[]>("handoff_recents"),
-  /** Every session, newest first. */
-  handoffSessions: () => callOrThrow<HandoffSessionInfo[]>("handoff_sessions"),
-  /** Queues a run and returns it as queued. Nothing is approved by this call. */
-  handoffStart: (project: string, prompt: string) =>
-    callOrThrow<HandoffSessionInfo>("handoff_start", { project, prompt }),
-  /** A queued run never starts; a running one loses its whole process tree. */
-  handoffCancel: (id: string) => callOrThrow<void>("handoff_cancel", { id }),
-  /** `what` is "log" or "folder": shows it in the file manager. */
-  handoffReveal: (id: string, what: "log" | "folder") => call<void>("handoff_reveal", { id, what }),
-  /** Copies a finished run's answer to the clipboard. */
-  handoffCopyResult: (id: string) => call<boolean>("handoff_copy_result", { id }),
-  /** The hub's Notetaker hands a note over: the island opens its sheet. */
-  handoffFrom: (context: Record<string, unknown>) => call<void>("handoff_from", { context }),
   /** The Notetaker's open to-dos, for the Today page. */
   notesOpenTodos: () => call<NoteTodoInfo[]>("notes_open_todos"),
   /** Ticks one of those to-dos (the Notetaker keeps the list). */
@@ -618,6 +565,16 @@ export interface DesktopInfo {
   mode: DesktopMode;
   /** He was on the desktop when the app last quit. */
   onDesktop: boolean;
+}
+
+/** An event for every window. Never throws. */
+export async function emitToAll(event: string, payload?: unknown) {
+  if (!IS_TAURI) return;
+  try {
+    await emit(event, payload);
+  } catch (err) {
+    console.error(`[miku] emit ${event} failed`, err);
+  }
 }
 
 /** An event for one window only (island ⇄ desktop Mochi). Never throws. */

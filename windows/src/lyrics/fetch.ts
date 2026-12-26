@@ -8,20 +8,22 @@
 
 import { Bridge, type LyricsAnswer } from "../core/bridge";
 import { cacheKey, readSong, type Song } from "./lrc";
-import { siteName } from "./song";
+import { siteName, songVerdict } from "./song";
 
+// v5: an ordinary browser video used to keep the words of any record with a
+// similar name, so what was kept before is asked again under the stricter check.
 // v4: a video's title carries the game's album after a pipe — "Maria-n : Call my
 // name, Again | GODDESS OF VICTORY: NIKKE OST" — and the asker used to search
 // that tail, so the album's own title theme was kept in its place for as long as
 // the entry lived. The old entries are dropped once, so every song is asked
 // again with the question that asks about its own name.
-const KEY = "miku.lyrics.cache.v4";
-const MISS_KEY = "miku.lyrics.misses.v4";
+const KEY = "miku.lyrics.cache.v5";
+const MISS_KEY = "miku.lyrics.misses.v5";
 try {
-  for (const old of ["miku.lyrics.cache", "miku.lyrics.cache.v2", "miku.lyrics.cache.v3"]) {
+  for (const old of ["miku.lyrics.cache", "miku.lyrics.cache.v2", "miku.lyrics.cache.v3", "miku.lyrics.cache.v4"]) {
     globalThis.localStorage?.removeItem(old);
   }
-  for (const old of ["miku.lyrics.misses", "miku.lyrics.misses.v2", "miku.lyrics.misses.v3"]) {
+  for (const old of ["miku.lyrics.misses", "miku.lyrics.misses.v2", "miku.lyrics.misses.v3", "miku.lyrics.misses.v4"]) {
     globalThis.localStorage?.removeItem(old);
   }
 } catch {
@@ -32,6 +34,16 @@ const MAX_SONGS = 200;
 const MAX_MISSES = 300;
 /** Longer than any lyric's needs; a song is a few KB of text. */
 const MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What a track is asked about by; `id` and `source` say what kind it is. */
+interface Asked {
+  artist: string;
+  title: string;
+  album: string;
+  duration: number;
+  id?: string;
+  source?: string | null;
+}
 
 interface Entry {
   /** The LRC text, when LRCLIB had timing for it. */
@@ -117,9 +129,67 @@ function rememberMiss(key: string) {
   write(MISS_KEY, misses);
 }
 
+// ── The user's own choice (Change lyrics) ────────────────────────────────────
+
+/** Apart from the cache, and never versioned with it: a choice is not an answer to re-ask. */
+const PICKS_KEY = "miku.lyrics.picks";
+/** shortcut: the oldest choices go after this many; raise it if anybody gets there. */
+const MAX_PICKS = 500;
+
+type Words = Pick<Entry, "synced" | "plain" | "words">;
+export type LyricsChoice =
+  | { type: "preview"; key: string; words: Words }
+  | { type: "save"; key: string; words: Words }
+  | { type: "auto"; key: string }
+  | { type: "cancel" };
+
+let picks: Store | null = null;
+/** Words being tried on, not saved: the window is still open. */
+let preview: { key: string; words: Words } | null = null;
+globalThis.addEventListener?.("storage", (e) => {
+  if ((e as StorageEvent).key === PICKS_KEY) picks = null;
+});
+
+const loadPicks = () => (picks ??= read<Store>(PICKS_KEY, {}));
+
+/** Takes in what the window decided, here or in another surface's window. */
+export function applyChoice(choice: LyricsChoice) {
+  preview = choice.type === "preview" ? { key: choice.key, words: choice.words } : null;
+  if (choice.type === "save") {
+    const all = loadPicks();
+    all[choice.key] = { ...choice.words, at: Date.now() };
+    const keys = Object.keys(all);
+    if (keys.length > MAX_PICKS) delete all[keys.sort((a, b) => all[a].at - all[b].at)[0]];
+  } else if (choice.type === "auto") delete loadPicks()[choice.key];
+}
+
+/** `applyChoice`, and kept on disk. Only the window that made the choice calls it. */
+export function keepChoice(choice: Extract<LyricsChoice, { type: "save" | "auto" }>) {
+  picks = null;
+  applyChoice(choice);
+  write(PICKS_KEY, loadPicks());
+}
+
+const chosen = (key: string): Words | undefined => (preview?.key === key ? preview.words : loadPicks()[key]);
+
+/** Whether the user's own words stand for this track (saved or being tried). */
+export function hasChoice(track: { artist: string; title: string; duration: number }): boolean {
+  return !!chosen(cacheKey(track));
+}
+
+/** Whether a choice is saved for this track. */
+export function hasPick(track: { artist: string; title: string; duration: number }): boolean {
+  return !!loadPicks()[cacheKey(track)];
+}
+
+/** The words the track wears, as text: the choice, or what was found by itself. */
+export function usedWords(track: { artist: string; title: string; duration: number }): Words | null {
+  return chosen(cacheKey(track)) ?? loadStore()[cacheKey(track)] ?? null;
+}
+
 /** A song already known, without asking anybody. */
 export function cachedSong(track: { artist: string; title: string; duration: number }): Song | null {
-  const entry = loadStore()[cacheKey(track)];
+  const entry = usedWords(track);
   if (!entry) return null;
   const song = readSong(entry.synced, entry.plain, entry.words);
   return song.timed.length || song.plain.length ? song : null;
@@ -140,25 +210,51 @@ function junkKey(key: string): boolean {
   return !(artist ?? "").trim() && siteName(title);
 }
 
+/** Lower-case words only, padded so a name is found whole. */
+const words = (s: string) => ` ${s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()} `;
+
+function mentions(text: string, name: string): boolean {
+  const wanted = words(name).trim();
+  if (!wanted) return false;
+  // CJK and Hangul run into their neighbours: no spaces to stand between.
+  return /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]/.test(wanted) ? text.includes(wanted) : text.includes(` ${wanted} `);
+}
+
+/** A video's title and channel name both the record's song and one of its singers. */
+function namesVideo(record: { trackName: string; artistName: string }, track: { artist: string; title: string }): boolean {
+  if (!mentions(words(track.title), record.trackName.replace(/[([（【].*?[)\]）】]/g, ""))) return false;
+  const credit = words(`${track.title} ${track.artist}`);
+  const channel = words(track.artist).replaceAll(" ", "");
+  return record.artistName.split(/[,&;\/、]|\s(?:feat|ft|x)\.?\s/i).some((singer) => {
+    const squashed = words(singer).replaceAll(" ", "");
+    // A channel writes "TaylorSwiftOfficial" in one word.
+    return mentions(credit, singer) || (squashed.length >= 4 && channel.includes(squashed));
+  });
+}
+
 /**
  * Whether an answer's own record can be this track. A record that names nobody
  * as its singer leaves the length as the only thing to check it against — which
  * is how a browser reports a page: its document title, no artist, and word for
  * word whatever a search offered for that name.
  */
-function recordFits(track: { artist: string; duration: number }, res: LyricsAnswer | null): boolean {
+function recordFits(track: Asked, res: LyricsAnswer | null): boolean {
   const record = res?.record;
+  const near = typeof record?.duration === "number" && Math.abs(record.duration - track.duration) <= 3;
+  // A browser track with nothing but a song's length is any video at all: only
+  // LRCLIB's exact match, or a record matching title, singer and length, counts.
+  if (songVerdict({ ...track, id: track.id ?? "" }) === "browser-length") {
+    return !!res?.exact || (near && namesVideo(record!, track));
+  }
   // An exact match is LRCLIB's own word for it, and a record chosen with a
   // singer's credit has already been checked against the artist.
   if (!record || res?.exact || (track.artist ?? "").trim()) return true;
-  const theirs = record.duration;
-  if (typeof theirs !== "number" || !Number.isFinite(theirs)) return false;
-  return Math.abs(theirs - track.duration) <= 3;
+  return near;
 }
 
 /** Whether this track was asked about recently and had no words. */
 export function knownMissing(track: { artist: string; title: string; duration: number }): boolean {
-  return missed(cacheKey(track));
+  return !hasChoice(track) && missed(cacheKey(track));
 }
 
 /**
@@ -166,12 +262,7 @@ export function knownMissing(track: { artist: string; title: string; duration: n
  * song when there are none — a track LRCLIB does not know is ordinary, not an
  * error — and only rejects when the app itself could not be reached.
  */
-export async function fetchSong(track: {
-  artist: string;
-  title: string;
-  album: string;
-  duration: number;
-}): Promise<Song> {
+export async function fetchSong(track: Asked): Promise<Song> {
   const hit = cachedSong(track);
   if (hit) return hit;
   const key = cacheKey(track);

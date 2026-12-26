@@ -59,7 +59,7 @@ test("the catalog holds the Mac's pills with the Claude Code label for Windows a
     mac,
   );
   assert.deepEqual(PILL_CATEGORIES.map((c) => c.title), [
-    "Where you code", "Agents", "AI for the chat", "Services",
+    "Where you code", "Agents", "AI for Miku", "Services",
   ]);
 });
 

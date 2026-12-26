@@ -128,20 +128,6 @@ body.acrylic #lyrics {
   }
 }
 
-/* Nothing to sing: an advertisement, an instrumental, or no words on LRCLIB. */
-.note {
-  font-size: var(--lyrics-note);
-  font-weight: 500;
-  color: color-mix(in srgb, var(--lyrics-ink) 46%, transparent);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
-  text-align: center;
-  position: relative;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* The song at the top of the card: cover, title and artist, left-aligned. */
 #song {
   position: absolute;
@@ -222,6 +208,10 @@ body.acrylic #lyrics {
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
+  /* Only on a screen too short for the whole menu. */
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: #26324c transparent;
   padding: 7px;
   border-radius: 11px;
   background: rgba(14, 15, 18, 0.97);
@@ -402,3 +392,60 @@ body.see-through #song-text {
 /* Windows 11 rounds this window by 8 px (platform::round_corners): the card
    follows that curve exactly, so no square of blur shows past it. */
 #lyrics { border-radius: 8px; }
+
+/* ── Transparent: the sung words and nothing else (docs/mockups/approved-designs.html). ── */
+/* Transparent: the sung words and nothing else. */
+body.see-through #lyrics,
+body.see-through #lyrics:hover { border-color: transparent; }
+body.see-through #lyrics { padding: 6px 22px; }
+body.see-through #song-art,
+body.see-through #song-text { display: none; }
+
+/* One outline drawn around the finished letters. On #rows, outside every
+   box that cuts long lines, so no shadow is ever cut into a rectangle. */
+body.see-through #rows {
+  padding-top: 0;
+  filter:
+    drop-shadow(0 0 max(0.5px, 0.03em) rgba(0, 0, 0, 0.8))
+    drop-shadow(0 0 max(0.5px, 0.03em) rgba(0, 0, 0, 0.6))
+    drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+body.see-through .row,
+body.see-through .row .line { text-shadow: none; }
+/* Solid, not faded: a see-through letter would show its own outline inside. */
+body.see-through .row.past,
+body.see-through .row.next { color: color-mix(in srgb, var(--lyrics-ink) 80%, #4a5a66); }
+/* A long neighbour ends in an ellipsis: the row is a flex box, so its own never showed. */
+body.see-through .row.past .line,
+body.see-through .row.next .line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+body.see-through .row.current .ink.sing {
+  background-image: linear-gradient(90deg, var(--skin-accent, #39c5bb) var(--sung), var(--lyrics-ink) var(--sung));
+  filter: none;
+}
+
+/* The handle: only under the pointer, in the margin the words never use. */
+body.see-through #song,
+body.see-through #song.empty { display: flex; inset: 0 2px 0 auto; }
+body.see-through #song-grip {
+  padding: 5px 4px 5px 2px;
+  border-radius: 8px;
+  background: rgba(8, 9, 12, 0.72);
+  color: #e9f6f5;
+  text-shadow: none;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+body.see-through #lyrics:hover #song-grip { opacity: 1; }
+
+/* Never fully clear: a pixel with nothing in it lets the press through to the
+   window behind, and the card could not be dragged or right-clicked. */
+body.see-through #lyrics,
+body.see-through.acrylic #lyrics,
+body.see-through #lyrics:hover { background: rgba(0, 0, 0, 0.01); }
+
+@media (prefers-reduced-motion: reduce) {
+  .row.current.enter .line { animation: none; }
+  #song-grip { transition: none; }
+}

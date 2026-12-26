@@ -3,22 +3,14 @@
 // identically.
 
 import { buildDeck, openDeckOn } from "./deck";
-import { h, svg, clear, dot } from "./dom";
+import { h, svg, clear } from "./dom";
 import { ICONS } from "./icons";
 import { State, type AgentTask } from "../core/state";
 import type { IslandViewName, Tone } from "../core/layout";
 import type { Sulk } from "../mochi/engine";
-import { buildPrompt } from "./chat";
-import { buildMemory } from "./memory";
-import { buildHandoff } from "./handoff";
 import { pillDefinition } from "../core/pills";
 import { buildPlanPill, claudePillVisible, codexPillVisible, refreshCodexPlanUsage } from "./usage";
-import { lastTextStep } from "../core/diff";
-import { buildRecap } from "./recap";
-import { buildWardrobe } from "./wardrobe";
 import { buildUpdate } from "./update";
-import type { Outfit, OutfitSelection, VariantSelection } from "../mochi/wardrobe";
-import type { MikuVariantId } from "../mochi/variants";
 import { language, t, tl, type Msg } from "../i18n/i18n";
 import type { ViewCommand } from "../island/shortcuts";
 
@@ -42,18 +34,8 @@ export interface ViewActions {
   /** The card's Always: this tool asks no more (the Settings switch, flipped). */
   rememberApproval(): void;
   toggleSound(): void;
-  setVolume(v: number): void;
-  setAutoClose(seconds: number): void;
   openSettingsWindow(): void;
   blip(): void;
-  /** Wardrobe click: keeps the outfit ("auto" and "none" included). */
-  chooseOutfit(selection: OutfitSelection): void;
-  /** Wardrobe hover: shows an outfit on Miku without keeping it; null ends it. */
-  previewOutfit(outfit: Outfit | null): void;
-  /** Wardrobe click: keeps the variant ("auto" follows the season). */
-  chooseVariant(selection: VariantSelection): void;
-  /** Wardrobe hover: shows a variant without keeping it; null ends it. */
-  previewVariant(variant: MikuVariantId | null): void;
   /** The island takes the keyboard (a text field in a card) or gives it back. */
   keyboard(on: boolean): void;
   /** Something is being typed in a card: the island stays open until it is sent or cleared. */
@@ -79,41 +61,10 @@ function card(tone: Tone, ...children: (Node | string)[]): HTMLElement {
   return h("div", { class: tone ? `card lit ${tone}` : "card" }, ...children);
 }
 
-function btn(
-  label: string | Msg,
-  kind: "primary" | "secondary",
-  onClick: () => void,
-  kbd?: string,
-): HTMLElement {
-  return h(
-    "button",
-    { class: `btn ${kind}`, onclick: onClick },
-    h("span", { text: label }),
-    kbd ? h("span", { class: "kbd", text: kbd }) : null,
-  );
-}
-
-/** AgentWho — coloured dot + task name + grey label. */
-function agentWho(task: AgentTask | null, label: string): HTMLElement {
-  const row = h("div", { class: "who-row" });
-  if (task) {
-    row.append(dot(task.color, 8), h("span", { class: "n", text: task.name }));
-  }
-  row.append(h("span", { text: label }));
-  return row;
-}
-
-function stack(padLeft: number, padRight: number, ...children: Node[]): HTMLElement {
-  const el = h("div", { class: "stack" }, ...children);
-  el.style.padding = `4px ${padRight}px 4px ${padLeft}px`;
-  return el;
-}
-
 // ── Header ────────────────────────────────────────────────────────────────────
 
 export function buildHeader(actions: ViewActions): ViewHost {
   const tabHome = h("button", { class: "tab", title: tl("Overview"), onclick: () => go("overview") }, svg(ICONS.house, 17));
-  const tabChat = h("button", { class: "tab", title: tl("Ask"), onclick: () => go("prompt") }, svg(ICONS.bubbleRound, 19));
   // Files go on the shelf: the deck, on its Shelf page.
   const tabDrop = h("button", {
     class: "tab",
@@ -124,7 +75,7 @@ export function buildHeader(actions: ViewActions): ViewHost {
     },
   }, svg(ICONS.plus, 16));
 
-  const gearBtn = h("button", { title: tl("Settings"), onclick: () => go("settings") }, svg(ICONS.gearLine, 18, { stroke: 1.6 }));
+  const gearBtn = h("button", { title: tl("Settings"), onclick: () => actions.openSettingsWindow() }, svg(ICONS.gearLine, 18, { stroke: 1.6 }));
   const soundBtn = h("button", { title: tl("Mute"), onclick: () => actions.toggleSound() }, svg(ICONS.speakerLine, 18, { stroke: 1.6 }));
   // Folds back to the compact island now, without waiting for the timer (the
   // Mac's ✕). A card waiting for an answer keeps the island open: no ✕ then.
@@ -158,29 +109,20 @@ export function buildHeader(actions: ViewActions): ViewHost {
   const el = h(
     "div",
     { id: "header" },
-    h("div", { class: "tabs" }, tabHome, tabChat, tabDrop),
+    h("div", { class: "tabs" }, tabHome, tabDrop),
     pager,
     h("div", { class: "header-actions" }, planPills, gearBtn, soundBtn, closeBtn),
   );
   const headerActions = el.lastElementChild as HTMLElement;
 
-  let gearKey = "";
   let soundKey = "";
   return {
     el,
     sync() {
       const v = State.view;
-      tabHome.classList.toggle("on", v === "overview" || v === "empty");
-      tabChat.classList.toggle("on", v === "prompt");
-      gearBtn.classList.toggle("on", v === "settings");
-      // The icons are rebuilt only when what they show changes: a fresh SVG
-      // per state change was re-laid-out for nothing.
-      const gk = v === "settings" ? "fill" : "line";
-      if (gk !== gearKey) {
-        gearKey = gk;
-        clear(gearBtn);
-        gearBtn.append(v === "settings" ? svg(ICONS.gearFill, 18) : svg(ICONS.gearLine, 18, { stroke: 1.6 }));
-      }
+      tabHome.classList.toggle("on", v === "overview");
+      // The icon is rebuilt only when what it shows changes: a fresh SVG per
+      // state change was re-laid-out for nothing.
       const sk = State.settings.soundEnabled ? "on" : "off";
       if (sk !== soundKey) {
         soundKey = sk;
@@ -272,113 +214,6 @@ function stepSlide(actions: ViewActions, dir: 1 | -1): boolean {
   return true;
 }
 
-// ── Empty ─────────────────────────────────────────────────────────────────────
-
-function buildEmpty(actions: ViewActions): ViewHost {
-  const body = h(
-    "div",
-    { class: "stack", style: "padding:0 18px 0 118px;flex-direction:row;align-items:center;gap:16px" },
-    h(
-      "div",
-      { style: "display:flex;flex-direction:column;gap:5px" },
-      h("div", { class: "title", text: tl("Nothing running right now.") }),
-      h("div", { class: "sub", text: tl("Drop a file or window, or ask me anything.") }),
-    ),
-    h("div", { class: "grow" }),
-    btn(tl("Ask Claude"), "primary", () => actions.setView("prompt")),
-  );
-  return { el: h("div", { class: "view" }, card(null, body)), sync() {} };
-}
-
-// ── Ritual ────────────────────────────────────────────────────────────────────
-
-/** The ritual card: a break worth taking, a milestone worth a nod. One line,
- * one button, gone by itself — it never interrupts an approval. */
-function buildRitual(actions: ViewActions): ViewHost {
-  const title = h("div", { class: "title" });
-  const body = h("div", { class: "dim ritual-body" });
-  const row = h("div", { class: "actions" });
-  const el = h("div", { class: "view" },
-    card("teal", stack(116, 16, title, body, row)));
-  let built = "";
-  return {
-    el,
-    sync() {
-      const r = State.ritual;
-      if (!r) return;
-      const heading = r.kind === "break" ? t("Time for a break") : t("Milestone");
-      const text = r.kind === "break"
-        ? t("The agents have been at it for {count} minutes.", { count: r.minutes })
-        : r.kind === "words"
-          ? t("{count} words today", { count: r.count })
-          : t("{count} days in a row", { count: r.count });
-      const key = `${heading}|${text}`;
-      if (key === built) return;
-      built = key;
-      title.textContent = heading;
-      body.textContent = text;
-      clear(row);
-      row.append(btn(tl("Take a breath"), "primary", () => {
-        State.ritual = null;
-        actions.collapse();
-      }));
-    },
-  };
-}
-
-// ── Error ─────────────────────────────────────────────────────────────────────
-
-function buildError(actions: ViewActions): ViewHost {
-  const who = h("div");
-  const title = h("div", { class: "title" });
-  const detail = h("div", { class: "detail" });
-  const row = h("div", { class: "actions" },
-    btn(tl("Retry"), "primary", () => actions.setView(State.defaultView())),
-    btn(tl("Open in n8n"), "secondary", () => actions.openUrl("")),
-  );
-  const el = h("div", { class: "view" }, card("pink", stack(116, 16, who, title, detail, row)));
-  return {
-    el,
-    sync() {
-      const task = State.focusTask;
-      clear(who);
-      // agentWho already shows an agent's name: its label is just the kind.
-      const whoLabel = task?.source === "n8n" ? "n8n" : task?.source === "agent" ? t("Agent") : "Claude Code";
-      who.append(agentWho(task, whoLabel));
-      title.textContent = task?.source === "n8n" ? t("Workflow stopped.") : t("Session stopped on an error.");
-      detail.textContent = (task && lastTextStep(task.steps)) ?? t("No detail available.");
-    },
-  };
-}
-
-// ── Finished ──────────────────────────────────────────────────────────────────
-
-function buildFinished(actions: ViewActions): ViewHost {
-  const who = h("div");
-  const title = h("div", { class: "title one-line" });
-  const open = btn(tl("Open terminal"), "primary", () => actions.openTerminal());
-  const row = h("div", { class: "actions" },
-    open,
-    btn(tl("OK"), "secondary", () => actions.collapse()),
-  );
-  const el = h("div", { class: "view" }, card("teal", stack(116, 16, who, title, row)));
-  return {
-    el,
-    sync() {
-      clear(who);
-      const agent = State.focusTask?.source === "agent";
-      who.append(agentWho(State.focusTask, agent ? t("finished") : t("Claude Code finished")));
-      // The final message, else the last step that is not a diff (FinishedView).
-      const task = State.focusTask;
-      title.textContent = task?.finalLine || (task && lastTextStep(task.steps)) || t("Session finished");
-      // Sessions from the Claude desktop app live there, not in a terminal.
-      const label = task?.id === "agent_claude-desktop" ? t("Open Claude") : t("Open terminal");
-      const span = open.firstElementChild as HTMLElement;
-      if (span.textContent !== label) span.textContent = label;
-    },
-  };
-}
-
 // ── Note ──────────────────────────────────────────────────────────────────────
 
 function buildNote(): ViewHost {
@@ -388,70 +223,6 @@ function buildNote(): ViewHost {
     el,
     sync() {
       title.textContent = State.noteMessage ?? "";
-    },
-  };
-}
-
-// ── In-island settings ────────────────────────────────────────────────────────
-
-function buildSettings(actions: ViewActions): ViewHost {
-  const soundSwitch = h("button", { class: "switch", onclick: () => actions.toggleSound() });
-  const volume = h("input", {
-    type: "range", min: "0", max: "0.2", step: "0.005",
-    oninput: (e: Event) => actions.setVolume(Number((e.target as HTMLInputElement).value)),
-  }) as HTMLInputElement;
-  const autoLabel = h("span", {});
-  const segButtons = [10, 15, 30].map((s) =>
-    h("button", { onclick: () => actions.setAutoClose(s) }, `${s}s`),
-  );
-  const claudeBadge = h("span", { class: "status-badge" });
-  const apiBadge = h("span", { class: "status-badge" });
-
-  const rows = h(
-    "div",
-    { class: "settings-rows" },
-    h("div", { class: "settings-row" }, soundSwitch, h("span", { text: tl("Sound") }), volume),
-    h(
-      "div",
-      { class: "settings-row" },
-      svg(ICONS.timer, 12),
-      autoLabel,
-      h("div", { class: "seg" }, ...segButtons),
-    ),
-    h(
-      "div",
-      { class: "settings-row", style: "gap:14px" },
-      claudeBadge,
-      apiBadge,
-      h("div", { class: "grow" }),
-      h("button", {
-        class: "link-btn",
-        style: "color:#8e939c;font-size:11.5px",
-        text: tl("Settings…"),
-        onclick: () => actions.openSettingsWindow(),
-      }),
-    ),
-  );
-
-  const el = h("div", { class: "view" },
-    card(null, h("div", { class: "stack", style: "padding:14px 16px 14px 84px" }, rows)));
-
-  return {
-    el,
-    sync() {
-      const s = State.settings;
-      soundSwitch.classList.toggle("on", s.soundEnabled);
-      volume.value = String(s.soundVolume);
-      volume.style.opacity = s.soundEnabled ? "1" : "0.4";
-      autoLabel.textContent = t("Auto-close · {seconds}s", { seconds: Math.round(s.autoCloseInterval) });
-      segButtons.forEach((b, i) => b.classList.toggle("on", s.autoCloseInterval === [10, 15, 30][i]));
-      clear(claudeBadge);
-      claudeBadge.append(
-        dot(s.hooksInstalled ? "#22C55E" : "#F4505E", 6),
-        h("span", { text: "Claude Code" }),
-      );
-      clear(apiBadge);
-      apiBadge.append(dot("#F4505E", 6), h("span", { text: "API" }));
     },
   };
 }
@@ -470,25 +241,12 @@ function buildPlaceholder(title: Msg, sub: string): ViewHost {
 
 // ── Registry ──────────────────────────────────────────────────────────────────
 
-export function buildViews(
-  actions: ViewActions,
-  onChatHeightChange: () => void,
-): Map<IslandViewName, ViewHost> {
+export function buildViews(actions: ViewActions): Map<IslandViewName, ViewHost> {
   const map = new Map<IslandViewName, ViewHost>();
   // The widget deck (views/deck.ts) is what the island opens on; the old
   // overview of slides is gone from the Miku build.
   map.set("overview", buildDeck(actions));
-  map.set("empty", buildEmpty(actions));
-  map.set("error", buildError(actions));
-  map.set("finished", buildFinished(actions));
-  map.set("ritual", buildRitual(actions));
   map.set("note", buildNote());
-  map.set("settings", buildSettings(actions));
-  map.set("prompt", buildPrompt(onChatHeightChange));
-  map.set("memory", buildMemory(actions));
-  map.set("handoff", buildHandoff(actions));
-  map.set("recap", buildRecap(actions));
-  map.set("wardrobe", buildWardrobe(actions));
   map.set("update", buildUpdate());
   // Not in the Windows v1: sending a file by email, window attach + web result.
   map.set("mail", buildPlaceholder(tl("Sending by email isn't in this version."), ""));

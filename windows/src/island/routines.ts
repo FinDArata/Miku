@@ -19,7 +19,7 @@ import { t } from "../i18n/i18n";
 
 let deps: RoutineDeps | null = null;
 
-/** A firing for "Run now" / the command bar: the same shape the clock sends. */
+/** A firing for "Run now": the same shape the clock sends. */
 export function fireNow(routine: Routine, reason = "manual", now: Date = new Date()): RoutineFire {
   return fireFor(routine, reason, now);
 }
@@ -49,7 +49,7 @@ export async function runRoutineFire(fire: RoutineFire): Promise<void> {
   await runRoutine(fire, deps, t);
 }
 
-/** Runs a routine now ("Run now" in the hub, `> rutinitas` in the bar). */
+/** Runs a routine now ("Run now" in the hub). */
 export async function runRoutineNow(routine: Routine, reason = "manual"): Promise<void> {
   await runRoutineFire(fireNow(routine, reason));
 }

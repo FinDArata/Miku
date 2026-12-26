@@ -248,48 +248,6 @@ pub fn open_script(entry_id: &str, store_id: &str, reply_body: Option<&str>) -> 
     ))
 }
 
-/// Saves a message's attachments (only `only` when given) in `folder`; prints their names.
-pub fn save_attachments_script(entry_id: &str, store_id: &str, folder: &str, only: Option<&str>) -> String {
-    let test = only.map_or("$true".to_string(), |n| format!("$a.FileName -eq {}", ps(n)));
-    script(&format!(
-        r#"$i = Miku-Item {e} {s}
-$dir = {d}
-$null = New-Item -ItemType Directory -Force -Path $dir
-$saved = @()
-foreach ($a in $i.Attachments) {{
-  if ({test}) {{ $a.SaveAsFile((Join-Path $dir $a.FileName)); $saved += [string]$a.FileName }}
-}}
-[pscustomobject]@{{ saved = @($saved) }} | ConvertTo-Json -Depth 3 -Compress"#,
-        e = ps(entry_id),
-        s = ps(store_id),
-        d = ps(folder)
-    ))
-}
-
-/// Sends one message from Outlook (the default account), attachments as file paths.
-pub fn send_script(to: &[String], cc: &[String], subject: &str, body: &str, attachments: &[String]) -> String {
-    let mut s = String::from("$m = $ol.CreateItem(0)\n");
-    s += &format!("$m.To = {}\n", ps(&to.join("; ")));
-    if !cc.is_empty() {
-        s += &format!("$m.CC = {}\n", ps(&cc.join("; ")));
-    }
-    s += &format!("$m.Subject = {}\n$m.Body = {}\n", ps(subject), ps(body));
-    for a in attachments {
-        s += &format!("$null = $m.Attachments.Add({})\n", ps(a));
-    }
-    s += "$m.Send()\nWrite-Output '{\"ok\":true}'";
-    script(&s)
-}
-
-/// Every account: its name and address.
-pub fn accounts_script() -> String {
-    script(
-        r#"$rows = @()
-foreach ($a in $ns.Accounts) { $rows += [pscustomobject]@{ name = [string]$a.DisplayName; address = [string]$a.SmtpAddress } }
-[pscustomobject]@{ accounts = @($rows) } | ConvertTo-Json -Depth 3 -Compress"#,
-    )
-}
-
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum RunError {
@@ -457,14 +415,9 @@ mod tests {
     }
 
     #[test]
-    fn sending_and_drafts() {
-        let s = send_script(&["a@x.fr".into(), "b@x.fr".into()], &[], "Plan 'Lyon'", "Bonjour", &["C:\\p 1.pdf".into()]);
-        assert!(s.contains("$m.To = 'a@x.fr; b@x.fr'"));
-        assert!(s.contains("$m.Subject = 'Plan ''Lyon'''"));
-        assert!(s.contains("$m.Attachments.Add('C:\\p 1.pdf')") && s.contains("$m.Send()"));
+    fn a_reply_is_drafted_never_sent() {
         let r = open_script("E", "S", Some("Merci"));
         assert!(r.contains("$i.Reply()") && r.contains("Display()") && !r.contains("Send()"));
-        assert!(save_attachments_script("E", "S", "C:\\t", Some("plans.pdf")).contains("$a.FileName -eq 'plans.pdf'"));
     }
 
     #[test]

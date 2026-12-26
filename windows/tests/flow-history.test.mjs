@@ -33,7 +33,8 @@ proto.querySelector = function (selector) {
   return selector.startsWith(".") ? querySelector.call(this, selector) : this.find(selector)[0] ?? null;
 };
 const { dictationPage } = await import("../src/hub/pages/dictation.ts");
-const { flowSettingsPage } = await import("../src/hub/pages/flowsettings.ts");
+const { flowSettingsBody } = await import("../src/hub/pages/flowsettings.ts");
+const privacyPage = (page, ctx) => flowSettingsBody(page, ctx, "privacy");
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 const originalInvoke = internals.invoke;
 const button = (page, name) => page.find("button").find(b => b.textContent === name || b.getAttribute("aria-label") === name);
@@ -96,7 +97,7 @@ test("pending deletion waits for disk, prevents duplicates and preserves incomin
 });
 
 test("erasing history reports disk failures and blocks duplicate requests until retry", async t => {
-  const f = await fixture(t, flowSettingsPage);
+  const f = await fixture(t, privacyPage);
   let fail;
   f.write(() => new Promise((_, reject) => { fail = reject; }));
   const erase = button(f.page, "Erase the history");
@@ -116,7 +117,7 @@ test("erasing history reports disk failures and blocks duplicate requests until 
 });
 
 test("Erase everything retains confirmation on failure and resets it only after success", async t => {
-  const f = await fixture(t, flowSettingsPage);
+  const f = await fixture(t, privacyPage);
   f.write(async () => { throw new Error("Could not erase statistics"); });
   button(f.page, "Erase everything").fire("click");
   assert.equal(sent("flow_clear").length, 0);

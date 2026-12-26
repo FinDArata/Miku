@@ -16,9 +16,8 @@ import { skyTint, type SkyTint } from "../mochi/sky";
 import { SeasonCache, VariantCache, parseOutfit, parseVariant } from "../mochi/wardrobe";
 import { onScreen, shouldAnimate } from "./frames";
 import type { BotStateName } from "../core/layout";
-import { State } from "../core/state";
+import { State, mikuStill } from "../core/state";
 import { currentSkin, themeFor } from "../theme/skins";
-import { characterStage, stateChips } from "./character";
 import { weatherFor } from "./stage-life";
 
 interface Animated {
@@ -371,39 +370,54 @@ export function shownOutfit() {
   return State.wardrobePreview ?? seasons.get(parseOutfit(State.settings.mochiOutfit));
 }
 
+/** Effects a disc would cut at its rim, where they read as dirt. */
+const BUBBLE_FX: ReadonlySet<string> = new Set(["bang", "dots", "hearts", "lines", "notes", "question", "star", "stars", "sweat", "tear", "ticks", "vein", "winkStar", "zzz"]);
+const PROP_SCALE: Partial<Record<PropName, number>> = { mic: 1.18, dress: 1.1, gear: 1.05 };
+
 /**
- * A small Miku in one pose, head to waist, showing off the page's prop: a menu
- * bubble's icon. Still (redrawn only when her variant changes) until her
- * bubble is hovered or focused, then she moves and the prop wiggles.
+ * One menu bubble: Miku cropped by the disc, her prop in front, leaning out over
+ * its edge (the canvas is 124 % of the disc). Still, redrawn only when her
+ * variant changes, until the bubble is hovered or focused.
  */
 export function miniMiku(canvas: HTMLCanvasElement, pose: ChibiPose, prop: PropName) {
   let drawn = "";
+  let since = 0;
   add({
     el: canvas,
     draw(_dt, t) {
-      const moving = !reducedMotion() && !!canvas.parentElement?.matches(":hover, :focus-visible");
+      const moving = !mikuStill() && !!canvas.closest?.("button")?.matches(":hover, :focus-visible");
       const variant = shownVariant();
+      if (!moving) since = 0;
       if (!moving && drawn === variant) return;
       const { w, ctx } = fit(canvas);
       if (!ctx || w === 0) return;
+      if (moving && !since) since = t;
       drawn = moving ? "" : variant;
+      const s = moving ? t - since : 0;
+      const d = w / 1.24;
+      const o = 0.12 * d;
+      // The rim and the shadow, in device pixels as the mockup drew them.
+      const px = 2;
       ctx.clearRect(0, 0, w, w);
-      // The design's head to waist, a little left of centre: x 90…510, y 20…440.
       ctx.save();
-      ctx.scale(w / 420, w / 420);
-      ctx.translate(-90, -20);
-      drawChibi(ctx, pose, moving ? t : 0.6, variant, { noShadow: true });
+      ctx.beginPath();
+      ctx.arc(o + d / 2, o + d / 2, d / 2 - 2 * px, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.translate(o + d * 0.42, o);
+      ctx.scale(d / 455, d / 455);
+      ctx.translate(-260, 2);
+      drawChibi(ctx, pose, 0.6 + s, variant, { noShadow: true, skipFx: BUBBLE_FX });
       ctx.restore();
-      // The prop, big, in front of her on the right.
-      const size = w * 0.46;
+      const size = d * 0.55 * (PROP_SCALE[prop] ?? 1);
+      const tilt = prop === "mic" ? 0.3 : -0.08;
       ctx.save();
-      ctx.translate(w * 0.5 + size / 2, w * 0.48 + size / 2);
-      ctx.rotate(moving ? 0.12 * Math.sin(t * 5) : -0.08);
-      ctx.translate(-size / 2, -size / 2);
+      ctx.translate(o + d * 0.82, o + d * 0.73);
+      ctx.rotate(moving ? tilt + 0.16 * Math.sin(s * 6) : tilt);
       ctx.scale(size / 100, size / 100);
-      ctx.shadowColor = "rgba(0,0,0,0.45)";
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 2;
+      ctx.translate(-50, -50);
+      ctx.shadowColor = "rgba(0,0,0,0.5)";
+      ctx.shadowBlur = 5 * px;
+      ctx.shadowOffsetY = 1.5 * px;
       drawProp(ctx, prop);
       ctx.restore();
     },
@@ -450,11 +464,17 @@ export function liveMochi(
       mouse = { x: e.clientX - (r.left + r.width / 2), y: e.clientY - (r.top + r.height / 2) };
     });
   }
+  let held = "";
   add({
     el: canvas,
     draw(dt) {
       const { w, h, ctx } = fit(canvas);
       if (!ctx || w === 0) return;
+      // Switched off: one frame per look and size, then she stands.
+      const look = mikuStill() ? `${shownVariant()}|${shownOutfit()}|${w}x${h}` : "";
+      document.documentElement.classList.toggle("miku-still", look !== "");
+      if (look && look === held) return;
+      held = look;
       if (mouse) {
         engine.lookX = Math.max(-1, Math.min(1, mouse.x / 300));
         engine.lookY = Math.max(-1, Math.min(1, mouse.y / 300));
@@ -465,7 +485,7 @@ export function liveMochi(
       engine.setVariant(shownVariant());
       engine.setOutfit(shownOutfit());
       engine.setDancing(opts.dancing?.() ?? false);
-      engine.update(dt);
+      engine.update(look ? 0 : dt);
       ctx.clearRect(0, 0, w, h);
       // The character is drawn into the lower part of the canvas, with the
       // spare height above for a tall hat.
@@ -617,45 +637,8 @@ export const THEMES: Record<string, { color: string }> = {
   phone: { color: "#3DDC84" },
   voice: { color: "#F97316" },
   shortcuts: { color: "#6366F1" },
-  mailOverview: { color: "#2F8CFF" },
-  mailRules: { color: "#34D399" },
-  mailBanned: { color: "#FF453A" },
-  mailVIP: { color: "#F5A524" },
+  mail: { color: "#2F8CFF" },
 };
-
-/** The band itself: title, line and actions, over the Mochi Stage — the
- *  mockup's teal gradient with the character at the right, and under it the
- *  row of character-state chips. `compact` bands take a corner stage instead. */
-export function hero(page: string, title: string, subtitle: string | null, actions: HTMLElement[] = [], compact = false): HTMLElement {
-  const theme = THEMES[page] ?? THEMES.general;
-  // The stage is teal for every page; the page's colour survives as a tint.
-  const el = document.createElement("div");
-  el.className = compact ? "hub-hero compact" : "hub-hero";
-  el.style.setProperty("--hero-tint", rgba(theme.color, 0.14));
-  const copy = document.createElement("div");
-  copy.className = "copy";
-  const h1 = document.createElement("h1");
-  h1.textContent = title;
-  copy.append(h1);
-  if (subtitle) {
-    const p = document.createElement("p");
-    p.textContent = subtitle;
-    copy.append(p);
-  }
-  if (actions.length) {
-    const row = document.createElement("div");
-    row.className = "actions";
-    row.append(...actions);
-    copy.append(row);
-  }
-  el.append(copy, characterStage({ size: compact ? "peek" : "hero" }));
-  // A block of `display: contents`, so the band and its chips row flow as two
-  // direct children of the page while the pages keep appending one hero.
-  const block = document.createElement("div");
-  block.className = "hub-hero-block";
-  block.append(el, stateChips());
-  return block;
-}
 
 /** A card in a colour: the band's black and particles behind `content`. */
 export function glowCard(color: string, ...content: (HTMLElement | string)[]): HTMLElement {

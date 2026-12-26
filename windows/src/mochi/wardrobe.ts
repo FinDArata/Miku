@@ -1,5 +1,5 @@
 // Mochi's wardrobe — the pure logic, port of NotchBuddy/Sources/MikuKit/MochiWardrobe.swift.
-// What Mochi wears is picked in the wardrobe view (right-click on Mochi, or the
+// What Mochi wears is picked in the hub's Wardrobe page (or from the
 // tray menu) and stored in the preferences as `mochiOutfit`. The drawing lives
 // in ./outfits.ts.
 
@@ -167,7 +167,7 @@ export const DEFAULT_VARIANT_SELECTION: VariantSelection = "auto";
 /** The wardrobe's names for them; "Miku" is the classic one. */
 export const VARIANT_KEYS: Record<VariantSelection, string> = {
   auto: N_("Auto (seasons)"),
-  classic: N_("Miku"),
+  classic: N_("Classic"),
   snow: N_("Snow Miku"),
   sakura: N_("Sakura Miku"),
 };

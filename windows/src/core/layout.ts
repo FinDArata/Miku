@@ -6,24 +6,14 @@ export type IslandMode = "hidden" | "compact" | "expanded";
 
 export type IslandViewName =
   | "overview"
-  | "empty"
   | "approval"
   | "question"
-  | "error"
-  | "finished"
   | "mail"
-  | "prompt"
   | "searching"
   | "result"
   | "note"
-  | "settings"
-  | "memory"
-  | "handoff"
   | "greeting"
-  | "recap"
-  | "wardrobe"
-  | "update"
-  | "ritual";
+  | "update";
 
 export type BotStateName =
   | "idle"
@@ -64,11 +54,13 @@ export const EXPANDED_W = 640;
 export const DECK_W = 500;
 
 export const ROUNDED_CORNER = 14; // hidden / compact
-/** The song's stage fills the compact island edge to edge, no taller than the
- *  island's window (PANEL_H in island.rs), with its own rounder corners. */
+/** The song's strip fills the compact island edge to edge, with its own rounder corners. */
 export const STAGE_W = 372;
-export const STAGE_H = 312;
-export const STAGE_CORNER = 26;
+export const STAGE_H = 90;
+export const STAGE_CORNER = 20;
+/** The same strip at rest (island/ribbon.ts): one running line of words. */
+export const STRIP_H = 32;
+export const STRIP_CORNER = 14;
 export const EXPANDED_CORNER = 22;
 
 /** Invisible hover strip that wakes the island when hidden. */
@@ -81,53 +73,29 @@ export const VIEW_LAYOUTS: Record<IslandViewName, ViewLayout> = {
   // month grid, the picked day's agenda and the note-down form), and the
   // Notif page shows more of its newest message with the room.
   overview: { height: 320, botX: 68, botY: null, botDiameter: 58, agentMode: "none" },
-  empty: { height: 160, botX: 70, botY: null, botDiameter: 62, agentMode: "none" },
   // Twin-tail (docs/mockups/notch-combined.png): a bigger Miku asking, beside
   // the board she holds up.
   approval: { height: 200, botX: 70, botY: 118, botDiameter: 84, agentMode: "column" },
   question: { height: 200, botX: 70, botY: 118, botDiameter: 84, agentMode: "column" },
-  error: { height: 160, botX: 62, botY: null, botDiameter: 58, agentMode: "column" },
-  finished: { height: 160, botX: 62, botY: null, botDiameter: 58, agentMode: "column" },
   mail: { height: 240, botX: 56, botY: null, botDiameter: 46, agentMode: "column" },
-  prompt: { height: 160, botX: 52, botY: null, botDiameter: 44, agentMode: "column" },
   searching: { height: 160, botX: 52, botY: null, botDiameter: 44, agentMode: "column" },
   result: { height: 160, botX: 52, botY: null, botDiameter: 44, agentMode: "column" },
   note: { height: 160, botX: 60, botY: null, botDiameter: 50, agentMode: "column" },
-  settings: { height: 160, botX: 54, botY: null, botDiameter: 46, agentMode: "none" },
-  // The command bar (views/memory.ts): the search field, the filters, the
-  // grouped results and Ask's answer. The window's full height, like the deck.
-  memory: { height: 320, botX: 52, botY: null, botDiameter: 44, agentMode: "column" },
-  // The Hand-off sheet (views/handoff.ts): agent, folder, the editable prompt,
-  // the command preview and the runs. The window's full height, like the deck.
-  handoff: { height: 320, botX: 52, botY: null, botDiameter: 44, agentMode: "none" },
   greeting: { height: 150, botX: 320, botY: 90, botDiameter: 0, agentMode: "none" },
-  // Mac: 160. The extra 24 hold the two lines with top agent, project, busiest
-  // day, longest session, permissions and questions, which the Mac card leaves
-  // to the shared image.
-  recap: { height: 184, botX: 62, botY: null, botDiameter: 58, agentMode: "column" },
-  wardrobe: { height: 160, botX: 68, botY: null, botDiameter: 58, agentMode: "none" },
   // New version: Miku full-length on the stage, left of the card, as the deck
   // draws her (views/update.ts); the island's Mochi steps aside (Mac: .update).
   // 200 = 40 for the header + the mockup's card (kind, title, line, buttons) + 16.
   update: { height: 200, botX: 62, botY: null, botDiameter: 58, agentMode: "none" },
-  // A ritual: a break worth taking, a milestone worth a nod. One line, one
-  // button, gone by itself.
-  ritual: { height: 160, botX: 62, botY: null, botDiameter: 58, agentMode: "column" },
 };
 
 /** The question view with options to pick from: room for two rows of them. */
 export const QUESTION_PICKER_H = 200;
 
-/** Chat view grows with the conversation — IslandContainer.chatPromptHeight. */
-export function chatPromptHeight(messageCount: number): number {
-  return Math.min(300, 240 + messageCount * 40);
-}
-
 export function islandSize(
   mode: IslandMode,
   view: IslandViewName,
-  chatCount = 0,
   lyrics = false,
+  hover = false,
 ): { w: number; h: number } {
   switch (mode) {
     case "hidden":
@@ -135,11 +103,10 @@ export function islandSize(
       // slides into the top edge of the screen instead of sitting there as a bar.
       return { w: NOTCH_W, h: 0 };
     case "compact":
-      // The song's stage (island.ts buildLyricsPill): 372 wide plus the side
-      // insets, and no taller than the island's window (PANEL_H in island.rs).
-      return lyrics ? { w: STAGE_W, h: STAGE_H } : { w: COMPACT_W, h: NOTCH_H };
+      // The song (island.ts buildLyricsPill): a thin ribbon until the pointer is on it.
+      return lyrics ? { w: STAGE_W, h: hover ? STAGE_H : STRIP_H } : { w: COMPACT_W, h: NOTCH_H };
     case "expanded": {
-      const h = view === "prompt" ? chatPromptHeight(chatCount) : VIEW_LAYOUTS[view].height;
+      const h = VIEW_LAYOUTS[view].height;
       return { w: view === "overview" ? DECK_W : EXPANDED_W, h };
     }
   }

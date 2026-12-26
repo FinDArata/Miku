@@ -51,7 +51,7 @@ Miku's mood is your agents' status. You know what's going on without opening a s
 
 <table>
 <tr>
-<td align="center"><img src="docs/media/miku/notice-agent-finished.png" width="460" alt="A finished agent grows a card out of the capsule, with Open terminal and OK buttons"><br><sub>an agent finishes — a card grows out of the capsule: <b>Open terminal</b> or <b>OK</b>, Miku watching over your session</sub></td>
+<td align="center"><img src="docs/screenshots/img/card-finished.webp" width="460" alt="A finished agent comes down from the island, with Open terminal and Later buttons"><br><sub>an agent finishes and the island says so: <b>Open terminal</b> or <b>Later</b></sub></td>
 </tr>
 </table>
 
@@ -62,16 +62,16 @@ One island at the top of the screen that changes shape with what's going on:
 | State | What you see |
 |---|---|
 | **Closed** | A small capsule: Miku's head and the time, or the date, your Claude usage, the weather or what's playing. It never pops open just because your pointer passes by. |
-| **A notice** | A WhatsApp, LINE or Discord message, a finished agent or a new version grows a card out of the capsule. Unseen ones hang under it: Miku on a thread, holding a sign with the count. |
-| **A song plays** | Her stage: cover, title, artist, Miku singing under the spotlights, and three lines of synced lyrics. |
+| **A notice** | A message, a finished agent or a new version comes down as one ribbon of the island, Miku beside it. It leaves after 10 seconds; approvals and questions stay until you answer. |
+| **A song plays** | A thin ribbon with the running words. Point at it: a small Miku, the sung line, the next one and the buttons. |
 | **Open** | The widget deck: **Today** (what needs you), **Agents**, **Calendar**, **Notif**, **Focus** (pomodoro), **Music**, **Weather**, **PC**, **Meeting** (Cal.com) and **Shelf**. |
 | **An agent asks** | The approval card: Allow / Deny / Always, or the question's choices. |
 
 <table>
 <tr>
-<td align="center"><img src="docs/media/miku/capsule-music.png" width="160" alt="The closed capsule playing music, with a live equalizer"><br><sub><b>Closed</b> — the capsule, with what's playing</sub></td>
-<td align="center"><img src="docs/media/miku/deck-pc.png" width="300" alt="The widget deck open on the PC page: CPU, RAM, Disk, Net"><br><sub><b>Open</b> — the PC page, your busiest process included</sub></td>
-<td align="center"><img src="docs/media/miku/deck-focus.png" width="300" alt="The Focus page, a pomodoro timer at 25:00"><br><sub><b>Focus</b> — 25 minutes of focus, then 5 of rest</sub></td>
+<td align="center"><img src="docs/screenshots/img/island-closed.webp" width="160" alt="The closed capsule playing music, with a live equalizer"><br><sub><b>Closed</b> — the capsule, with what's playing</sub></td>
+<td align="center"><img src="docs/screenshots/img/deck-pc.webp" width="300" alt="The widget deck open on the PC page: CPU, RAM, Disk, Net"><br><sub><b>Open</b> — the PC page, your busiest process included</sub></td>
+<td align="center"><img src="docs/screenshots/img/deck-focus.webp" width="300" alt="The Focus page, a pomodoro timer at 25:00"><br><sub><b>Focus</b> — 25 minutes of focus, then 5 of rest</sub></td>
 </tr>
 </table>
 
@@ -82,37 +82,42 @@ One island at the top of the screen that changes shape with what's going on:
 - 📖 **Dictionary and snippets**: names Miku must always spell right, and triggers that paste a whole block of text.
 - 📝 **Notetaker**: your calls transcribed speaker by speaker, with a summary, key points and to-dos. No bot joins the meeting, and it all runs on your machine.
 - 💬 **« OK Miku »**: ask her out loud to play music, check the weather, add a pill or draft an email.
-- 🤝 **Chat with Claude**: with your own API key, or **on the subscription you already pay for** through the official CLI (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, ZCode).
+- 🤝 **Your own AI**: « OK Miku », styles, summaries and routines answer with your own API key, or **on the subscription you already pay for** through the official CLI (Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Copilot, ZCode).
 
 ## Remember, and see the day
 
-- 🧠 **Memory, on this computer**: one local index of what Miku has already read — the Notetaker's notes, your calendar, Google's events, notices, Mail, Gmail's headers and the agents' turns. `Ctrl+Alt+K` opens the command bar: search, filter by source, open the note, the day, the notice or the agent. No telemetry, nothing fetched twice, Gmail's bodies never leave Google. Clear it or rebuild it from Settings → General → Memory; a Clear is durable until you rebuild.
-- 💬 **Ask Miku, with citations**: from the command bar (`Ctrl+Enter`), she answers from the eight best memories and cites `[1]`, `[2]` — those eight sources (each shortened to about a page), only when you press the button, with a tool-free one-shot on your own configured provider. No provider? The results stay on screen with a line to Settings.
-- ☀️ **Today**: the deck opens on one page for the day — the agents waiting on you (oldest wait first), the next event with its countdown and Join, the open tasks from your own list, the Notetaker's and the agents', the unread mail and notices, and a line to ask Miku. Add a task without leaving the page: the row stays under the scrolling list.
+- 🧠 **Memory, on this computer**: one local index of what Miku has already read — the Notetaker's notes, your calendar, Google's events, notices, Mail, Gmail's headers and the agents' turns. The **Remember** page keeps the facts you give her and a dated journal, and a routine can ask her about them. No telemetry, nothing fetched twice, Gmail's bodies never leave Google. Clear it or rebuild it from Settings → General → Memory; a Clear is durable until you rebuild.
+- ☀️ **Today**: the deck opens on one page for the day — the agents waiting on you (oldest wait first), the next event with its countdown and Join, the open tasks from your own list, the Notetaker's and the agents' and the unread mail and notices. Add a task without leaving the page: the row stays under the scrolling list.
 
 ## Music, karaoke style
 
 - 🎵 Spotify and system media right in the island. Miku dances to the song itself.
 - 🎤 **Karaoke lyrics**: synced lyrics in a floating card, the current line filling with teal in time with the song. Japanese and Korean can show as rōmaji.
 - Lyrics only open for real songs, not for a YouTube Short.
+- **Change lyrics** when the words are wrong: results with album covers, tried on as you pick, kept per song.
 
 <div align="center">
 
-<img src="docs/media/miku/karaoke-stage.png" width="540" alt="Miku's stage: cover, title, synced lyrics, Miku singing under the spotlights">
+<img src="docs/screenshots/img/finder-results.webp" width="640" alt="The Change lyrics window, results grouped with their album covers">
 
-<sub>Her stage: cover, title, artist, three lines of synced lyrics — and Miku singing under the spotlights.</sub>
+</div>
+
+<div align="center">
+
+<img src="docs/screenshots/img/island-lyrics.webp" width="540" alt="Miku singing beside the synced lyrics and the song's buttons">
+
+<sub>Miku sings along: the line being sung, the next one, and the song's buttons.</sub>
 
 </div>
 
 ## Everything else she does
 
-- 📎 **Drop a file on the island**: Miku catches it and puts it on the Shelf. Open it, reveal it, drag it back out, or ask Claude about it.
-- ✉️ **Mail** *(Windows, classic Outlook)*: search, filters, VIP senders, sorting rules with Undo, and mail plans from the chat that only run when you click Run.
+- 📎 **Drop a file on the island**: Miku catches it and puts it on the Shelf. Open it, reveal it or drag it back out.
+- ✉️ **Mail** *(Windows, classic Outlook)*: search, filters, VIP senders and sorting rules with Undo.
 - 🔌 **Integrations**: GitHub, GitLab, Gitea, Vercel, Stripe, n8n, Resend, Notion, Cal.com and WhatsApp (experimental), each with its own pill.
 - 💌 **LINE and Discord** *(Windows, off by default)*: their notifications show in the island, read from the toasts Windows already shows. Nothing is sent anywhere.
 - 🔔 **A sound per notice**: pick Miku's voice, another of her sounds, silence, or your own file for each app.
 - 🖥️ **Miku on the desktop**: drag her out of the island and she floats on your desktop, then flies home when something needs you.
-- 📊 **Weekly recap**: what your agents got done this week, as a stage panel you can share.
 - ⌨️ **Keyboard shortcuts** for everything, all customisable.
 - 🔊 **30 sounds composed in code**. Drop a file with the same name in the sounds folder to replace any of them.
 - 🌍 **16 languages**, Bahasa Indonesia included.
@@ -120,7 +125,7 @@ One island at the top of the screen that changes shape with what's going on:
 
 ## Three looks, three themes
 
-She comes in her three official looks, and **each look themes the whole app**: the island's stage light, the tabs, the buttons, the dictation pill and the Miku window. Pick one in the wardrobe (right-click Miku), or let the season choose: Snow in winter, Sakura in spring.
+She comes in her three official looks, and **each look themes the whole app**: the island's stage light, the tabs, the buttons, the dictation pill and the Miku window. Pick one in the wardrobe (Miku window or tray menu), or let the season choose: Snow in winter, Sakura in spring.
 
 <table>
 <tr>
@@ -194,7 +199,7 @@ Click the Miku icon in the system tray → **Settings…**
 
 <table>
 <tr>
-<td align="center"><img src="docs/media/miku/hub-home.png" width="440" alt="The Miku window: settings home with the skin, dictation, agents and pills at a glance"><br><sub>The Miku window — every corner of her at a glance, her agents included.</sub></td>
+<td align="center"><img src="docs/screenshots/img/hub-menu.webp" width="440" alt="The Miku window: Miku surrounded by a bubble for each page"><br><sub>The Miku window — one bubble for each page.</sub></td>
 </tr>
 </table>
 
@@ -209,12 +214,11 @@ Click the Miku icon in the system tray → **Settings…**
 | Click 3 times fast | 😵‍💫 dizzy for a few seconds |
 | Swipe or press ← / → on the overview | the next pill's slide, with a little "mi-ku" |
 | Drag a file onto the island | she catches it |
-| Right-click Miku | the wardrobe: classic, Snow or Sakura |
 | Hold right Ctrl and speak, in any app | your words are pasted |
 
 ## Privacy
 
-- **No telemetry, no account.** Nothing about you leaves your machine unless you plug in a service.
+- **No telemetry, no account.** Nothing about you leaves your machine unless you plug in a service, with two exceptions for music: lyrics are looked up by the song's name on LRCLIB (and NetEase unless you turn it off), and **Change lyrics** sends the song's name, artist and album to Apple for album covers while its window is open (Settings → Lyrics turns that off).
 - **Keys stay in your OS keychain**: Windows Credential Manager or the Linux Secret Service, never on disk.
 - **Dictation and the Notetaker run offline** once their models are downloaded.
 - **Updates are opt-in**: Miku only asks GitHub's releases API about new versions after you agree.

@@ -57,9 +57,15 @@ export function modelsControl(ctx: HubContext, onReady?: () => void): HTMLElemen
   return el;
 }
 
-async function flowSettingsBody(page: HTMLElement, ctx: HubContext) {
+/**
+ * The dictation's own settings, for the two parts of Settings that hold them:
+ * "dictation" (keys, microphone, voice model, summaries) and "privacy".
+ */
+export async function flowSettingsBody(page: HTMLElement, ctx: HubContext, only: "dictation" | "privacy") {
   const status = await ctx.refresh();
   const prefs = status.prefs;
+
+  if (only === "privacy") return privacyCard(page, ctx);
 
   // ── Keys ──
   const keys: [FlowKey, string][] = [
@@ -138,17 +144,15 @@ async function flowSettingsBody(page: HTMLElement, ctx: HubContext) {
   page.append(label(t("Notetaker")));
   page.append(anchor("flow.summary", card(
     row(t("Summaries"), null, select([["claude", t("Claude (your key)")], ["off", t("No summary")]], prefs.summaryEngine, (engine) => void ctx.setPrefs((p) => (p.summaryEngine = engine)))),
-    h("div", { class: "hub-note", text: t("With Claude, the transcript (never the audio) goes to Anthropic with your key from Notch → Chat.") }),
+    h("div", { class: "hub-note", text: t("With Claude, the transcript (never the audio) goes to Anthropic with your key from Settings → AI & accounts.") }),
     divider(),
     h("div", { class: "hub-note", text: t("Everything stays on this computer. Tell the people in the call that you are recording.") }),
   )));
 
-  // ── App ──
-  page.append(label(t("App")));
-  page.append(anchor("flow.app", card(
-    row(t("Open this window when you open Miku"), t("Not when Miku starts with the computer."), toggle(prefs.openAtLaunch, (on) => void ctx.setPrefs((p) => (p.openAtLaunch = on)))),
-  )));
+}
 
+function privacyCard(page: HTMLElement, ctx: HubContext) {
+  const prefs = ctx.status.prefs;
   // ── Privacy ──
   page.append(label(t("Privacy")));
   const keep: [string, string][] = [["0", t("Don't keep")], ["7", t("7 days")], ["30", t("30 days")], ["365", t("1 year")], ["-1", t("Forever")]];
@@ -229,26 +233,4 @@ function shortcutRecorder(combo: string[], platform: "windows" | "linux", onDone
     window.addEventListener("keyup", up, true);
   }
   return el;
-}
-
-/**
- * Settings: what the dictation does — its keys, its microphone, the voice
- * model, the Notetaker's summaries, the window and the history. The island's
- * settings live on "The island" page, so a switch is found in one place only.
- */
-export async function settingsViewPage(page: HTMLElement, ctx: HubContext) {
-  page.append(ctx.hero("settingsView", t("Settings"), t("Dictation and how Miku behaves.")));
-  const body = h("div", { class: "hub-page-body" });
-  page.append(body);
-  await flowSettingsBody(body, ctx);
-}
-
-/**
- * The dictation settings on their own, with the band they had before. Not
- * drawn by the window (the sidebar's Settings row renders settingsViewPage);
- * kept for the tests, which draw this page to exercise the body.
- */
-export async function flowSettingsPage(page: HTMLElement, ctx: HubContext) {
-  page.append(ctx.hero("flowsettings", t("Settings"), null));
-  await flowSettingsBody(page, ctx);
 }

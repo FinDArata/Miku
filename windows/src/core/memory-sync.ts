@@ -101,7 +101,7 @@ export async function start(): Promise<void> {
   started = true;
   enabledKey = JSON.stringify(State.settings.memorySources ?? {});
   State.subscribe(schedule);
-  // A rebuild, from Settings or the command bar, wants the island's sources
+  // A rebuild, from Settings, wants the island's sources
   // back; a settings save may have flipped one of their switches.
   void onEvent<unknown>("memory-reindex", () => void flush(true));
   // The settings arrive in the payload: this listener runs before the one that

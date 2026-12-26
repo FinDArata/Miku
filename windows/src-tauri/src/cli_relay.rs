@@ -19,21 +19,17 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::Value;
 use tokio::io::AsyncWriteExt;
 
-use crate::chat::{self, Chat, ChatContext, ChatReply, ModelInfo};
+use crate::chat::ModelInfo;
 use crate::i18n::tf;
 use crate::settings::Settings;
 use crate::{claude_code, platform, secrets, settings};
 
 /// How long a chat turn may take: it may search the web.
 const CHAT_TIMEOUT: Duration = Duration::from_secs(180);
-/// A dropped text file's contents go in the prompt up to this size.
-const MAX_INLINE_TEXT: u64 = 200_000;
 
-/// The Gemini CLI policy that keeps a run off the web while it reads a file.
-const NO_WEB_POLICY: &str = "[[rule]]\ntoolName = [\"google_web_search\", \"web_fetch\"]\ndecision = \"deny\"\npriority = 900\ndenyMessage = \"No web while Miku reads a file.\"\n";
 /// Ask's Gemini policy: the same tools denied, worded for memory.
 const NO_WEB_ASK_POLICY: &str = "[[rule]]\ntoolName = [\"google_web_search\", \"web_fetch\"]\ndecision = \"deny\"\npriority = 900\ndenyMessage = \"No web while Miku answers from her memory.\"\n";
 
@@ -518,55 +514,6 @@ fn needs_sign_in(text: &str) -> bool {
 
 // ── The chat ──────────────────────────────────────────────────────────────────
 
-/// One chat turn with `provider` answered through the user's subscription.
-pub async fn send(
-    chat: &Chat,
-    provider: &str,
-    model: &str,
-    query: String,
-    context: Option<ChatContext>,
-) -> Result<ChatReply, String> {
-    let Some((cli, exe)) = installed(provider) else {
-        let tool = clis_for(provider).first().map(|c| c.name()).unwrap_or(provider);
-        return Err(tf(
-            "{tool} is not installed. Install it from Settings → Chat, sign in once in a terminal, then ask again.",
-            &[("tool", tool)],
-        ));
-    };
-    let turn = chat.begin(&format!("subscription:{provider}"));
-    let reads_file = turn.first && matches!(context, Some(ChatContext::File { .. }));
-    let system = chat::system_prompt(!reads_file);
-    let text = if cli == Cli::Claude {
-        // Reading a dropped file, Claude Code reads it itself and gets no web at all.
-        let inbox = crate::files::inbox_dir();
-        let tools: &[&str] = if reads_file { &["Read"] } else { &["WebSearch", "WebFetch"] };
-        let prompt = claude_code::chat_prompt(&turn.history, turn.first, context.as_ref(), &query);
-        claude_code::ask(&claude_code::Request {
-            model,
-            system: &system,
-            prompt: &prompt,
-            tools,
-            read_dir: reads_file.then_some(inbox.as_path()),
-            timeout: CHAT_TIMEOUT,
-        })
-        .await?
-    } else {
-        let prompt = chat_prompt(&turn.history, turn.first, context.as_ref(), &query);
-        let policy = (cli == Cli::Gemini && reads_file).then(|| {
-            let path = settings::local_dir().join("relay").join("gemini-no-web.toml");
-            let _ = std::fs::create_dir_all(settings::local_dir().join("relay"));
-            let _ = std::fs::write(&path, NO_WEB_POLICY);
-            path
-        });
-        let request = Request { model: None, system: &system, prompt: &prompt, web: !reads_file, no_web_policy: policy.as_deref() };
-        ask(cli, &exe, &request).await?
-    };
-    // The record keeps the file's name, never its contents: later turns search the web.
-    let plain = chat::plain_question(turn.first, context.as_ref(), &query);
-    chat.commit(&turn, json!({ "role": "user", "content": plain }), json!({ "role": "assistant", "content": text }), &plain, &text);
-    Ok(ChatReply { text })
-}
-
 /// One tool-free answer for Ask: the tool answers as a plain completion, with
 /// no web and no tools wherever the CLI lets Miku turn them off. It never
 /// touches the chat's history (there is no Chat here).
@@ -603,43 +550,6 @@ pub async fn send_once(provider: &str, model: &str, system: &str, prompt: &str) 
     ask(cli, &exe, &request).await
 }
 
-/// One chat turn as a single prompt for the tools other than Claude Code: the
-/// earlier plain turns, then a text file's contents or the window, then the question.
-fn chat_prompt(history: &[Value], first: bool, context: Option<&ChatContext>, query: &str) -> String {
-    let mut out = String::new();
-    if !history.is_empty() {
-        out.push_str("The conversation so far:\n<conversation>\n");
-        for turn in history {
-            let role = turn.get("role").and_then(Value::as_str).unwrap_or("user");
-            let text = turn.get("content").and_then(Value::as_str).unwrap_or("");
-            out.push_str(&format!("<{role}>\n{text}\n</{role}>\n"));
-        }
-        out.push_str("</conversation>\n\nThe user's new message:\n");
-    }
-    match context.filter(|_| first) {
-        Some(ChatContext::File { name, path }) => match inline_text(Path::new(path)) {
-            Some(body) => out.push_str(&format!("File: {name}\nFile contents:\n{body}\n\n")),
-            None => out.push_str(&format!("File: {name} (its contents can't be read here)\n\n")),
-        },
-        Some(ChatContext::Window { app_name, title, url }) => {
-            out.push_str(&chat::window_line(app_name, title, url.as_deref()));
-            out.push_str("\n\n");
-        }
-        None => {}
-    }
-    out.push_str(query);
-    out
-}
-
-/// A text file's contents, up to MAX_INLINE_TEXT; nothing for anything else.
-fn inline_text(path: &Path) -> Option<String> {
-    if std::fs::metadata(path).ok()?.len() > MAX_INLINE_TEXT {
-        return None;
-    }
-    let text = String::from_utf8(std::fs::read(path).ok()?).ok()?;
-    (!text.contains('\0')).then_some(text)
-}
-
 /// Settings → Chat: the switch of `provider` moved.
 pub fn set(settings: &mut Settings, provider: &str, on: bool) {
     if clis_for(provider).is_empty() {
@@ -648,7 +558,7 @@ pub fn set(settings: &mut Settings, provider: &str, on: bool) {
     settings.chat_subscriptions.insert(provider.to_string(), on);
     // The chat can't stay on a provider that no longer answers.
     if !on && subscription_only(provider) && settings.chat_provider == provider {
-        settings.chat_provider = chat::ANTHROPIC.into();
+        settings.chat_provider = crate::chat::ANTHROPIC.into();
     }
 }
 
@@ -763,19 +673,6 @@ mod tests {
             "ZCode gave no answer. (Error: model not available)"
         );
         assert!(parse(Cli::Zcode, b"", b"Error: not logged in. Run zcode login\n", false).unwrap_err().ends_with("zcode login"));
-    }
-
-    #[test]
-    fn a_file_goes_in_the_prompt_but_not_in_the_history() {
-        let dir = std::env::temp_dir().join(format!("kanon-cli-relay-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("notes.txt");
-        std::fs::write(&path, "secret plan").unwrap();
-        let file = ChatContext::File { name: "notes.txt".into(), path: path.to_string_lossy().into_owned() };
-        let p = chat_prompt(&[], true, Some(&file), "Sum it up");
-        assert!(p.starts_with("File: notes.txt\nFile contents:\nsecret plan\n\n") && p.ends_with("Sum it up"));
-        assert!(!chat::plain_question(true, Some(&file), "Sum it up").contains("secret plan"));
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

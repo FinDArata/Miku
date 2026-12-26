@@ -24,8 +24,6 @@ export interface ShortcutHost {
   setPinned(on: boolean): void;
   /** Gives the island the keyboard, so the in-island keys work (Mac: makeKey). */
   takeKeyboard(): void;
-  /** The wardrobe from any state, or back if it is open (Island.wardrobeAnywhere). */
-  wardrobeAnywhere(): void;
   /** False where Mochi can't leave the island (GNOME on Wayland). */
   canLeaveIsland(): boolean;
   /** Mochi out to the desktop, or home (DesktopMochiController.flyOutOrHome). */
@@ -58,20 +56,6 @@ export function runGlobalShortcut(host: ShortcutHost, action: string, resume: ()
         host.alert(State.defaultView());
         host.takeKeyboard();
       }
-      break;
-
-    case "openChat":
-      resume();
-      host.alert("prompt");
-      break;
-
-    // The command bar over Miku's memory (views/memory.ts). Its field takes
-    // the keyboard when the view lands, like the chat's — and again when the
-    // bar is already open (Esc closed it, the shortcut brings it back).
-    case "openMemory":
-      resume();
-      host.alert("memory");
-      host.takeKeyboard();
       break;
 
     case "goToAlert": {
@@ -141,8 +125,6 @@ export function runGlobalShortcut(host: ShortcutHost, action: string, resume: ()
       host.flyOutOrHome();
       break;
 
-    // wardrobeToggle never comes this way (Rust sends `open-wardrobe`), and
-    // attachFrontWindow isn't in this version.
     default:
       break;
   }
@@ -171,16 +153,6 @@ export function runIslandKey(host: ShortcutHost, action: IslandKeyAction) {
     case "diff":
       host.viewCommand("toggleDiff");
       break;
-    case "newChat":
-      // Not while an answer is on its way: it would land in the new chat.
-      if (State.stateOverride === "thinking") return;
-      State.chatHistory = [];
-      State.droppedFile = null;
-      State.promptContext = null;
-      void Bridge.chatReset();
-      Sound.play("blip");
-      host.setView("prompt");
-      break;
     case "settings":
       void Bridge.openSettingsWindow();
       break;
@@ -199,13 +171,6 @@ function inTextField(target: EventTarget | null): boolean {
 
 export function registerShortcutHandlers(host: ShortcutHost, resume: () => void) {
   void onEvent<string>("shortcut", (action) => runGlobalShortcut(host, action, resume));
-  // The wardrobe shortcut comes as its own event (shortcuts.rs): it opens the
-  // wardrobe (mochi/wardrobe.ts, views/wardrobe.ts), or closes it again.
-  void onEvent<null>("open-wardrobe", () => {
-    resume();
-    host.wardrobeAnywhere();
-  });
-
   // Capture phase: the chat field stops its own key events from bubbling.
   window.addEventListener(
     "keydown",

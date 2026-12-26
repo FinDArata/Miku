@@ -88,7 +88,7 @@ export async function rememberPage(page: HTMLElement, ctx: HubContext) {
     "section",
     { class: "hub-card remember-card" },
     h("div", { class: "hub-group", text: t("What Miku remembers") }),
-    h("div", { class: "hub-note", text: t("Facts you asked Miku to keep. Search and Ask Miku find them.") }),
+    h("div", { class: "hub-note", text: t("Facts you asked Miku to keep. Routines use them when they ask Miku.") }),
     factsBody,
   );
 

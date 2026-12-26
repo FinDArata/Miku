@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Miku 0.3.0: semua layar</title>
+<style>
+:root{color-scheme:dark;--miku:#39c5bb;--miku-tint:rgba(57,197,187,.12);--miku-line:rgba(57,197,187,.3);--ink:#f5f6f8;--dim:#a3abb5;--card:#141518;--hairline:rgba(255,255,255,.07)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:68px}
+body{margin:0;background:#0b0d0f;color:var(--ink);font:14px/1.5 system-ui,"Segoe UI Variable","Segoe UI","Noto Sans",sans-serif}
+header,main,footer{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding-top:40px;padding-bottom:20px}
+h1{margin:0;font-size:30px;line-height:1.2}
+h2{margin:0;font-size:20px}
+header p,.lead,footer{color:var(--dim)}
+header p{margin:8px 0 0;max-width:68ch}
+.lead{margin:2px 0 16px}
+nav{position:sticky;top:0;z-index:1;background:#0b0d0f;border-bottom:1px solid var(--hairline)}
+nav div{max-width:1240px;margin:0 auto;padding:10px 20px;display:flex;gap:6px;overflow-x:auto}
+nav a{flex:none;padding:6px 12px;border-radius:999px;color:var(--ink);text-decoration:none}
+nav a:hover{background:var(--miku-tint)}
+nav small{color:var(--miku)}
+section{padding:32px 0 12px}
+.grid{display:grid;gap:16px;align-items:start}
+.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.page{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+figure{margin:0;background:var(--card);border:1px solid var(--hairline);border-radius:12px;overflow:hidden}
+figure:hover{border-color:var(--miku-line)}
+figure a{display:block}
+figure img{display:block;width:100%;background:#4d6f80}
+.wide img{height:auto}
+.page img{height:auto;aspect-ratio:1100/720;object-fit:cover;object-position:top;background:#0e0f11}
+figcaption{padding:10px 12px}
+figcaption span{display:block;color:var(--dim);font-size:13px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--miku);outline-offset:-2px}
+footer{padding-top:24px;padding-bottom:40px;font-size:13px}
+dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(5,6,7,.96);color:var(--ink)}
+dialog[open]{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--hairline)}
+.bar b{flex:1;min-width:0}
+.bar button{min-width:40px;height:36px;border:1px solid var(--hairline);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.bar button:hover{border-color:var(--miku-line)}
+.view{flex:1;overflow:auto;padding:16px;display:flex}
+.view img{margin:auto;max-width:100%;height:auto}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>Miku 0.3.0: semua layar</h1>
+<p>78 gambar dari antarmuka asli aplikasi, dalam Bahasa Indonesia. Nama, proyek, lagu, dan angka di dalamnya cuma data contoh. Klik gambar untuk memperbesar.</p>
+</header>
+<nav aria-label="Bagian"><div><a href="#pulau">Pulau <small>9</small></a><a href="#lirik">Ganti lirik <small>7</small></a><a href="#deck">Deck <small>11</small></a><a href="#kartu">Kartu notifikasi <small>18</small></a><a href="#jendela">Jendela Miku <small>22</small></a><a href="#skin">Skin dan pose <small>4</small></a><a href="#kecil">Jendela kecil <small>7</small></a></div></nav>
+<main>
+<section id="pulau">
+<h2>Pulau</h2>
+<p class="lead">Bagian Miku yang nempel di atas layar.</p>
+<div class="grid wide">
+<figure><a href="img/island-greeting.webp"><img src="img/island-greeting.webp" width="1520" height="460" loading="lazy" alt="Sapaan. Miku muncul sebagai hologram tiap aplikasi dibuka"></a><figcaption><b>Sapaan</b><span>Miku muncul sebagai hologram tiap aplikasi dibuka</span></figcaption></figure>
+<figure><a href="img/island-closed.webp"><img src="img/island-closed.webp" width="1520" height="460" loading="lazy" alt="Pulau tertutup. Wajah Miku, lagu yang diputar, dan jumlah file di rak"></a><figcaption><b>Pulau tertutup</b><span>Wajah Miku, lagu yang diputar, dan jumlah file di rak</span></figcaption></figure>
+<figure><a href="img/island-lyrics.webp"><img src="img/island-lyrics.webp" width="1520" height="460" loading="lazy" alt="Pita lirik. Lirik berjalan di pita tipis"></a><figcaption><b>Pita lirik</b><span>Lirik berjalan di pita tipis</span></figcaption></figure>
+<figure><a href="img/island-lyrics-hover.webp"><img src="img/island-lyrics-hover.webp" width="1520" height="460" loading="lazy" alt="Pita lirik disorot. Dua baris lirik, tombol, dan kaca pembesar Ganti lirik"></a><figcaption><b>Pita lirik disorot</b><span>Dua baris lirik, tombol, dan kaca pembesar Ganti lirik</span></figcaption></figure>
+<figure><a href="img/island-lyrics-news.webp"><img src="img/island-lyrics-news.webp" width="1520" height="460" loading="lazy" alt="Kabar di atas pita lirik. Kabar menang, lirik kembali setelahnya"></a><figcaption><b>Kabar di atas pita lirik</b><span>Kabar menang, lirik kembali setelahnya</span></figcaption></figure>
+<figure><a href="img/island-lyrics-snow.webp"><img src="img/island-lyrics-snow.webp" width="1520" height="460" loading="lazy" alt="Pita lirik Snow. Ikut warna Snow Miku"></a><figcaption><b>Pita lirik Snow</b><span>Ikut warna Snow Miku</span></figcaption></figure>
+<figure><a href="img/island-lyrics-sakura.webp"><img src="img/island-lyrics-sakura.webp" width="1520" height="460" loading="lazy" alt="Pita lirik Sakura. Ikut warna Sakura Miku"></a><figcaption><b>Pita lirik Sakura</b><span>Ikut warna Sakura Miku</span></figcaption></figure>
+<figure><a href="img/lyrics-clear-dark.webp"><img src="img/lyrics-clear-dark.webp" width="840" height="220" loading="lazy" alt="Kartu lirik tembus pandang. Cuma liriknya, di latar gelap"></a><figcaption><b>Kartu lirik tembus pandang</b><span>Cuma liriknya, di latar gelap</span></figcaption></figure>
+<figure><a href="img/lyrics-clear-light.webp"><img src="img/lyrics-clear-light.webp" width="840" height="220" loading="lazy" alt="Kartu lirik di latar terang. Teks tetap terbaca"></a><figcaption><b>Kartu lirik di latar terang</b><span>Teks tetap terbaca</span></figcaption></figure>
+</div>
+</section>
+
+<section id="lirik">
+<h2>Ganti lirik</h2>
+<p class="lead">Jendela untuk memilih lirik yang benar, lengkap dengan cover album.</p>
+<div class="grid wide">
+<figure><a href="img/finder-results.webp"><img src="img/finder-results.webp" width="2080" height="1440" loading="lazy" alt="Hasil pencarian. Cocok, Versi lain, dan Artis lain"></a><figcaption><b>Hasil pencarian</b><span>Cocok, Versi lain, dan Artis lain</span></figcaption></figure>
+<figure><a href="img/finder-small.webp"><img src="img/finder-small.webp" width="1520" height="1120" loading="lazy" alt="Ukuran terkecil. Jendela 760 x 560"></a><figcaption><b>Ukuran terkecil</b><span>Jendela 760 x 560</span></figcaption></figure>
+<figure><a href="img/finder-empty.webp"><img src="img/finder-empty.webp" width="2080" height="1440" loading="lazy" alt="Tidak ketemu. Miku menyarankan cari judulnya saja"></a><figcaption><b>Tidak ketemu</b><span>Miku menyarankan cari judulnya saja</span></figcaption></figure>
+<figure><a href="img/finder-offline.webp"><img src="img/finder-offline.webp" width="2080" height="1440" loading="lazy" alt="Layanan tidak bisa dihubungi. Ada tombol coba lagi"></a><figcaption><b>Layanan tidak bisa dihubungi</b><span>Ada tombol coba lagi</span></figcaption></figure>
+<figure><a href="img/finder-covers-off.webp"><img src="img/finder-covers-off.webp" width="2080" height="1440" loading="lazy" alt="Cover album dimatikan. Tidak ada yang dikirim ke Apple"></a><figcaption><b>Cover album dimatikan</b><span>Tidak ada yang dikirim ke Apple</span></figcaption></figure>
+<figure><a href="img/finder-snow.webp"><img src="img/finder-snow.webp" width="2080" height="1440" loading="lazy" alt="Snow. Warna Snow Miku"></a><figcaption><b>Snow</b><span>Warna Snow Miku</span></figcaption></figure>
+<figure><a href="img/finder-sakura.webp"><img src="img/finder-sakura.webp" width="2080" height="1440" loading="lazy" alt="Sakura. Warna Sakura Miku"></a><figcaption><b>Sakura</b><span>Warna Sakura Miku</span></figcaption></figure>
+</div>
+</section>
+
+<section id="deck">
+<h2>Deck</h2>
+<p class="lead">Isi pulau saat dibuka, satu tab untuk tiap urusan.</p>
+<div class="grid wide">
+<figure><a href="img/deck-today.webp"><img src="img/deck-today.webp" width="1520" height="688" loading="lazy" alt="Today. Acara berikutnya, tugas, dan yang belum dibaca"></a><figcaption><b>Today</b><span>Acara berikutnya, tugas, dan yang belum dibaca</span></figcaption></figure>
+<figure><a href="img/deck-agents.webp"><img src="img/deck-agents.webp" width="1520" height="688" loading="lazy" alt="Agents. Langkah agen yang sedang jalan"></a><figcaption><b>Agents</b><span>Langkah agen yang sedang jalan</span></figcaption></figure>
+<figure><a href="img/deck-calendar.webp"><img src="img/deck-calendar.webp" width="1520" height="688" loading="lazy" alt="Calendar. Kalender bulanan dan agenda"></a><figcaption><b>Calendar</b><span>Kalender bulanan dan agenda</span></figcaption></figure>
+<figure><a href="img/deck-notif.webp"><img src="img/deck-notif.webp" width="1520" height="688" loading="lazy" alt="Notif. Riwayat notifikasi per aplikasi"></a><figcaption><b>Notif</b><span>Riwayat notifikasi per aplikasi</span></figcaption></figure>
+<figure><a href="img/deck-focus.webp"><img src="img/deck-focus.webp" width="1520" height="688" loading="lazy" alt="Focus. Timer Pomodoro"></a><figcaption><b>Focus</b><span>Timer Pomodoro</span></figcaption></figure>
+<figure><a href="img/deck-music.webp"><img src="img/deck-music.webp" width="1520" height="688" loading="lazy" alt="Music. Lagu yang diputar"></a><figcaption><b>Music</b><span>Lagu yang diputar</span></figcaption></figure>
+<figure><a href="img/deck-weather.webp"><img src="img/deck-weather.webp" width="1520" height="688" loading="lazy" alt="Weather. Cuaca dan prakiraan per jam"></a><figcaption><b>Weather</b><span>Cuaca dan prakiraan per jam</span></figcaption></figure>
+<figure><a href="img/deck-pc.webp"><img src="img/deck-pc.webp" width="1520" height="688" loading="lazy" alt="PC. CPU, RAM, disk, jaringan, dan baterai"></a><figcaption><b>PC</b><span>CPU, RAM, disk, jaringan, dan baterai</span></figcaption></figure>
+<figure><a href="img/deck-meeting.webp"><img src="img/deck-meeting.webp" width="1520" height="688" loading="lazy" alt="Meeting. Hitung mundur rapat Cal.com"></a><figcaption><b>Meeting</b><span>Hitung mundur rapat Cal.com</span></figcaption></figure>
+<figure><a href="img/deck-shelf.webp"><img src="img/deck-shelf.webp" width="1520" height="688" loading="lazy" alt="Shelf. Rak file sementara"></a><figcaption><b>Shelf</b><span>Rak file sementara</span></figcaption></figure>
+<figure><a href="img/deck-catch.webp"><img src="img/deck-catch.webp" width="1520" height="688" loading="lazy" alt="Shelf, file diseret. Miku siap menangkap file"></a><figcaption><b>Shelf, file diseret</b><span>Miku siap menangkap file</span></figcaption></figure>
+</div>
+</section>
+
+<section id="kartu">
+<h2>Kartu notifikasi</h2>
+<p class="lead">Kartu yang turun sendiri dari pulau.</p>
+<div class="grid wide">
+<figure><a href="img/card-approval.webp"><img src="img/card-approval.webp" width="1520" height="460" loading="lazy" alt="Permintaan izin. Izinkan atau tolak perintah agen"></a><figcaption><b>Permintaan izin</b><span>Izinkan atau tolak perintah agen</span></figcaption></figure>
+<figure><a href="img/card-question.webp"><img src="img/card-question.webp" width="1520" height="460" loading="lazy" alt="Pertanyaan agen. Jawab langsung dari pilihan"></a><figcaption><b>Pertanyaan agen</b><span>Jawab langsung dari pilihan</span></figcaption></figure>
+<figure><a href="img/card-chat.webp"><img src="img/card-chat.webp" width="1520" height="460" loading="lazy" alt="Pesan LINE. Teks Jepang dapat baris romaji"></a><figcaption><b>Pesan LINE</b><span>Teks Jepang dapat baris romaji</span></figcaption></figure>
+<figure><a href="img/card-toast.webp"><img src="img/card-toast.webp" width="1520" height="460" loading="lazy" alt="Notifikasi aplikasi lain. Notifikasi Windows biasa"></a><figcaption><b>Notifikasi aplikasi lain</b><span>Notifikasi Windows biasa</span></figcaption></figure>
+<figure><a href="img/card-briefing.webp"><img src="img/card-briefing.webp" width="1520" height="460" loading="lazy" alt="Ringkasan harian. Acara hari ini dalam satu baris"></a><figcaption><b>Ringkasan harian</b><span>Acara hari ini dalam satu baris</span></figcaption></figure>
+<figure><a href="img/card-whatsnew.webp"><img src="img/card-whatsnew.webp" width="1520" height="460" loading="lazy" alt="Yang baru. Muncul setelah pembaruan"></a><figcaption><b>Yang baru</b><span>Muncul setelah pembaruan</span></figcaption></figure>
+<figure><a href="img/card-welcome.webp"><img src="img/card-welcome.webp" width="1520" height="460" loading="lazy" alt="Selamat datang. Muncul saat pertama kali dipakai"></a><figcaption><b>Selamat datang</b><span>Muncul saat pertama kali dipakai</span></figcaption></figure>
+<figure><a href="img/card-finished.webp"><img src="img/card-finished.webp" width="1520" height="460" loading="lazy" alt="Agen selesai. Hasil akhir sesi, Miku di sampingnya"></a><figcaption><b>Agen selesai</b><span>Hasil akhir sesi, Miku di sampingnya</span></figcaption></figure>
+<figure><a href="img/card-failed.webp"><img src="img/card-failed.webp" width="1520" height="460" loading="lazy" alt="Agen gagal. Sesi berhenti karena galat"></a><figcaption><b>Agen gagal</b><span>Sesi berhenti karena galat</span></figcaption></figure>
+<figure><a href="img/card-break.webp"><img src="img/card-break.webp" width="1520" height="460" loading="lazy" alt="Saatnya istirahat. Setelah lama bekerja"></a><figcaption><b>Saatnya istirahat</b><span>Setelah lama bekerja</span></figcaption></figure>
+<figure><a href="img/view-update.webp"><img src="img/view-update.webp" width="1520" height="460" loading="lazy" alt="Pembaruan. Nomor versi di gambar ini hanya contoh"></a><figcaption><b>Pembaruan</b><span>Nomor versi di gambar ini hanya contoh</span></figcaption></figure>
+<figure><a href="img/card-approval-long.webp"><img src="img/card-approval-long.webp" width="1520" height="484" loading="lazy" alt="Perintah panjang. Izinkan terkunci sampai Lihat semua dibuka"></a><figcaption><b>Perintah panjang</b><span>Izinkan terkunci sampai Lihat semua dibuka</span></figcaption></figure>
+<figure><a href="img/card-queue.webp"><img src="img/card-queue.webp" width="1520" height="460" loading="lazy" alt="Antrean izin. Beberapa permintaan menunggu giliran"></a><figcaption><b>Antrean izin</b><span>Beberapa permintaan menunggu giliran</span></figcaption></figure>
+<figure><a href="img/card-later.webp"><img src="img/card-later.webp" width="1520" height="460" loading="lazy" alt="Tanda Nanti. Permintaan yang ditunda tetap bisa dibuka"></a><figcaption><b>Tanda Nanti</b><span>Permintaan yang ditunda tetap bisa dibuka</span></figcaption></figure>
+<figure><a href="img/card-reply.webp"><img src="img/card-reply.webp" width="1520" height="460" loading="lazy" alt="Balas pesan. Balas WhatsApp dari pulau"></a><figcaption><b>Balas pesan</b><span>Balas WhatsApp dari pulau</span></figcaption></figure>
+<figure><a href="img/card-gmail.webp"><img src="img/card-gmail.webp" width="1520" height="460" loading="lazy" alt="Email baru. Kabar Gmail"></a><figcaption><b>Email baru</b><span>Kabar Gmail</span></figcaption></figure>
+<figure><a href="img/card-calendar.webp"><img src="img/card-calendar.webp" width="1520" height="460" loading="lazy" alt="Acara kalender. Pengingat sebelum acara mulai"></a><figcaption><b>Acara kalender</b><span>Pengingat sebelum acara mulai</span></figcaption></figure>
+<figure><a href="img/card-update.webp"><img src="img/card-update.webp" width="1520" height="460" loading="lazy" alt="Versi baru. Dibuka lewat tombolnya"></a><figcaption><b>Versi baru</b><span>Dibuka lewat tombolnya</span></figcaption></figure>
+</div>
+</section>
+
+<section id="jendela">
+<h2>Jendela Miku</h2>
+<p class="lead">Halaman utama dan semua pengaturan. Klik gambar untuk melihat halaman utuh.</p>
+<div class="grid page">
+<figure><a href="img/hub-menu.webp"><img src="img/hub-menu.webp" width="2200" height="1440" loading="lazy" alt="Menu"></a><figcaption><b>Menu</b></figcaption></figure>
+<figure><a href="img/hub-wardrobe.webp"><img src="img/hub-wardrobe.webp" width="2200" height="1760" loading="lazy" alt="Lemari"></a><figcaption><b>Lemari</b></figcaption></figure>
+<figure><a href="img/hub-dictation.webp"><img src="img/hub-dictation.webp" width="2200" height="1596" loading="lazy" alt="Dikte"></a><figcaption><b>Dikte</b></figcaption></figure>
+<figure><a href="img/hub-notes.webp"><img src="img/hub-notes.webp" width="2200" height="3044" loading="lazy" alt="Notetaker"></a><figcaption><b>Notetaker</b></figcaption></figure>
+<figure><a href="img/hub-remember.webp"><img src="img/hub-remember.webp" width="2200" height="2446" loading="lazy" alt="Ingat"></a><figcaption><b>Ingat</b></figcaption></figure>
+<figure><a href="img/hub-routines.webp"><img src="img/hub-routines.webp" width="2200" height="1546" loading="lazy" alt="Rutinitas"></a><figcaption><b>Rutinitas</b></figcaption></figure>
+<figure><a href="img/hub-words.webp"><img src="img/hub-words.webp" width="2200" height="1440" loading="lazy" alt="Kata: Kamus"></a><figcaption><b>Kata: Kamus</b></figcaption></figure>
+<figure><a href="img/hub-snippets.webp"><img src="img/hub-snippets.webp" width="2200" height="1476" loading="lazy" alt="Kata: Cuplikan"></a><figcaption><b>Kata: Cuplikan</b></figcaption></figure>
+<figure><a href="img/hub-styles.webp"><img src="img/hub-styles.webp" width="2200" height="1440" loading="lazy" alt="Gaya"></a><figcaption><b>Gaya</b></figcaption></figure>
+<figure><a href="img/hub-settingsView.webp"><img src="img/hub-settingsView.webp" width="2200" height="3386" loading="lazy" alt="Pengaturan"></a><figcaption><b>Pengaturan</b></figcaption></figure>
+<figure><a href="img/hub-general.webp"><img src="img/hub-general.webp" width="2200" height="7222" loading="lazy" alt="Pulau: Umum"></a><figcaption><b>Pulau: Umum</b></figcaption></figure>
+<figure><a href="img/hub-pills.webp"><img src="img/hub-pills.webp" width="2200" height="2012" loading="lazy" alt="Pulau: Tab aktif"></a><figcaption><b>Pulau: Tab aktif</b></figcaption></figure>
+<figure><a href="img/hub-agents.webp"><img src="img/hub-agents.webp" width="2200" height="3850" loading="lazy" alt="Pulau: Agen"></a><figcaption><b>Pulau: Agen</b></figcaption></figure>
+<figure><a href="img/hub-chat.webp"><img src="img/hub-chat.webp" width="2200" height="2922" loading="lazy" alt="Pulau: Obrolan"></a><figcaption><b>Pulau: Obrolan</b></figcaption></figure>
+<figure><a href="img/hub-voice.webp"><img src="img/hub-voice.webp" width="2200" height="1784" loading="lazy" alt="Pulau: OK Miku"></a><figcaption><b>Pulau: OK Miku</b></figcaption></figure>
+<figure><a href="img/hub-shortcuts.webp"><img src="img/hub-shortcuts.webp" width="2200" height="2540" loading="lazy" alt="Pulau: Pintasan"></a><figcaption><b>Pulau: Pintasan</b></figcaption></figure>
+<figure><a href="img/hub-mail.webp"><img src="img/hub-mail.webp" width="2200" height="1654" loading="lazy" alt="Email"></a><figcaption><b>Email</b></figcaption></figure>
+<figure><a href="img/hub-general.lyrics.webp"><img src="img/hub-general.lyrics.webp" width="2200" height="2378" loading="lazy" alt="Pengaturan lirik. Termasuk saklar Cover album"></a><figcaption><b>Pengaturan lirik</b><span>Termasuk saklar Cover album</span></figcaption></figure>
+<figure><a href="img/hub-general.sound.webp"><img src="img/hub-general.sound.webp" width="2200" height="2104" loading="lazy" alt="Suara dan notifikasi. Suara tiap kabar"></a><figcaption><b>Suara dan notifikasi</b><span>Suara tiap kabar</span></figcaption></figure>
+<figure><a href="img/hub-islandSettings.webp"><img src="img/hub-islandSettings.webp" width="2200" height="1786" loading="lazy" alt="Pengaturan pulau. Termasuk Miku bergerak"></a><figcaption><b>Pengaturan pulau</b><span>Termasuk Miku bergerak</span></figcaption></figure>
+<figure><a href="img/hub-flow.privacy.webp"><img src="img/hub-flow.privacy.webp" width="2200" height="1936" loading="lazy" alt="Privasi dan data. Data yang disimpan di komputer"></a><figcaption><b>Privasi dan data</b><span>Data yang disimpan di komputer</span></figcaption></figure>
+<figure><a href="img/hub-insights.webp"><img src="img/hub-insights.webp" width="2200" height="1526" loading="lazy" alt="Statistik dikte. Berapa banyak dan di mana"></a><figcaption><b>Statistik dikte</b><span>Berapa banyak dan di mana</span></figcaption></figure>
+</div>
+</section>
+
+<section id="skin">
+<h2>Skin dan pose</h2>
+<p class="lead">Tiga tampilan Miku di menu utama, plus semua posenya.</p>
+<div class="grid page">
+<figure><a href="img/skin-classic.webp"><img src="img/skin-classic.webp" width="2200" height="1440" loading="lazy" alt="Classic"></a><figcaption><b>Classic</b></figcaption></figure>
+<figure><a href="img/skin-snow.webp"><img src="img/skin-snow.webp" width="2200" height="1440" loading="lazy" alt="Snow"></a><figcaption><b>Snow</b></figcaption></figure>
+<figure><a href="img/skin-sakura.webp"><img src="img/skin-sakura.webp" width="2200" height="1440" loading="lazy" alt="Sakura"></a><figcaption><b>Sakura</b></figcaption></figure>
+<figure><a href="img/poses.webp"><img src="img/poses.webp" width="1960" height="2474" loading="lazy" alt="Lembar pose. Halaman pengembang, bukan layar aplikasi"></a><figcaption><b>Lembar pose</b><span>Halaman pengembang, bukan layar aplikasi</span></figcaption></figure>
+</div>
+</section>
+
+<section id="kecil">
+<h2>Jendela kecil</h2>
+<p class="lead">Yang melayang di desktop.</p>
+<div class="grid wide">
+<figure><a href="img/pill-rest.webp"><img src="img/pill-rest.webp" width="840" height="152" loading="lazy" alt="Pil dikte, diam"></a><figcaption><b>Pil dikte, diam</b></figcaption></figure>
+<figure><a href="img/pill-listening.webp"><img src="img/pill-listening.webp" width="840" height="152" loading="lazy" alt="Pil dikte, mendengarkan"></a><figcaption><b>Pil dikte, mendengarkan</b></figcaption></figure>
+<figure><a href="img/pill-note.webp"><img src="img/pill-note.webp" width="840" height="152" loading="lazy" alt="Merekam panggilan"></a><figcaption><b>Merekam panggilan</b></figcaption></figure>
+<figure><a href="img/pill-voice.webp"><img src="img/pill-voice.webp" width="840" height="260" loading="lazy" alt="OK Miku menjawab"></a><figcaption><b>OK Miku menjawab</b></figcaption></figure>
+<figure><a href="img/lyrics.webp"><img src="img/lyrics.webp" width="840" height="320" loading="lazy" alt="Lirik melayang"></a><figcaption><b>Lirik melayang</b></figcaption></figure>
+<figure><a href="img/dock.webp"><img src="img/dock.webp" width="1520" height="120" loading="lazy" alt="Dock"></a><figcaption><b>Dock</b></figcaption></figure>
+<figure><a href="img/desktop-miku.webp"><img src="img/desktop-miku.webp" width="840" height="260" loading="lazy" alt="Miku di desktop"></a><figcaption><b>Miku di desktop</b></figcaption></figure>
+</div>
+</section>
+</main>
+<footer>Dibuat ulang dengan <code>node scripts/screenshots.mjs</code> dari folder <code>windows</code>. Hatsune Miku © Crypton Future Media, INC., dipakai di bawah Piapro Character License. Proyek penggemar nonkomersial, tidak didukung resmi oleh Crypton.</footer>
+<dialog aria-labelledby="cap">
+<div class="bar"><b id="cap"></b><button id="prev" aria-label="Sebelumnya">‹</button><button id="next" aria-label="Berikutnya">›</button><button id="close" aria-label="Tutup">✕</button></div>
+<div class="view"><img alt=""></div>
+</dialog>
+<script>
+const links = [...document.querySelectorAll("figure a")];
+const box = document.querySelector("dialog"), big = box.querySelector("img"), view = box.querySelector(".view");
+let at = 0;
+function show(i) {
+  at = (i + links.length) % links.length;
+  const img = links[at].firstElementChild;
+  big.src = links[at].href;
+  big.alt = img.alt;
+  // The pictures are taken at twice their size on screen.
+  big.width = img.getAttribute("width") / 2;
+  cap.textContent = links[at].parentElement.querySelector("b").textContent;
+  view.scrollTop = 0;
+}
+links.forEach((a, i) => a.addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  show(i);
+  box.showModal();
+}));
+prev.onclick = () => show(at - 1);
+next.onclick = () => show(at + 1);
+document.getElementById("close").onclick = () => box.close();
+view.onclick = (e) => { if (e.target === view) box.close(); };
+box.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") show(at - 1);
+  if (e.key === "ArrowRight") show(at + 1);
+});
+</script>
+</body>
+</html>

@@ -26,6 +26,8 @@ export interface MenuHost {
   placement?(): "island" | "floating";
   /** Moves the words to the other surface. */
   setPlacement?(placement: "island" | "floating"): void;
+  /** Opens the Change lyrics window. */
+  changeLyrics?(): void;
   /** Opens the full settings window, for everything else. */
   openSettings(): void;
   /** Whether the card is locked in place, and the way to change it. */
@@ -35,7 +37,8 @@ export interface MenuHost {
   setClickThrough?(): void;
   /** On/off rows at the end of the menu: romaji, Miku, the cover. */
   toggles?(): { label: string; on: boolean; set(on: boolean): void }[];
-  /** Grows the window while the menu is up (the card is smaller than it). */
+  /** Grows the window while the menu is up (the card is smaller than it),
+   *  moving it up if the screen ends first. */
   grow(width: number, height: number): void;
   /** Puts the window back to the card's own size. */
   shrink(): void;
@@ -43,9 +46,8 @@ export interface MenuHost {
 
 /** The card's margin, so the menu never sits under the window's rounded edge. */
 const EDGE = 8;
-/** The room the menu needs; below it the list scrolls instead of clipping. */
+/** The narrowest window that holds the menu; its height is measured. */
 const MENU_W = 226;
-const MENU_H = 470;
 
 /**
  * Builds the menu once and keeps it in the document, hidden. A right-click
@@ -150,6 +152,7 @@ export function buildContextMenu(host: MenuHost): {
     const placement = host.placement?.() ?? "floating";
     item(`⇲  ${placement === "floating" ? t("Return to top") : t("Detach from top")}`,
       () => host.setPlacement?.(placement === "floating" ? "island" : "floating"), undefined, "menu-first");
+    if (host.changeLyrics) item(`🔍  ${t("Change lyrics")}`, () => host.changeLyrics?.());
     if (host.setLocked) {
       const isLocked = host.locked?.() === true;
       item(`📌  ${t("Lock position")}`, () => host.setLocked?.(!isLocked), isLocked);
@@ -182,13 +185,20 @@ export function buildContextMenu(host: MenuHost): {
     card?.style.setProperty("--card-width", `${look.width}px`);
     card?.style.setProperty("--card-height", `${look.height}px`);
     card?.classList.add("menu-open");
-    host.grow(Math.max(look.width, MENU_W), Math.max(look.height, MENU_H));
     menu.hidden = false;
-    const box = menu.getBoundingClientRect();
-    const maxX = window.innerWidth - box.width - EDGE;
-    const maxY = window.innerHeight - box.height - EDGE;
-    menu.style.left = `${Math.max(EDGE, Math.min(x, maxX))}px`;
-    menu.style.top = `${Math.max(EDGE, Math.min(y, maxY))}px`;
+    // scrollHeight is the whole list even while the small window squeezes it.
+    const whole = menu.scrollHeight + 2 + 2 * EDGE;
+    host.grow(Math.max(look.width, MENU_W), Math.max(look.height, whole));
+    // The window grows a moment later: place it now and again once it has.
+    const settle = () => {
+      const box = menu.getBoundingClientRect();
+      const maxX = window.innerWidth - box.width - EDGE;
+      const maxY = window.innerHeight - box.height - EDGE;
+      menu.style.left = `${Math.max(EDGE, Math.min(x, maxX))}px`;
+      menu.style.top = `${Math.max(EDGE, Math.min(y, maxY))}px`;
+    };
+    settle();
+    window.addEventListener("resize", settle);
 
     // Anything outside closes it: a click, Escape, or the pointer leaving the
     // window (the card is small, the menu fills it). These are bound after the
@@ -218,6 +228,7 @@ export function buildContextMenu(host: MenuHost): {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointermove", leave);
       window.removeEventListener("blur", close);
+      window.removeEventListener("resize", settle);
       onClose = null;
     };
   };

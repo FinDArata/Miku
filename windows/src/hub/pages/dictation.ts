@@ -8,7 +8,7 @@ import { onEvent } from "../../core/bridge";
 import { FlowBridge, type FlowEntry, type FlowStats, flowKeyId } from "../../core/flow";
 import type { HubContext } from "../shell";
 import { emptyState, glowCard } from "../hero";
-import { button, card, icon, iconButton, keyLabel, label, number, row, shortCount, toggle } from "../ui";
+import { card, divider, iconButton, keyLabel, label, number, row, shortCount, toggle } from "../ui";
 import { modelsControl } from "./flowsettings";
 import { pageSave } from "../save";
 
@@ -34,20 +34,14 @@ export async function dictationPage(page: HTMLElement, ctx: HubContext) {
   const key = keyLabel(status.keys === "wayland" ? "wayland" : flowKeyId(status.prefs), status.platform);
   const ready = status.prefs.enabled && status.models.parakeet.state === "ready";
 
-  const record = button(t("Record a call"), () => {
-    void FlowBridge.startNote().then(() => ctx.navigate("notes"), (err) => alertLine.replaceChildren(String(err)));
-  }, "primary");
-  record.prepend(h("span", { class: "hub-rec", style: "background:#170c04;box-shadow:none;margin-inline-end:8px" }));
-  const alertLine = h("div", { class: "hub-note" });
-  const hello = status.userName ? t("Hello {0}", { 0: status.userName }) : t("Hello");
-  page.append(ctx.hero("dictation", hello, t("Hold {0} anywhere, speak, let go: it's pasted.", { 0: key }), [record]));
-  page.append(alertLine);
-
   if (!ready) page.append(setup(ctx));
 
   const [history, stats] = await Promise.all([FlowBridge.history(), FlowBridge.stats()]);
   let entries: FlowEntry[] = history ?? [];
   let query = "";
+
+  const note = h("div", { class: "hub-note", text: totals(stats) });
+  page.append(note);
 
   const list = h("div", { style: "display:flex;flex-direction:column;gap:10px" });
   const search = h("input", { class: "hub-input", placeholder: t("Search dictations"), type: "search" }) as HTMLInputElement;
@@ -73,12 +67,11 @@ export async function dictationPage(page: HTMLElement, ctx: HubContext) {
       const d = dayKey(e.date);
       if (d !== groupDay) {
         groupDay = d;
-        list.append(h("div", { class: "hub-day", text: dayTitle(e.date) }));
-        group = h("div", { class: "hub-entries" });
-        list.append(group);
+        group = card();
+        list.append(h("div", { class: "mb-day", text: dayTitle(e.date) }), group);
+      } else {
+        group!.append(divider());
       }
-      const when = h("div", { class: "when" }, h("span", { text: time(e.date) }));
-      if (e.app) when.append(h("span", { class: "hub-tag", text: e.app, title: e.app }));
       const tools = h("div", { class: "tools" },
         iconButton("copy", t("Copy"), () => void FlowBridge.copy(e.text)),
         iconButton("trash", t("Delete"), () => {
@@ -89,51 +82,38 @@ export async function dictationPage(page: HTMLElement, ctx: HubContext) {
           });
         }),
       );
-      group!.append(h("div", { class: "hub-entry" }, when, h("div", { class: "words", text: e.text }), tools));
+      group!.append(h("div", { class: "mb-say" },
+        h("p", { text: e.text }),
+        h("small", { text: e.app ? `${time(e.date)}, ${e.app}` : time(e.date) }),
+        tools,
+      ));
     }
   }
 
-  const left = h("div", { style: "display:flex;flex-direction:column;gap:10px;min-width:0" },
-    h("div", { class: "hub-history-head" }, label(t("History")), search),
+  const history_ = h("div", { class: "mb-body" },
+    h("div", { class: "mb-hist" }, label(t("History")), search),
   );
-  left.dataset.anchor = "flow.history";
-  const saveHistory = pageSave(left);
-  left.append(list);
-  const right = h("div", { style: "display:flex;flex-direction:column;gap:14px" }, numbers(stats), promo(ctx));
-  page.append(h("div", { class: "hub-columns" }, left, right));
+  history_.dataset.anchor = "flow.history";
+  const saveHistory = pageSave(history_);
+  history_.append(list);
+  page.append(history_);
   draw();
 
   const unlisten = await onEvent<FlowEntry | null>("flow-history", (entry) => {
     if (!entry) return;
     entries = [entry, ...entries.filter((x) => x.id !== entry.id)];
     draw();
-    void FlowBridge.stats().then((s) => right.firstElementChild?.replaceWith(numbers(s)));
+    void FlowBridge.stats().then((s) => (note.textContent = totals(s)));
   });
   ctx.onLeave = () => unlisten();
 }
 
-function numbers(stats: FlowStats | null): HTMLElement {
-  const all = stats?.all;
-  const big = (value: string, text: string) => h("div", { class: "hub-big-number" }, h("b", { text: value }), h("span", { text }));
-  const ok = h("div", { class: "hub-ok" });
-  ok.append(icon("check"), h("span", { text: t("Unlimited and free") }));
-  ok.querySelector("svg")!.setAttribute("style", "width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2");
-  return card(
-    big(shortCount(all?.words ?? 0), t("words dictated")),
-    big(number(all?.wordsPerMinute ?? 0), t("words/min")),
-    big(number(stats?.streak ?? 0), t("days in a row")),
-    h("div", { class: "hub-divider" }),
-    ok,
-  );
-}
-
-function promo(ctx: HubContext): HTMLElement {
-  return glowCard(
-    "#FB923C",
-    h("div", { style: "font:700 15px var(--font)", text: t("The Notetaker") }),
-    h("div", { class: "hub-note", style: "color:#b7bbc2", text: t("Your calls transcribed person by person, with a summary and the to-dos. No bot in the meeting.") }),
-    h("button", { class: "hub-link", text: t("Open the Notetaker →"), onclick: () => ctx.navigate("notes") }),
-  );
+function totals(stats: FlowStats | null): string {
+  return t("{0} words so far, {1} words a minute, {2} days in a row.", {
+    0: shortCount(stats?.all.words ?? 0),
+    1: number(stats?.all.wordsPerMinute ?? 0),
+    2: number(stats?.streak ?? 0),
+  });
 }
 
 /** Until dictation works: turn it on, download the model. */

@@ -11,7 +11,7 @@ use std::time::Duration;
 use reqwest::Url;
 use serde_json::{json, Value};
 
-use crate::chat::{self, Chat, ChatContext, ChatReply, ModelInfo};
+use crate::chat::ModelInfo;
 use crate::i18n::{t, tf};
 use crate::{net, secrets};
 
@@ -72,40 +72,10 @@ pub fn provider(id: &str) -> Option<&'static Provider> {
 }
 
 const MAX_TOKENS: u32 = 4096;
-/// Text and code files are inlined; anything larger is skipped.
-const MAX_INLINE_TEXT: u64 = 200_000;
-/// Images are sent inline as data URLs; past this size they are skipped.
-const MAX_IMAGE: u64 = 5_000_000;
 
 fn url(p: &Provider, tail: &str) -> Result<Url, String> {
     let base = Url::parse(p.base_url).map_err(|e| e.to_string())?;
     Url::parse(&net::join(&base, tail)).map_err(|e| e.to_string())
-}
-
-/// The user's message for one turn: plain text, or text and an image part
-/// when the first turn carries a dropped picture.
-fn user_message(first: bool, context: Option<&ChatContext>, query: &str) -> Value {
-    let mut prefix = String::new();
-    let mut image = None;
-    match context.filter(|_| first) {
-        Some(ChatContext::File { name, path }) => match file_part(path) {
-            Some(FilePart::Image(part)) => {
-                image = Some(part);
-                prefix = format!("File: {name}\n\n");
-            }
-            Some(FilePart::Text(body)) => prefix = format!("File: {name}\nFile contents:\n{body}\n\n"),
-            None => prefix = format!("File: {name}\n\n"),
-        },
-        Some(ChatContext::Window { app_name, title, url }) => {
-            prefix = format!("{}\n\n", chat::window_line(app_name, title, url.as_deref()));
-        }
-        None => {}
-    }
-    let text = format!("{prefix}{query}");
-    match image {
-        None => json!({ "role": "user", "content": text }),
-        Some(part) => json!({ "role": "user", "content": [part, { "type": "text", "text": text }] }),
-    }
 }
 
 fn request_body(p: &Provider, model: &str, system: &str, history: &[Value], user: &Value) -> Value {
@@ -143,7 +113,7 @@ fn status_error(p: &Provider, status: u16, detail: &str) -> String {
         ),
         402 => tf("{name}: not enough credits (402). {detail}", &[("name", p.name), ("detail", detail)]),
         404 => tf(
-            "{name}: model not found (404). Pick another one above the chat box. {detail}",
+            "{name}: model not found (404). Pick another one in Settings → Chat. {detail}",
             &[("name", p.name), ("detail", detail)],
         ),
         429 => tf("{name} rate limit reached (429): {detail}", &[("name", p.name), ("detail", detail)]),
@@ -157,7 +127,7 @@ fn status_error(p: &Provider, status: u16, detail: &str) -> String {
 pub async fn send_once(p: &'static Provider, model: &str, system: &str, prompt: &str) -> Result<String, String> {
     let key = secrets::get(p.key).ok_or_else(|| tf("{name} API key missing. Add it in Settings.", &[("name", p.name)]))?;
     if model.is_empty() {
-        return Err(tf("Pick a {name} model above the chat box.", &[("name", p.name)]));
+        return Err(tf("Pick a {name} model in Settings → Chat.", &[("name", p.name)]));
     }
     let user = json!({ "role": "user", "content": prompt });
     let body = request_body(p, model, system, &[], &user);
@@ -178,45 +148,6 @@ pub async fn send_once(p: &'static Provider, model: &str, system: &str, prompt: 
     let bytes = net::read_capped(response, net::MAX_BODY).await?;
     let json: Value = serde_json::from_slice(&bytes).map_err(|e| tf("Bad API response: {error}", &[("error", &e.to_string())]))?;
     reply_text(p, &json)
-}
-
-/// One chat turn with a cloud provider.
-pub async fn send(
-    chat: &Chat,
-    p: &'static Provider,
-    model: &str,
-    query: String,
-    context: Option<ChatContext>,
-) -> Result<ChatReply, String> {
-    let key = secrets::get(p.key).ok_or_else(|| tf("{name} API key missing. Add it in Settings.", &[("name", p.name)]))?;
-    if model.is_empty() {
-        return Err(tf("Pick a {name} model above the chat box.", &[("name", p.name)]));
-    }
-    let turn = chat.begin(p.id);
-    let user = user_message(turn.first, context.as_ref(), &query);
-    let body = request_body(p, model, &chat::system_prompt(false), &turn.history, &user);
-
-    let endpoint = url(p, "chat/completions")?;
-    let response = net::client(&endpoint)
-        .post(endpoint)
-        .timeout(Duration::from_secs(90))
-        .bearer_auth(&key)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| tf("Network error: {error}", &[("error", &e.to_string())]))?;
-    let status = response.status();
-    if !status.is_success() {
-        let body = net::read_capped(response, net::MAX_ERROR_BODY).await.unwrap_or_default();
-        return Err(status_error(p, status.as_u16(), &net::error_detail(&body)));
-    }
-    let bytes = net::read_capped(response, net::MAX_BODY).await?;
-    let json: Value = serde_json::from_slice(&bytes).map_err(|e| tf("Bad API response: {error}", &[("error", &e.to_string())]))?;
-    let text = reply_text(p, &json)?;
-
-    let plain = chat::plain_question(turn.first, context.as_ref(), &query);
-    chat.commit(&turn, user, json!({ "role": "assistant", "content": text }), &plain, &text);
-    Ok(ChatReply { text })
 }
 
 /// The provider's chat models. Only ever asked with the user's key, once they
@@ -286,57 +217,12 @@ fn is_free(m: &Value, id: &str) -> bool {
     id.ends_with(":free") || (zero("/pricing/prompt") && zero("/pricing/completion"))
 }
 
-enum FilePart {
-    Image(Value),
-    Text(String),
-}
-
-/// Images → image_url data URL, text/code → inline text. PDFs and other binary
-/// files go by name only (there is no portable document part).
-fn file_part(path: &str) -> Option<FilePart> {
-    let ext = std::path::Path::new(path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-    let len = std::fs::metadata(path).ok()?.len();
-    let image = match ext.as_str() {
-        "jpg" | "jpeg" => Some("image/jpeg"),
-        "png" => Some("image/png"),
-        "gif" => Some("image/gif"),
-        "webp" => Some("image/webp"),
-        _ => None,
-    };
-    if let Some(media) = image {
-        if len > MAX_IMAGE {
-            return None;
-        }
-        let bytes = std::fs::read(path).ok()?;
-        let url = format!("data:{media};base64,{}", crate::claude::base64_for(&bytes));
-        return Some(FilePart::Image(json!({ "type": "image_url", "image_url": { "url": url } })));
-    }
-    if ext == "pdf" || len > MAX_INLINE_TEXT {
-        return None;
-    }
-    std::fs::read_to_string(path).ok().map(FilePart::Text)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn p(id: &str) -> &'static Provider {
         provider(id).unwrap()
-    }
-
-    #[test]
-    fn ask_body_has_no_tools_of_any_kind() {
-        let body = request_body(p("openai"), "gpt-x", "system rules", &[], &json!({ "role": "user", "content": "sources and question" }));
-        assert!(body.get("tools").is_none());
-        assert!(body.get("tool_choice").is_none());
-        assert_eq!(body["messages"][0]["role"], json!("system"));
-        assert_eq!(body["messages"][0]["content"], json!("system rules"));
-        assert_eq!(body["messages"].as_array().unwrap().len(), 2, "no history");
     }
 
     #[test]
@@ -353,57 +239,6 @@ mod tests {
         }
         assert!(provider("anthropic").is_none());
         assert!(provider("ollama").is_none());
-    }
-
-    #[test]
-    fn the_request_is_system_then_history_then_the_new_turn() {
-        let history = vec![json!({"role":"user","content":"a"}), json!({"role":"assistant","content":"b"})];
-        let user = user_message(false, None, "c");
-        assert_eq!(user, json!({"role":"user","content":"c"}));
-        let body = request_body(p("google"), "gemini-x", "sys", &history, &user);
-        assert_eq!(body["model"], "gemini-x");
-        assert_eq!(body["max_tokens"], MAX_TOKENS);
-        let msgs = body["messages"].as_array().unwrap();
-        assert_eq!(msgs.len(), 4);
-        assert_eq!(msgs[0], json!({"role":"system","content":"sys"}));
-        assert_eq!(msgs[3], user);
-        assert!(body.get("tools").is_none(), "chat only: no tools");
-        // OpenAI's reasoning models refuse the old field name.
-        let body = request_body(p("openai"), "gpt-5", "sys", &[], &user);
-        assert_eq!(body["max_completion_tokens"], MAX_TOKENS);
-        assert!(body.get("max_tokens").is_none());
-    }
-
-    #[test]
-    fn context_rides_with_the_first_turn_as_text_or_an_image() {
-        let dir = std::env::temp_dir().join(format!("kanon-oai-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let txt = dir.join("notes.txt");
-        std::fs::write(&txt, "hello").unwrap();
-        let ctx = ChatContext::File { name: "notes.txt".into(), path: txt.to_string_lossy().into() };
-        assert_eq!(
-            user_message(true, Some(&ctx), "sum up")["content"],
-            "File: notes.txt\nFile contents:\nhello\n\nsum up"
-        );
-        assert_eq!(user_message(false, Some(&ctx), "more")["content"], "more");
-
-        let png = dir.join("pic.png");
-        std::fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-        let ctx = ChatContext::File { name: "pic.png".into(), path: png.to_string_lossy().into() };
-        let msg = user_message(true, Some(&ctx), "what is it?");
-        let parts = msg["content"].as_array().unwrap();
-        assert_eq!(parts[0]["type"], "image_url");
-        assert!(parts[0]["image_url"]["url"].as_str().unwrap().starts_with("data:image/png;base64,"));
-        assert_eq!(parts[1], json!({"type":"text","text":"File: pic.png\n\nwhat is it?"}));
-
-        let pdf = dir.join("doc.pdf");
-        std::fs::write(&pdf, "%PDF").unwrap();
-        let ctx = ChatContext::File { name: "doc.pdf".into(), path: pdf.to_string_lossy().into() };
-        assert_eq!(user_message(true, Some(&ctx), "q")["content"], "File: doc.pdf\n\nq");
-        let _ = std::fs::remove_dir_all(dir);
-
-        let ctx = ChatContext::Window { app_name: "Code".into(), title: "x".into(), url: None };
-        assert_eq!(user_message(true, Some(&ctx), "q")["content"], "Context — App: Code, Window: x\n\nq");
     }
 
     #[test]
@@ -457,5 +292,15 @@ mod tests {
     #[test]
     fn an_unknown_answer_gives_an_empty_list() {
         assert!(parse_models(p("openai"), &json!({"nope":true})).is_empty());
+    }
+
+    #[test]
+    fn ask_body_has_no_tools_of_any_kind() {
+        let body = request_body(p("openai"), "gpt-x", "system rules", &[], &json!({ "role": "user", "content": "sources and question" }));
+        assert!(body.get("tools").is_none());
+        assert!(body.get("tool_choice").is_none());
+        assert_eq!(body["messages"][0]["role"], json!("system"));
+        assert_eq!(body["messages"][0]["content"], json!("system rules"));
+        assert_eq!(body["messages"].as_array().unwrap().len(), 2, "no history");
     }
 }

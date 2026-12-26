@@ -97,6 +97,7 @@ export default defineConfig({
         mochi: resolve(__dirname, "mochi.html"),
         pill: resolve(__dirname, "pill.html"),
         lyrics: resolve(__dirname, "lyrics.html"),
+        finder: resolve(__dirname, "lyrics-find.html"),
         dock: resolve(__dirname, "dock.html"),
       },
       output: {

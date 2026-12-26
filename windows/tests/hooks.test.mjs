@@ -17,6 +17,7 @@ let asked;
 const island = {
   alert: (view) => asked.push(`alert:${view}`),
   setView: (view) => asked.push(`setView:${view}`),
+  agentDone: (id, ok) => asked.push(`${ok ? "done" : "failed"}:${id}`),
   reveal: () => asked.push("reveal"),
   dropPin: () => asked.push("dropPin"),
 };
@@ -155,21 +156,21 @@ test("an unknown event changes nothing", () => {
 
 // ── Stop ──────────────────────────────────────────────────────────────────────
 
-test("a finished session opens the finished view, then goes idle after 5.2 s", () => {
+test("a finished session brings its card down, then goes idle after 5.2 s", () => {
   hook({ hook_event_name: "Stop", message: "done" });
   assert.equal(task().state, "finished");
   assert.deepEqual(task().steps, ["done"]);
-  assert.deepEqual(asked, ["alert:finished"]);
+  assert.deepEqual(asked, ["done:integration_claude"]);
   seconds(5.1);
   assert.equal(task().state, "finished");
   seconds(0.1);
   assert.equal(task().state, "idle");
 });
 
-test("an alert on an island that is already open only switches its view", () => {
+test("a session finishing under an open island leaves the page on screen alone", () => {
   State.mode = "expanded";
   hook({ hook_event_name: "Stop" });
-  assert.deepEqual(asked, ["setView:finished"]);
+  assert.deepEqual(asked, ["done:integration_claude"]);
 });
 
 test("a session finishing behind another pill only badges its own, for 5.2 s", () => {
@@ -198,12 +199,12 @@ test("a finished turn becomes one Memory document with its prompt and answer", (
   assert.ok(doc.body.length < 4000);
 });
 
-test("alertsFromAllPills: unfocused pill alert opens the island and restores focus after 5.2 s", () => {
+test("alertsFromAllPills: unfocused pill alert shows its card and restores focus after 5.2 s", () => {
   State.settings.alertsFromAllPills = true;
   State.setFocus("integration_n8n");
   hook({ hook_event_name: "Stop" });
   assert.equal(State.focusId, "integration_claude");
-  assert.deepEqual(asked, ["alert:finished"]);
+  assert.deepEqual(asked, ["done:integration_claude"]);
   seconds(5.2);
   assert.equal(State.focusId, "integration_n8n");
   State.settings.alertsFromAllPills = false;
@@ -221,10 +222,10 @@ test("alertsFromAllPills: while the island is open the alert's pill keeps the fr
   assert.equal(State.focusId, "integration_n8n");
 });
 
-test("a failed stop shows the error view, or the error badge behind another pill", () => {
+test("a failed stop brings its card down, or the error badge behind another pill", () => {
   hook({ hook_event_name: "StopFailure" });
   assert.equal(task().state, "error");
-  assert.deepEqual(asked, ["alert:error"]);
+  assert.deepEqual(asked, ["failed:integration_claude"]);
   State.setFocus("integration_n8n");
   hook({ hook_event_name: "StopFailure" });
   assert.equal(task().pillBadge, "error");
@@ -335,7 +336,7 @@ test("an agent's turn ending takes its card down and gives the front back", () =
   assert.equal(State.focusId, "integration_n8n");
   // The stop no longer has the front: its pill is badged, the view is not taken.
   assert.equal(task("agent_codex").pillBadge, "finished");
-  assert.ok(!asked.includes("alert:finished"));
+  assert.ok(!asked.some((x) => x.startsWith("done:")));
 });
 
 test("an agent's card comes up at once when its pill has the focus", () => {

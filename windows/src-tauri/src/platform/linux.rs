@@ -51,24 +51,6 @@ pub fn local_dir() -> PathBuf {
     xdg("XDG_DATA_HOME", ".local/share").join("miku")
 }
 
-/// Where a saved image goes, best first: the XDG pictures folder named in
-/// ~/.config/user-dirs.dirs, then ~/Pictures, ~/Downloads and the home folder.
-/// The caller takes the first one that exists.
-pub fn picture_dirs() -> Vec<PathBuf> {
-    let home = home_dir();
-    let mut dirs = Vec::new();
-    let user_dirs = xdg("XDG_CONFIG_HOME", ".config").join("user-dirs.dirs");
-    if let Ok(text) = std::fs::read_to_string(user_dirs) {
-        if let Some(dir) = xdg_user_dir(&text, "XDG_PICTURES_DIR", &home) {
-            dirs.push(dir);
-        }
-    }
-    dirs.push(home.join("Pictures"));
-    dirs.push(home.join("Downloads"));
-    dirs.push(home);
-    dirs
-}
-
 /// `XDG_PICTURES_DIR="$HOME/Pictures"` → /home/me/Pictures. Only the two forms
 /// xdg-user-dirs writes are understood: "$HOME/…" and an absolute path.
 fn xdg_user_dir(text: &str, key: &str, home: &Path) -> Option<PathBuf> {
@@ -298,20 +280,6 @@ pub fn reveal_folder(path: &str) {
     let mut cmd = Command::new("xdg-open");
     cmd.arg(path);
     let _ = no_console(&mut cmd).spawn();
-}
-
-/// Cancels a Hand-off: the tool and every child it started go down together
-/// (claude_code::spawn_folder puts it in a process group of its own). `pid` is
-/// always a child Miku itself spawned, never one a page names.
-pub fn kill_process_tree(pid: u32) {
-    let group = format!("-{pid}");
-    let mut group_cmd = Command::new("kill");
-    group_cmd.args(["-KILL", &group]);
-    let _ = no_console(&mut group_cmd).spawn();
-    // A child that somehow has no group of its own still goes.
-    let mut direct = Command::new("kill");
-    direct.args(["-KILL", &pid.to_string()]);
-    let _ = no_console(&mut direct).spawn();
 }
 
 /// Opens a file with the desktop's default app for it.

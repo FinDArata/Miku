@@ -63,7 +63,7 @@ function pageLabel(page: RoutinePage): string {
     case "routines":
       return t("Routines");
     case "chat":
-      return t("Chat");
+      return t("AI & accounts");
     case "settingsView":
       return t("Settings");
   }

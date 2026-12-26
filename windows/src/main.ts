@@ -18,7 +18,6 @@ import type { GmailMail, GmailSnapshot } from "./core/gmail";
 import { voiceLevel } from "./mochi/music";
 import { FlowBridge } from "./core/flow";
 import { nextMilestone, STREAK_MILESTONES, WORD_MILESTONES } from "./mochi/session";
-import { Recap } from "./recap/recap";
 import { Updates } from "./island/update";
 import { WhatsNew } from "./whats-new/controller";
 import { Briefing } from "./island/briefing";
@@ -112,21 +111,9 @@ async function main() {
 
   await onEvent<string>("tray", (what) => {
     switch (what) {
-      case "settings":
-        setPaused(false);
-        island.alert("settings");
-        break;
       case "open":
         setPaused(false);
         island.alert(State.defaultView());
-        break;
-      case "recap":
-        setPaused(false);
-        void Recap.open(island);
-        break;
-      case "wardrobe":
-        setPaused(false);
-        island.alert("wardrobe");
         break;
       // "Update Miku to X…", only in the menu while a new version is out.
       case "update":
@@ -220,8 +207,6 @@ async function main() {
     void Bridge.spotifyRefresh().then((s) => s && applySpotify(island, s));
   }
 
-  // Monday recap: app start (greeting over), an agent starting work, waking up.
-  const checkRecap = () => void Recap.check(island);
   // What's new, once after an update: when the greeting is over, or a few
   // seconds in when there is no greeting (the card waits for a quiet island).
   const whatsNew = () => void WhatsNew.launch(island);
@@ -257,7 +242,6 @@ async function main() {
   };
 
   island.onGreetingDone = () => {
-    checkRecap();
     whatsNew();
     void Briefing.launch(island);
     void milestone();
@@ -265,8 +249,6 @@ async function main() {
   window.setTimeout(whatsNew, 8000);
   window.setTimeout(() => void Briefing.launch(island), 8000);
   window.setTimeout(milestone, 8000);
-  island.onWake = checkRecap;
-  await onEvent<null>("recap-check", checkRecap);
 
   island.launch();
 

@@ -70,51 +70,12 @@ export interface JournalEntry {
   undone: boolean;
 }
 
-export interface SentEntry {
-  id: string;
-  date: number;
-  to: string[];
-  subject: string;
-  attachments: string[];
-}
-
 export interface TriageView {
   settings: MailSettings;
   journal: JournalEntry[];
-  sent: SentEntry[];
   today: { sorted: number; junk: number; important: number };
   windows: boolean;
   outlookOpen: boolean;
-}
-
-export interface PreparedMail {
-  to: string[];
-  cc: string[];
-  subject: string;
-  body: string;
-  attachments: string[];
-  problem: "noPage" | "badAddress" | null;
-}
-
-export type PlanPhase =
-  | { kind: "preparing" }
-  | { kind: "ready" }
-  | { kind: "countdown"; seconds: number }
-  | { kind: "running"; done: number; total: number }
-  | { kind: "done"; ok: number; failed: number }
-  | { kind: "cancelled" };
-
-export interface PlanRun {
-  phase: PlanPhase;
-  summary: string;
-  sorts: { action: MailAction; messages: MailMessage[] }[];
-  replies: [MailMessage, string][];
-  saves: [MailMessage, string][];
-  mails: PreparedMail[];
-  notes: { kind: "missing" | "noPdf" | "fileMissing"; value: string }[];
-  testSentTo: string | null;
-  myAddress: string | null;
-  stepCount: number;
 }
 
 /** What the card shows, as Rust sends it in the pill's `integration` data. */
@@ -149,10 +110,6 @@ export const MailBridge = {
   setTriage: (settings: MailSettings) => call<void>("mail_triage_set", { settings }),
   clearJournal: () => call<void>("mail_journal_clear"),
   undo: (id: string) => call<void>("mail_undo", { id }),
-  planShow: (id: string, text: string) => call<PlanRun>("mail_plan_show", { id, text }),
-  planTest: (id: string) => call<void>("mail_plan_test", { id }),
-  planStart: (id: string) => call<void>("mail_plan_start", { id }),
-  planCancel: (id: string) => call<void>("mail_plan_cancel", { id }),
 };
 
 /** The chat's Mail switch: off at each start, like the Mac's. */
@@ -223,15 +180,6 @@ export function reasonLine(r: MailReason): string {
 }
 
 /** The answer without its ```miku-mail block, and whether it held one (mail/plan.rs). */
-export function splitPlan(text: string): { prose: string; plan: boolean } {
-  const fence = "```miku-mail";
-  const start = text.indexOf(fence);
-  if (start < 0) return { prose: text, plan: false };
-  const after = text.slice(start + fence.length);
-  const end = after.indexOf("```");
-  const prose = (text.slice(0, start) + (end >= 0 ? after.slice(end + 3) : "")).trim();
-  return { prose, plan: end >= 0 };
-}
 
 /** A new rule's name: "Sender contains “newsletter” → Move to Junk". */
 export function ruleName(field: MailField, value: string, action: MailAction): string {

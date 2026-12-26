@@ -19,13 +19,14 @@ import { Spotify, currentArtwork, isAd, spotifyPosition, type SpotifyState } fro
 import { CHIBI_H, CHIBI_W, drawChibi } from "../mochi/chibi";
 import { parseVariant, resolveVariantNow } from "../mochi/wardrobe";
 import { ctx2d } from "../core/canvas";
-import type { Settings } from "../core/state";
+import { State, mikuStill, type Settings } from "../core/state";
+import { watchSkin } from "../theme/sync";
 import { t } from "../i18n/i18n";
-import { cachedSong, fetchSong, knownMissing } from "./fetch";
+import { applyChoice, cachedSong, fetchSong, hasChoice, knownMissing, type LyricsChoice } from "./fetch";
 import { instrumentalAt, lineIndexAt, nextSungLine, previousSungLine, sungFraction, type Song } from "./lrc";
 import { ensureJapaneseTokenizer, japaneseReady, languageOfLines, pinyinReady, romanizeMixed, scriptOf, usePinyin } from "./romanize";
 import { looksLikeSong } from "./song";
-import { DEFAULT_PREFS, HIDE_AFTER_PAUSE_MS, autoAction, prefsFrom } from "./state";
+import { DEFAULT_PREFS, HIDE_AFTER_PAUSE_MS, HOLD_MAX_MS, autoAction, cardHeight, prefsFrom } from "./state";
 import { buildContextMenu, type LookValues } from "./menu";
 
 /** How often the line is re-read inside a song, in ms: a line lasts seconds. */
@@ -64,9 +65,18 @@ export function trackKey(track: { artist: string; title: string; duration: numbe
   return [track.artist, track.title, String(Math.round(track.duration))].join("\u0000");
 }
 
-/** LRCLIB answered with words for this very track (what makes a browser track with only a length a song). */
-function wordsFor(track: { artist: string; title: string; duration: number }): boolean {
-  return songFor === trackKey(track) && !loading && (song.timed.length > 0 || song.plain.length > 0);
+/** Where the words of this very track stand. */
+function wordsState(track: { artist: string; title: string; duration: number }): "found" | "loading" | "none" {
+  if (songFor !== trackKey(track) || loading) return "loading";
+  return song.timed.length || song.plain.length ? "found" : "none";
+}
+
+/** A browser track with only a length is a song once its words are found, and
+ *  worth asking about only while it plays: a paused one is just a tab. */
+function isSong(track: NonNullable<SpotifyState["track"]>): boolean {
+  const words = wordsState(track);
+  // Words the user chose stand, whatever the track looks like.
+  return hasChoice(track) || looksLikeSong(track, lyricsVideos, words === "found" || (words === "loading" && Spotify.state.playing));
 }
 
 /** Forgets the drawn line: the next frame draws from the top. */
@@ -89,11 +99,10 @@ async function syncSong() {
   // Already this song: nothing to ask anybody.
   if (key === songFor) return;
 
-  // A video is not a song: no words to fetch, and no question for LRCLIB. The
-  // words already on the card stay, though: the user detached this card and a
-  // video starting in another tab is not a reason to blank it. `songFor` is
-  // left alone, so the same song coming back redraws without a second query.
-  if (!looksLikeSong(track, currentLyricsVideos(), true)) return;
+  // A video is not a song: no words to fetch, and no question for LRCLIB.
+  // `songFor` is left alone, so the same song coming back after a glance at
+  // another tab redraws without a second query.
+  if (!isSong(track)) return;
 
   const known = cachedSong(track);
   if (known || knownMissing(track)) {
@@ -104,7 +113,7 @@ async function syncSong() {
     shownIndex = Number.NaN;
     draw();
     if (song.timed.length || song.plain.length) void ensureRomanisation();
-    // Words for a browser track that only had a song's length: now it is one.
+    // Words open the card, none close it.
     autoShowOrHide();
     return;
   }
@@ -115,7 +124,7 @@ async function syncSong() {
   songFor = key;
   shownIndex = Number.NaN;
   draw();
-  const answer = await fetchSong(track);
+  const answer = await fetchSong(track).catch(() => EMPTY);
   // Another song started while we were waiting.
   if (mine !== generation) return;
   loading = false;
@@ -190,13 +199,6 @@ function blank(kind: "past" | "next"): HTMLElement {
   return el;
 }
 
-function note(text: string): HTMLElement {
-  const el = document.createElement("div");
-  el.className = "note";
-  el.textContent = text;
-  return el;
-}
-
 /** The rows around the sung line, or a plain text's block. */
 function rowsFor(index: number, interlude: boolean): HTMLElement[] {
   if (!song.timed.length) {
@@ -219,39 +221,14 @@ function rowsFor(index: number, interlude: boolean): HTMLElement[] {
 function draw() {
   const state = Spotify.state;
   const track = state.track;
-  // A video (a talk, a reaction, a film) has no lyrics of its own. It never
-  // opens a card, but a card already up keeps the words and the title it had
-  // rather than being blanked by whatever else started in another tab — the
-  // clock is stopped for it, so the line it reached stays where it was.
-  if (track != null && !isAd(track) && !looksLikeSong(track, currentLyricsVideos(), wordsFor(track))
-    && (song.timed.length || song.plain.length)) {
-    return;
-  }
+  // A non-song owning the session leaves the card as it was: autoShowOrHide
+  // closes it, at once or after the short hold.
+  if (track != null && !isAd(track) && !isSong(track)) return;
   drawHeader(track && !isAd(track) ? track : null);
-  // No player, no song, an advertisement: a line saying so, never a blank card.
-  if (!state.running || !track) {
+  // Words or nothing: no note, and never another song's lines.
+  if (!state.running || !track || isAd(track) || wordsState(track) !== "found") {
     shownIndex = Number.NaN;
-    rowsEl.replaceChildren(note(t("Nothing playing")));
-    return;
-  }
-  if (isAd(track)) {
-    shownIndex = Number.NaN;
-    rowsEl.replaceChildren(note(t("Advertisement")));
-    return;
-  }
-  if (!looksLikeSong(track, currentLyricsVideos(), wordsFor(track))) {
-    shownIndex = Number.NaN;
-    rowsEl.replaceChildren(note(t("This is not a song")));
-    return;
-  }
-  if (loading) {
-    shownIndex = Number.NaN;
-    rowsEl.replaceChildren(note(t("Looking for the lyrics…")));
-    return;
-  }
-  if (!song.timed.length && !song.plain.length) {
-    shownIndex = Number.NaN;
-    rowsEl.replaceChildren(note(t("No lyrics for this song")));
+    rowsEl.replaceChildren();
     return;
   }
 
@@ -334,7 +311,7 @@ function paintMiku() {
   const scale = Math.min(mikuCanvas.width / CHIBI_W, mikuCanvas.height / CHIBI_H);
   x.setTransform(scale, 0, 0, scale, (mikuCanvas.width - CHIBI_W * scale) / 2, mikuCanvas.height - CHIBI_H * scale);
   const pose = playing ? "singing" : "idle";
-  drawChibi(x, pose, playing ? (performance.now() - mikuStart) / 1000 : 0, resolveVariantNow(mikuVariant), { noShadow: true });
+  drawChibi(x, pose, playing && !mikuStill() ? (performance.now() - mikuStart) / 1000 : 0, resolveVariantNow(mikuVariant), { noShadow: true });
 }
 
 function mikuLoop() {
@@ -369,7 +346,7 @@ function fitWindow() {
   const pad = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
   const words = rowsEl.scrollHeight + pad;
   const miku = showMiku ? mikuCanvas.offsetHeight + 8 : 0;
-  const want = Math.ceil(Math.max(90, words, miku));
+  const want = cardHeight(words, miku);
   if (Math.abs(want - fittedHeight) < 2) return;
   fittedHeight = want;
   void Bridge.lyricsWindowSize(lastLook.width ?? 420, want);
@@ -420,19 +397,16 @@ function apply(state: SpotifyState) {
 
 // ── Opening and closing by itself ────────────────────────────────────────────
 //
-// A song starting brings the card up; a pause that lasts past its grace, or a
-// stop, takes it away. The switch in Settings still decides whether any of this
+// A playing song with words brings the card up; no words, a video, a stop, or a
+// pause that lasts past its grace takes it away. The switch in Settings still decides whether any of this
 // happens at all (state.ts holds the rule, tested on its own).
 
 /** The auto behaviour is on only when the user turned the overlay on. */
 let autoEnabled = false;
 let hideTimer: number | null = null;
+let waiting: "pause" | "takeover" | null = null;
 let lyricsVideos = false;
 let netease = false;
-
-function currentLyricsVideos(): boolean {
-  return lyricsVideos;
-}
 
 /** Where the app draws lyrics now; the floating page stays out of the way in the island. */
 function lyricsPlacement(): "island" | "floating" {
@@ -444,9 +418,10 @@ function clearHideTimer() {
     window.clearTimeout(hideTimer);
     hideTimer = null;
   }
+  waiting = null;
 }
 
-/** Shows the card for a song that just started; hides it when nothing plays. */
+/** Shows the card for a playing song with words; hides it when there are none. */
 function autoShowOrHide() {
   const track = Spotify.state.track;
   // The island draws a playing song: the floating card stays out of the way.
@@ -454,18 +429,18 @@ function autoShowOrHide() {
     if (up) hideForNow();
     return;
   }
+  const onSong = track != null && !isAd(track) && isSong(track);
+  // Back on the song: a countdown started for a pause or a takeover must not fire.
+  if (onSong && playing) clearHideTimer();
   const action = autoAction({
     enabled: autoEnabled,
     up,
-    waiting: hideTimer != null,
+    waiting,
     playing,
-    // A detached card is explicit: ordinary videos must not make it disappear.
     hasTrack: track != null && !isAd(track),
-    hasSong: track != null && !isAd(track) && looksLikeSong(track, currentLyricsVideos(), wordsFor(track)),
+    hasSong: onSong,
+    words: track ? wordsState(track) : "none",
   });
-  // Playback resumed inside the grace period: the hide that was counted down
-  // for the pause must not fire on a song that is playing again.
-  if (hideTimer != null && playing && track != null) clearHideTimer();
   switch (action) {
     case "show":
       up = true;
@@ -480,10 +455,13 @@ function autoShowOrHide() {
       hideForNow();
       break;
     case "wait":
+    case "hold":
+      clearHideTimer();
+      waiting = action === "wait" ? "pause" : "takeover";
       hideTimer = window.setTimeout(() => {
-        hideTimer = null;
+        clearHideTimer();
         hideForNow();
-      }, HIDE_AFTER_PAUSE_MS);
+      }, action === "wait" ? HIDE_AFTER_PAUSE_MS : HOLD_MAX_MS);
       break;
     case "stay":
       break;
@@ -495,6 +473,14 @@ function hideForNow() {
   up = false;
   stopClock();
   void Bridge.lyricsAutoHide();
+}
+
+/** Rust put the window up by itself (launch, the switch, "floating"): without
+ *  words in hand it comes straight down again. */
+function adopt(on: boolean) {
+  setVisible(on);
+  const track = Spotify.state.track;
+  if (on && !(track && wordsState(track) === "found")) hideForNow();
 }
 
 function setVisible(on: boolean) {
@@ -516,6 +502,15 @@ function setVisible(on: boolean) {
 }
 
 void onEvent<SpotifyState>("spotify", (s) => apply(s));
+// Change lyrics is trying words on, keeping them or giving them up.
+void onEvent<LyricsChoice>("lyrics-choice", (choice) => {
+  applyChoice(choice);
+  songFor = "";
+  shownIndex = Number.NaN;
+  void syncSong();
+  autoShowOrHide();
+  draw();
+});
 // The cover arrives on its own, after the track: the header picks it up.
 void onEvent<{ artUrl: string; dataUrl: string }>("spotify-artwork", (art) => {
   Spotify.artwork = art;
@@ -532,10 +527,11 @@ void onEvent<boolean>("lyrics-visible", (on) => {
   // reopens the card by itself; turned on, it follows the music again.
   autoEnabled = on;
   if (!on) clearHideTimer();
-  setVisible(on);
+  adopt(on);
 });
 // The preferences live in the app's settings: changing them repaints at once.
 void onEvent<Settings>("settings-changed", (s) => {
+  const was = lyricsPlacement();
   lyricsVideos = s.lyricsVideos === true;
   // Another source: the song playing is asked again.
   if ((s.lyricsNetease === true) !== netease) {
@@ -551,6 +547,10 @@ void onEvent<Settings>("settings-changed", (s) => {
   applyBehaviour({ locked: s.lyricsLocked === true, clickThrough: s.lyricsClickThrough === true });
   applyDressing({ showMiku: s.lyricsShowMiku !== false, showCover: s.lyricsShowCover !== false, transparent: s.lyricsTransparent === true });
   shownIndex = Number.NaN;
+  if (was === "island" && lyricsPlacement() === "floating") adopt(autoEnabled);
+  // "Videos too" may have just changed what counts as a song.
+  void syncSong();
+  autoShowOrHide();
   draw();
 });
 
@@ -578,6 +578,7 @@ const menu = buildContextMenu({
     void Bridge.lyricsSetLook(patch);
   },
   openSettings: () => void Bridge.openSettingsWindow(),
+  changeLyrics: () => void Bridge.finderOpen(),
   locked: () => locked,
   setLocked: (on) => {
     applyBehaviour({ locked: on });
@@ -610,8 +611,15 @@ const menu = buildContextMenu({
   },
   // The menu is taller than the card, so the window grows for it and shrinks
   // back afterwards. Neither is saved: the card's own size is the setting.
-  grow: (width, height) => void Bridge.lyricsWindowSize(width, height),
-  shrink: () => void Bridge.lyricsWindowSize(lastLook.width ?? 420, fittedHeight || (lastLook.height ?? 170)),
+  grow: (width, height) => void Bridge.lyricsWindowSize(width, height, true),
+  // Back to the card's height, measured again: a switch in the menu changes it.
+  shrink: () => {
+    void Bridge.lyricsWindowSize(lastLook.width ?? 420, fittedHeight || (lastLook.height ?? 170));
+    window.setTimeout(() => {
+      fittedHeight = 0;
+      fitWindow();
+    }, 0);
+  },
 });
 
 document.addEventListener("contextmenu", (e) => {
@@ -679,6 +687,7 @@ function applyDressing(next: { showMiku?: boolean; showCover?: boolean; transpar
   document.body.classList.toggle("no-miku", !showMiku);
   document.body.classList.toggle("no-cover", !showCover);
   syncMiku();
+  fitWindow();
 }
 
 /** Locked: a press no longer drags. Click-through: the window ignores the
@@ -703,6 +712,10 @@ function isHex(value: unknown): value is string {
 }
 
 async function start() {
+  // Her switch and her skin, before she is first painted.
+  const boot = await Bridge.boot().catch(() => null);
+  if (boot) State.settings = { ...State.settings, ...boot.settings };
+  watchSkin();
   const [on, saved] = await Promise.all([Bridge.lyricsVisible(), Bridge.lyricsPrefs(), Bridge.spotifyRefresh()]);
   if (saved) {
     Object.assign(prefs, prefsFrom({ lyricsRomanize: saved.romanize, lyricsShowOriginal: saved.showOriginal }));
@@ -717,7 +730,7 @@ async function start() {
   // music by itself; off, it never appears on its own.
   autoEnabled = on === true;
   draw();
-  setVisible(on === true);
+  adopt(on === true);
   // Read the player once so a song already playing opens the card.
   if (autoEnabled) void Bridge.spotifyRefresh().then((s) => s && apply(s));
   // The Japanese dictionary takes seconds to build and holds the page while it

@@ -452,10 +452,7 @@ class DesktopMochi {
       void emitToWindow(ISLAND, DESKTOP_EVENTS.home);
     });
 
-    document.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      if (isOverBody(this.local(e))) void emitToWindow(ISLAND, DESKTOP_EVENTS.wardrobe);
-    });
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
 
     document.addEventListener("pointerleave", () => {
       if (this.mode !== "poll" && !this.dragging) this.cursor = null;

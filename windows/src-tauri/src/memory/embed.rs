@@ -200,11 +200,11 @@ mod tests {
         settings.lmstudio_url = "http://127.0.0.1:1234/v1".into();
         // The chat provider is asked first.
         settings.chat_provider = "lmstudio".into();
-        let ids: Vec<&str> = candidates(&settings).iter().map(|s| s.id).collect();
-        assert_eq!(ids, vec!["lmstudio", "ollama"]);
+        let ids: Vec<&str> = candidates(&settings).iter().map(|s| s.name).collect();
+        assert_eq!(ids, vec!["LM Studio", "Ollama"]);
         settings.chat_provider = "anthropic".into();
-        let ids: Vec<&str> = candidates(&settings).iter().map(|s| s.id).collect();
-        assert_eq!(ids, vec!["ollama", "lmstudio"]);
+        let ids: Vec<&str> = candidates(&settings).iter().map(|s| s.name).collect();
+        assert_eq!(ids, vec!["Ollama", "LM Studio"]);
     }
 
     #[test]
@@ -217,8 +217,8 @@ mod tests {
 
         // A local custom server is fine.
         settings.custom_url = "http://localhost:8080/v1".into();
-        let ids: Vec<&str> = candidates(&settings).iter().map(|s| s.id).collect();
-        assert_eq!(ids, vec!["custom"]);
+        let ids: Vec<&str> = candidates(&settings).iter().map(|s| s.name).collect();
+        assert_eq!(ids, vec!["OpenAI-compatible server"]);
 
         // ...and so is a LAN address that is not this machine: still skipped.
         settings.custom_url = "http://192.168.1.50:8080".into();

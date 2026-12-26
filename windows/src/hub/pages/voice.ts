@@ -10,7 +10,7 @@ import { anchor, button, card, divider, label, row, segmented, toggle } from "..
 import { modelsControl } from "./flowsettings";
 
 const ELEVEN = "elevenlabs-api-key";
-/** Where secrets.rs keeps the keys on this OS (same words as Notch → Chat). */
+/** Where secrets.rs keeps the keys on this OS (same words as Settings → AI & accounts). */
 const KEY_STORE = navigator.userAgent.includes("Windows") ? "Windows Credential Manager" : "Secret Service (GNOME Keyring, KWallet)";
 
 function elevenKey(): HTMLElement {
@@ -58,7 +58,7 @@ export async function voicePage(page: HTMLElement, ctx: HubContext, opts?: FlowP
     row(t("Parakeet, on your computer"), t("Hears « OK Miku » here, without the internet."), modelsControl(ctx, () => ctx.navigate("voice"))),
   ));
   if (prefs.voice && !status.hasClaudeKey) {
-    main.append(h("div", { class: "hub-warn", text: t("Miku answers with Claude: add your Claude key in Notch → Chat.") }));
+    main.append(h("div", { class: "hub-warn", text: t("Miku answers with Claude: add your Claude key in Settings → AI & accounts.") }));
   } else if (prefs.voice && !ready) {
     main.append(h("div", { class: "hub-warn", text: t("Download the voice model so Miku can hear you.") }));
   }

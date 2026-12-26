@@ -1,5 +1,34 @@
 # Changelog — Miku
 
+## 0.3.0 — 2026-12-27
+
+### A new Miku window
+
+- **Menu bubbles.** The window opens on Miku with one bubble per page (Dictation, Notetaker, Remember, Routines, Agents, Mail, Wardrobe, Settings; Linux has no Mail), each with her own prop and pose and a live status line. The pages have a narrow column with prop icons that a keyboard and a screen reader can name.
+- **Settings in eight parts**: General, Island, Sound & notifications, Lyrics, Dictation & microphone, AI & accounts, Shortcuts, Privacy & data. Dictation holds Words, Styles, OK Miku and Statistics as tabs; Mail is one page. Search and old links land on the same settings.
+- **Settings → AI & accounts picks who answers** the routines that ask Miku.
+
+### One ribbon for every notice
+
+- Messages, app notifications, agent approvals and questions, a finished or failed agent, breaks, calendar, updates and routines all come down as one piece of the island, with Miku beside the message.
+- A notice leaves after 10 seconds unless the pointer is on it. **Approvals and questions stay until you answer**; "Later" keeps a small flag to open them again. A long command must be read with **See all** before Allow or Always work.
+
+### Lyrics
+
+- **A thin ribbon** while a song plays, with the words running along it; point at it for the small Miku, the two lines and the buttons.
+- **The floating card can be see-through**, down to the words alone.
+- **No lyrics, no card.** The words open only when they are found, and a video that is not music never gets them. An ordinary browser video needs a record matching its title, singer and length.
+- **Change lyrics**, a window of its own (card menu, the magnifier on the ribbon, or the tray's Find lyrics…): results grouped into matches, other versions and other artists, tried on as you pick them and kept per song with **Use**.
+- **Album covers come from Apple** (the iTunes Search API): the song's name, artist and album are sent, only while that window is open. **Settings → Lyrics → Album covers** turns it off.
+- **Miku moves** (Settings → Island, on by default) keeps her moving when Windows animations are off.
+
+### Removed
+
+- The island's chat, hand-off, memory search, Miku Command (`>`), weekly recap, quick wardrobe, quick settings and empty view, with their shortcuts.
+- The **Mark as read** button on LINE and Discord notices.
+- Mail's AI plans (and the "Sent by Miku" list), the coding session history, and the lyrics translation switch.
+- Miku stops recording session history. A `recap.json` or sent-mail list already on your computer is left where it is; delete it yourself if you no longer want it.
+
 ## 0.2.5 — 2026-12-16
 
 ### Miku remembers, keeps a routine, and takes a command

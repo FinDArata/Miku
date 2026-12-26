@@ -33,9 +33,7 @@ import * as Tasks from "../core/tasks";
 import * as Gmail from "../core/gmail";
 import { MAIL_ID } from "../core/mail";
 import { todayModel, nothingNeedsYou, needStateLabel, type NoteTodo } from "../core/today";
-import { openHandoff, statusLabel, folderName, outcomeOf, watchHandoff, type HandoffSession } from "../core/handoff";
 import { duration } from "../core/soon";
-import { openMemoryAsk } from "./memory";
 import { Updates } from "../island/update";
 import { isBusy, percent } from "../core/update";
 
@@ -232,7 +230,6 @@ export function buildDeck(actions: ViewActions): ViewHost {
     arrow(-1), tabRow, arrow(1),
     h("div", { class: "grow" }),
     update,
-    icon(t("Ask"), ICONS.bubbleRound, () => actions.setView("prompt")),
     icon(t("Settings"), ICONS.gearLine, () => actions.openSettingsWindow(), 1.6),
     icon(t("Close"), ICONS.xmark, () => actions.collapse()),
   );
@@ -292,9 +289,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
     if (p === "today") {
       Tasks.prune();
       void readNotesTodos();
-      void readHandoffSessions();
     }
-    if (p === "agents") void readHandoffSessions();
     const city = State.settings.weatherCity;
     if (p === "weather" && city && Date.now() - weatherAt > WEATHER_EVERY_MS) void readWeather(city);
   }
@@ -314,8 +309,6 @@ export function buildDeck(actions: ViewActions): ViewHost {
   let todayFeed = 0;
   /** The user asked to see every waiting agent and task, not the first few. */
   let todayAll = false;
-  /** The last hand-off sessions, for the Agents page's own list. */
-  let handoffSessions: HandoffSession[] = [];
 
   async function readNotesTodos() {
     if (notesTodosBusy) return;
@@ -332,23 +325,13 @@ export function buildDeck(actions: ViewActions): ViewHost {
     }
   }
 
-  async function readHandoffSessions() {
-    try {
-      handoffSessions = (await Bridge.handoffSessions()) ?? [];
-    } catch {
-      handoffSessions = [];
-    }
-    todayFeed++;
-    if (page === "agents" || page === "today") render();
-  }
-
   /** Classic Outlook's unread count, when its pill reported one. */
   function outlookUnread(): number {
     const unread = (State.integrations[MAIL_ID]?.data as { unread?: unknown } | undefined)?.unread;
     return typeof unread === "number" && unread > 0 ? Math.floor(unread) : 0;
   }
 
-  /** The Today page: needs you, next, to do, unread, ask — one screen. */
+  /** The Today page: needs you, next, to do, unread — one screen. */
   function todayPage(): HTMLElement {
     const now = new Date();
     const model = todayModel({
@@ -368,16 +351,6 @@ export function buildDeck(actions: ViewActions): ViewHost {
 
     const sec = (label: string, count = 0) =>
       h("div", { class: "td-sec" }, h("span", { text: label }), count > 0 ? h("b", { text: String(count) }) : null);
-
-    const hand = (ctx: { kind: "task" | "event" | "note" | "mail" | "memory"; title: string; detail?: string }) => {
-      const b = h("button", { class: "td-hand", title: t("Hand to agent"), "aria-label": t("Hand to agent"), text: "→" });
-      b.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        openHandoff(ctx);
-        actions.setView("handoff");
-      });
-      return b;
-    };
 
     // "+N more": the page shows the first few; this reveals the rest in the
     // list's own scroll rather than hiding them for good.
@@ -436,8 +409,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
       });
       parts.push(row, h("div", { class: "td-nextrow" },
         h("span", { class: "td-dim", text: `${t("From your calendar")}` }),
-        h("div", { class: "grow" }),
-        hand({ kind: "event", title: ev.title, detail: `${ev.time} · ${date}` })));
+        h("div", { class: "grow" })));
     }
     // To do: manual tasks, the Notetaker's, then the agents' (read-only).
     const open = model.tasks;
@@ -450,11 +422,6 @@ export function buildDeck(actions: ViewActions): ViewHost {
           mark,
           h("span", { class: "td-text", text: task.text }),
           task.due ? h("span", { class: "td-due", text: task.due.slice(5) }) : null,
-          hand({
-            kind: "task",
-            title: task.text,
-            detail: [task.due ? `${t("Due")} ${task.due}` : "", task.kind === "note" ? t("From your notes") : ""].filter(Boolean).join(" · "),
-          }),
         );
         if (task.kind === "manual") {
           mark.addEventListener("click", (e) => {
@@ -483,7 +450,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
       if (!todayAll && open.length > 3) parts.push(more(open.length - 3));
     }
     // Add a task: a title and an optional day, one line. It sits under the
-    // scrolling list with Ask, so a busy day never hides the way to add one.
+    // scrolling list, so a busy day never hides the way to add one.
     const addTitle = h("input", {
       class: "dk-input td-add",
       placeholder: t("Add a task…"),
@@ -538,11 +505,10 @@ export function buildDeck(actions: ViewActions): ViewHost {
         const row = h("div", { class: "td-line" },
           h("i", { class: "gmail" }), h("span", { text: "Gmail" }),
           h("span", { class: "td-text", text: mail ? mail.subject : t("{n} unread", { n: unread.gmail }) }),
-          h("div", { class: "grow" }),
-          mail ? hand({ kind: "mail", title: mail.subject, detail: `${mail.from} · Gmail` }) : null);
+          h("div", { class: "grow" }));
         row.addEventListener("click", () => {
           actions.collapse();
-          void Bridge.openSettingsOn("general");
+          void Bridge.openSettingsOn("general.gmail");
         });
         parts.push(row);
       }
@@ -559,15 +525,8 @@ export function buildDeck(actions: ViewActions): ViewHost {
       }
     }
 
-    // Ask: one small line that opens the command bar in Ask mode.
-    const ask = h("button", { class: "td-ask" }, svg(ICONS.bubbleRound, 12), h("span", { text: t("Ask Miku about your memory…") }));
-    ask.addEventListener("click", () => {
-      openMemoryAsk("");
-      actions.setView("memory");
-    });
-
-    // The footer: the add row and Ask, outside the scroll so they never leave.
-    const foot = h("div", { class: "td-foot" }, addRow, ask);
+    // The footer: the add row, outside the scroll so it never leaves.
+    const foot = h("div", { class: "td-foot" }, addRow);
 
     if (nothingNeedsYou(model) && !open.length) {
       return h("div", { class: "td" }, head, say(t("Nothing needs you")), foot);
@@ -792,21 +751,12 @@ export function buildDeck(actions: ViewActions): ViewHost {
       : null;
 
     const where = task.sessionCwd ? task.sessionCwd.split(/[\\/]/).filter(Boolean).pop() ?? "" : "";
-    // The hand-offs the user started from Today, Mail or the Notetaker, as the
-    // sessions they are: their folder, their state and their last words.
-    const handoffs = handoffSessions.slice(0, 2);
-    const sessions = handoffs.length
-      ? h("div", { class: "ag-col hf-col" }, h("div", { class: "ag-sec", text: t("Sessions") }),
-        ...handoffs.map((s) => h("div", { class: `ag-tl hf ${s.status}` },
-          h("b", { text: statusLabel(s.status) }), `${folderName(s.project)}${outcomeOf(s) ? ` · ${outcomeOf(s)}` : ""}`)))
-      : null;
     return h("div", { class: "ag", style: `--ac:${task.color}` },
       chips,
       h("div", { class: "dk-head" }, h("div", { class: "dk-title", text: task.name.toUpperCase() }), h("div", { class: "dk-meta", text: where })),
       now,
       ...(out ? [out] : []),
       ...(todos || history ? [h("div", { class: todos && history ? "ag-cols" : "ag-cols one" }, ...(todos ? [todos] : []), ...(history ? [history] : []))] : []),
-      ...(sessions ? [sessions] : []),
     );
   }
 
@@ -1366,7 +1316,7 @@ export function buildDeck(actions: ViewActions): ViewHost {
         const task = tasks.find((x) => x.id === agentPick)
           ?? tasks.find((x) => x.state === "working" || x.state === "thinking" || x.state === "searching")
           ?? tasks[0];
-        return `agents|${lang}|${agentPick}|${JSON.stringify(tasks)}|${task ? JSON.stringify(agentLive(task.id)) : ""}|${handoffSessions.map((s) => `${s.id}:${s.status}`).join(",")}`;
+        return `agents|${lang}|${agentPick}|${JSON.stringify(tasks)}|${task ? JSON.stringify(agentLive(task.id)) : ""}`;
       }
       case "notif": return `notif|${lang}|${NoticeHistory.unreadCount()}|${NoticeHistory.getFilter()}|${[...unfolded].join()}|${NoticeHistory.isClearing()}|${State.settings.noticeRomanize !== false}|${NoticeHistory.version()}|${Math.floor(Date.now() / 60_000)}`;
       case "shelf": return `shelf|${lang}|${Shelf.filter}|${Shelf.clearing}|${Catch.layoutKey()}|${Catch.hovering}|${Catch.barShown}|${Catch.copyCount.done}|${Catch.copyCount.count}|${Shelf.version()}|${JSON.stringify(Catch.ghosts())}`;
@@ -1418,10 +1368,6 @@ export function buildDeck(actions: ViewActions): ViewHost {
   }
 
   const started = performance.now();
-  // A hand-off ending redraws the pages that list its sessions.
-  watchHandoff(() => {
-    if (page === "agents" || page === "today") void readHandoffSessions();
-  });
   let lastRender = 0;
   /** Whether the deck was on screen at the last sync (its opening is a change of this). */
   let shown = false;
@@ -1452,12 +1398,9 @@ export function buildDeck(actions: ViewActions): ViewHost {
         }
         wanted = null;
         if (page === "shelf") void Shelf.refresh();
-        // Today's own feeds: the Notetaker's to-dos and the hand-off sessions.
+        // Today's own feeds: the Notetaker's to-dos.
         if (page === "today") {
           void readNotesTodos();
-          void readHandoffSessions();
-        } else if (page === "agents") {
-          void readHandoffSessions();
         }
       }
       shown = want;

@@ -2,6 +2,167 @@
   "about": "What's new, shown once in the island after Miku updates itself (src/whats-new/). Every Windows and Linux release adds its entry here, in the 16 languages: 1 to 4 items, a short title and one line each, an icon from scripts/test-whats-new.py. python3 scripts/test-whats-new.py checks it.",
   "releases": [
     {
+      "version": "0.3.0",
+      "items": [
+        {
+          "icon": "paint",
+          "title": {
+            "en": "A new Miku window",
+            "zh-Hans": "全新的 Miku 窗口",
+            "hi": "नई मिकु विंडो",
+            "es": "Nueva ventana de Miku",
+            "ar": "نافذة ميكو جديدة",
+            "fr": "Nouvelle fenêtre Miku",
+            "bn": "নতুন Miku উইন্ডো",
+            "pt-BR": "Nova janela da Miku",
+            "ru": "Новое окно Мику",
+            "id": "Jendela Miku baru",
+            "de": "Neues Miku-Fenster",
+            "tr": "Yeni Miku penceresi",
+            "ko": "새로워진 미쿠 창",
+            "ja": "新しいミクの画面",
+            "th": "หน้าต่างมิกุโฉมใหม่",
+            "zh-Hant": "全新的 Miku 視窗"
+          },
+          "detail": {
+            "en": "Pick a page from menu bubbles. The island's chat and weekly recap are gone.",
+            "zh-Hans": "从气泡菜单选择页面。灵动岛上的聊天和每周回顾已移除。",
+            "hi": "बबल मेन्यू से पेज चुनें। आइलैंड की चैट और साप्ताहिक सार हटा दिए गए हैं।",
+            "es": "Elige la página en burbujas. El chat de la isla y el resumen semanal ya no están.",
+            "ar": "اختر الصفحة من الفقاعات. أُزيلت دردشة الجزيرة والملخص الأسبوعي.",
+            "fr": "Choisissez une page en bulles. Le chat de l’île et le bilan hebdo disparaissent.",
+            "bn": "বাবল মেনু থেকে পেজ বাছুন। আইল্যান্ডের চ্যাট ও সাপ্তাহিক সারসংক্ষেপ সরানো হয়েছে।",
+            "pt-BR": "Escolha a página em bolhas. O chat da ilha e o resumo semanal saíram.",
+            "ru": "Страницы — в меню-пузырьках. Чат на острове и недельная сводка убраны.",
+            "id": "Pilih halaman lewat menu gelembung. Chat di pulau dan rekap mingguan sudah dihapus.",
+            "de": "Seiten über Blasenmenü wählen. Insel-Chat und Wochenrückblick sind entfernt.",
+            "tr": "Sayfayı balon menüden seç. Adadaki sohbet ve haftalık özet kaldırıldı.",
+            "ko": "버블 메뉴에서 페이지를 고르세요. 아일랜드 채팅과 주간 요약은 없어졌어요.",
+            "ja": "バブルメニューで選択。アイランドのチャットと週次まとめは廃止しました。",
+            "th": "เลือกหน้าจากเมนูฟองสบู่ แชตบนเกาะและสรุปรายสัปดาห์ถูกนำออกแล้ว",
+            "zh-Hant": "從泡泡選單選擇頁面。靈動島的聊天與每週回顧已移除。"
+          }
+        },
+        {
+          "icon": "bell",
+          "title": {
+            "en": "One ribbon for every notice",
+            "zh-Hans": "所有通知归于一条缎带",
+            "hi": "हर सूचना के लिए एक रिबन",
+            "es": "Una sola cinta para todo aviso",
+            "ar": "شريط واحد لكل الإشعارات",
+            "fr": "Un seul ruban pour tout",
+            "bn": "সব নোটিসের জন্য একটি রিবন",
+            "pt-BR": "Uma faixa para todos os avisos",
+            "ru": "Одна лента для всех уведомлений",
+            "id": "Satu pita untuk semua kabar",
+            "de": "Ein Band für jede Meldung",
+            "tr": "Her bildirim tek şeritte",
+            "ko": "모든 알림을 하나의 리본으로",
+            "ja": "お知らせはすべて一つの帯に",
+            "th": "ริบบิ้นเดียวสำหรับทุกการแจ้งเตือน",
+            "zh-Hant": "所有通知歸於一條緞帶"
+          },
+          "detail": {
+            "en": "Notices leave after 10 seconds. Approvals and questions wait for your answer.",
+            "zh-Hans": "通知 10 秒后消失。授权和提问会一直等你回应。",
+            "hi": "सूचनाएँ 10 सेकंड में हट जाती हैं। अनुमति और सवाल आपके जवाब तक रहते हैं।",
+            "es": "Los avisos se van a los 10 s. Permisos y preguntas esperan tu respuesta.",
+            "ar": "تختفي الإشعارات بعد 10 ثوانٍ. طلبات الإذن والأسئلة تنتظر ردّك.",
+            "fr": "Les avis partent après 10 s. Autorisations et questions attendent votre réponse.",
+            "bn": "নোটিস ১০ সেকেন্ডে চলে যায়। অনুমতি ও প্রশ্ন আপনার উত্তরের অপেক্ষা করে।",
+            "pt-BR": "Avisos somem em 10 s. Permissões e perguntas esperam sua resposta.",
+            "ru": "Уведомления уходят через 10 с. Разрешения и вопросы ждут ответа.",
+            "id": "Kabar hilang setelah 10 detik. Izin dan pertanyaan tetap menunggu jawabanmu.",
+            "de": "Meldungen gehen nach 10 s. Freigaben und Fragen warten auf deine Antwort.",
+            "tr": "Bildirimler 10 sn sonra gider. İzin ve sorular yanıtını bekler.",
+            "ko": "알림은 10초 뒤 사라져요. 권한 요청과 질문은 답할 때까지 기다려요.",
+            "ja": "通知は10秒で消えます。許可の確認と質問は回答するまで残ります。",
+            "th": "การแจ้งเตือนหายใน 10 วินาที คำขออนุญาตและคำถามจะรอคำตอบ",
+            "zh-Hant": "通知 10 秒後消失。授權與提問會一直等你回應。"
+          }
+        },
+        {
+          "icon": "sparkles",
+          "title": {
+            "en": "Slimmer lyrics",
+            "zh-Hans": "更纤细的歌词",
+            "hi": "और पतले बोल",
+            "es": "Letras más discretas",
+            "ar": "كلمات أنحف",
+            "fr": "Paroles plus fines",
+            "bn": "আরও সরু লিরিকস",
+            "pt-BR": "Letras mais discretas",
+            "ru": "Тонкая строка текста",
+            "id": "Lirik lebih ramping",
+            "de": "Schlankere Songtexte",
+            "tr": "Daha ince sözler",
+            "ko": "더 얇아진 가사",
+            "ja": "歌詞はもっとスリムに",
+            "th": "เนื้อเพลงที่เพรียวขึ้น",
+            "zh-Hant": "更纖細的歌詞"
+          },
+          "detail": {
+            "en": "A thin ribbon while a song plays; point at it for buttons. The card can be see-through.",
+            "zh-Hans": "播放时显示细缎带，指向即见按钮。歌词卡可设为透明。",
+            "hi": "गाना चलते समय पतला रिबन; बटन के लिए कर्सर लाएँ। कार्ड पारदर्शी हो सकता है।",
+            "es": "Una cinta fina con la música; apunta para ver botones. La tarjeta puede ser transparente.",
+            "ar": "شريط رفيع أثناء التشغيل؛ مرّر للأزرار. ويمكن جعل البطاقة شفافة.",
+            "fr": "Un fin ruban pendant la musique ; survolez pour les boutons. La carte peut être transparente.",
+            "bn": "গান চললে সরু রিবন; বোতামের জন্য কার্সর আনুন। কার্ড স্বচ্ছ করা যায়।",
+            "pt-BR": "Faixa fina na música; aponte para os botões. O cartão pode ficar transparente.",
+            "ru": "Тонкая лента во время песни, кнопки по наведению. Карточка может быть прозрачной.",
+            "id": "Pita tipis saat lagu main; arahkan kursor untuk tombol. Kartu bisa tembus pandang.",
+            "de": "Schmales Band beim Song; Knöpfe per Mauszeiger. Die Karte kann durchsichtig sein.",
+            "tr": "Şarkı çalarken ince şerit; düğmeler için üzerine gel. Kart saydam olabilir.",
+            "ko": "노래 중엔 얇은 리본, 올리면 버튼이 나와요. 카드는 투명하게 할 수 있어요.",
+            "ja": "再生中は細い帯、重ねるとボタン表示。歌詞カードは透明にもできます。",
+            "th": "ริบบิ้นบาง ๆ ขณะเล่นเพลง ชี้เพื่อดูปุ่ม การ์ดทำให้โปร่งใสได้",
+            "zh-Hant": "播放時顯示細緞帶，指向即見按鈕。歌詞卡可設為透明。"
+          }
+        },
+        {
+          "icon": "languages",
+          "title": {
+            "en": "Change lyrics",
+            "zh-Hans": "更换歌词",
+            "hi": "बोल बदलें",
+            "es": "Cambiar letra",
+            "ar": "تغيير الكلمات",
+            "fr": "Changer les paroles",
+            "bn": "কথা বদলান",
+            "pt-BR": "Trocar letra",
+            "ru": "Сменить текст",
+            "id": "Ganti lirik",
+            "de": "Songtext ändern",
+            "tr": "Sözleri değiştir",
+            "ko": "가사 바꾸기",
+            "ja": "歌詞を変更",
+            "th": "เปลี่ยนเนื้อเพลง",
+            "zh-Hant": "更換歌詞"
+          },
+          "detail": {
+            "en": "Wrong words? Pick the right ones. Covers ask Apple; turn that off in Lyrics settings.",
+            "zh-Hans": "歌词不对？自行挑选。封面来自 Apple，可在歌词设置中关闭。",
+            "hi": "बोल गलत? सही चुनें। कवर Apple से आते हैं; बोल सेटिंग्स में बंद करें।",
+            "es": "¿Letra errónea? Elige otra. Las portadas vienen de Apple; desactívalo en Letras.",
+            "ar": "كلمات خاطئة؟ اختر الصحيحة. الأغلفة من Apple ويمكن إيقافها من إعدادات الكلمات.",
+            "fr": "Mauvaises paroles ? Choisissez. Pochettes via Apple, désactivables dans Paroles.",
+            "bn": "ভুল কথা? ঠিকটি বাছুন। কভার আসে Apple থেকে; লিরিকস সেটিংসে বন্ধ করুন।",
+            "pt-BR": "Letra errada? Escolha. Capas vêm da Apple; desligue em ajustes de Letras.",
+            "ru": "Не тот текст? Выберите верный. Обложки от Apple — отключается в «Тексты».",
+            "id": "Lirik salah? Pilih yang benar. Cover minta ke Apple; bisa dimatikan di setelan Lirik.",
+            "de": "Falscher Text? Wähle den richtigen. Cover von Apple, abschaltbar unter Songtexte.",
+            "tr": "Yanlış söz mü? Doğrusunu seç. Kapaklar Apple’dan; Sözler ayarından kapatılır.",
+            "ko": "가사가 틀렸나요? 골라 주세요. 커버는 Apple에서 받으며 가사 설정에서 꺼요.",
+            "ja": "歌詞が違う？選び直せます。ジャケットは Apple から取得、歌詞設定でオフに。",
+            "th": "เนื้อผิด? เลือกใหม่ได้ ปกมาจาก Apple ปิดได้ในการตั้งค่าเนื้อเพลง",
+            "zh-Hant": "歌詞不對？自行挑選。封面來自 Apple，可在歌詞設定中關閉。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.5",
       "items": [
         {

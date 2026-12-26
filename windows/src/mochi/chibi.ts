@@ -68,6 +68,13 @@ export interface ChibiOptions {
   pitch?: number;
   /** Arm rest angles [L shoulder, L elbow, R shoulder, R elbow], so poses can be blended. */
   arms?: readonly [number, number, number, number];
+  /**
+   * Joint angles in degrees, clockwise on screen: the figure around her feet, the
+   * head around the neck, each twin-tail around its tie (screen left, right; they
+   * hang from the head and add to its turn). Given, they replace her own sway,
+   * head tilt and tail swing.
+   */
+  joints?: { body: number; head: number; tails: readonly [number, number] };
   /** Mini bots: the colour that tints the hair, to tell them apart. */
   tint?: RGB;
   /** Effects the caller draws itself. */
@@ -336,17 +343,17 @@ function mirror(x: Ctx, fn: () => void) {
 
 // ── Parts ─────────────────────────────────────────────────────────────────────
 
-function tail(x: Ctx, c: Tones, t: number, delay: number) {
-  spin(x, 170, 100, 1 + 3 * wave(t, 2, delay), () => {
+function tail(x: Ctx, c: Tones, t: number, delay: number, turn?: number) {
+  spin(x, 170, 100, turn ?? 1 + 3 * wave(t, 2, delay), () => {
     fill(x, TAIL, lin(x, 96, 474, c.tailTop, c.tailBot));
     fill(x, TAIL_SHADE, c.hairDeep, 0.5);
     stroke(x, TAIL_HI, c.hairHi, 7, 0.55);
   });
 }
 
-function hairBack(x: Ctx, c: Tones, t: number) {
-  tail(x, c, t, 0);
-  mirror(x, () => tail(x, c, t, 0.7));
+function hairBack(x: Ctx, c: Tones, t: number, tails?: readonly [number, number]) {
+  tail(x, c, t, 0, tails?.[0]);
+  mirror(x, () => tail(x, c, t, 0.7, tails && -tails[1]));
   for (const [bx, deg] of [[172, -20], [348, 20]] as const) {
     at(x, bx, 84, () => {
       fill(x, BAND, lin(x, -30, 30, c.gear, c.gearLo));
@@ -685,14 +692,19 @@ export function drawChibi(
     case "shake": x.translate(4 * wave(t, 0.1), 0); break;
     case "sway":
       x.translate(260, 480);
-      x.rotate(rad(4 * wave(t, 1)));
+      x.rotate(rad(o.joints ? 0 : 4 * wave(t, 1)));
       x.translate(-260, -480);
       break;
   }
-  const tilt = (p.tilt ?? 0) + 2 * wave(t, 2.6);
+  if (o.joints) {
+    x.translate(260, 480);
+    x.rotate(rad(o.joints.body));
+    x.translate(-260, -480);
+  }
+  const tilt = (p.tilt ?? 0) + (o.joints ? o.joints.head : 2 * wave(t, 2.6));
   // Looking up: the head lifts off the neck a little and the face slides up under the bangs.
   const up = Math.max(-1, Math.min(1, -(o.pitch ?? 0)));
-  spin(x, 260, 288 + 3 * up, tilt, () => { x.translate(0, -3 * up); hairBack(x, c, t); });
+  spin(x, 260, 288 + 3 * up, tilt, () => { x.translate(0, -3 * up); hairBack(x, c, t, o.joints?.tails); });
   lower(x, c);
   spin(x, 260, 288 + 3 * up, tilt, () => { x.translate(0, -3 * up); head(x, p, t, c, o.lid, -7 * up); });
   arm(x, -1, p.L, t, c, "upper");

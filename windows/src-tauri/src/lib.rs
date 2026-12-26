@@ -11,14 +11,13 @@ mod config_file;
 mod desktop;
 mod dock;
 mod files;
+mod finder;
 mod flow;
 mod gmail;
 mod github;
-mod handoff;
 mod hooks;
 mod i18n;
 mod ics;
-mod identity;
 mod integrations;
 mod island;
 mod local_chat;
@@ -45,7 +44,6 @@ mod shortcuts;
 mod sounds;
 mod speech;
 mod spotify;
-mod stage;
 mod system_health;
 mod tray;
 mod update;
@@ -63,7 +61,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::{ManagerExt, MacosLauncher};
 
-use chat::{Chat, ChatContext, ChatReply, ModelInfo};
+use chat::ModelInfo;
 use files::DroppedFile;
 use hooks::{HookPreview, HookStatus};
 use island::{PollGate, ScreenInfo};
@@ -605,7 +603,6 @@ async fn codex_plan_usage() -> Option<serde_json::Value> {
 
 #[tauri::command]
 fn approval_decision(app: AppHandle, request_id: String, decision: String) {
-    recap::record_decision(&app, &request_id, &decision);
     pipe::answer(&app, &request_id, &decision);
 }
 
@@ -616,8 +613,6 @@ fn approval_answer(
     request_id: String,
     answers: std::collections::HashMap<String, serde_json::Value>,
 ) {
-    // An answered question is not an Allow / Deny: nothing for the recap.
-    recap::forget_request(&app, &request_id);
     pipe::answer_question(&app, &request_id, &answers);
 }
 
@@ -633,35 +628,10 @@ fn approval_ack(app: AppHandle, request_id: String) {
 /// already up. Claude Code falls back to asking in the terminal immediately.
 #[tauri::command]
 fn approval_decline(app: AppHandle, request_id: String) {
-    recap::forget_request(&app, &request_id);
     pipe::decline(&app, &request_id);
 }
 
 // ── Chat, files and secrets ───────────────────────────────────────────────────
-
-/// One chat turn with the provider picked in the chat view. API keys and any
-/// file bytes stay on the Rust side.
-#[tauri::command]
-async fn chat_send(
-    app: AppHandle,
-    shared: State<'_, Shared>,
-    chat: State<'_, Chat>,
-    query: String,
-    context: Option<ChatContext>,
-    mail: Option<bool>,
-) -> Result<ChatReply, String> {
-    let settings = shared.settings.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    // The chat's Mail switch: the latest Outlook messages ride under the request, and the
-    // system prompt says how to write a plan (mail/plan.rs) that runs only after a click.
-    if mail == Some(true) {
-        let query = mail::decorate(&query).await;
-        mail::MAIL_TURN.store(true, std::sync::atomic::Ordering::Relaxed);
-        let reply = chat::send(&app, &chat, &settings, query, context).await;
-        mail::MAIL_TURN.store(false, std::sync::atomic::Ordering::Relaxed);
-        return reply;
-    }
-    chat::send(&app, &chat, &settings, query, context).await
-}
 
 /// The models a provider offers, for the picker in the chat view. Only asked
 /// once the user picked that provider, and only with its key or address.
@@ -688,11 +658,6 @@ async fn local_connect(provider: String, url: String) -> Result<local_chat::Conn
 #[tauri::command]
 fn local_set_key(url: String, key: String) -> Result<(), String> {
     local_chat::set_custom_key(&url, &key)
-}
-
-#[tauri::command]
-fn chat_reset(chat: State<Chat>) {
-    chat.reset();
 }
 
 /// Copies a dropped file into the inbox and reports its name back.
@@ -1261,11 +1226,8 @@ pub fn run() {
             hub_seen: AtomicU64::new(flow::store::now_ms()),
         })
         .manage(Pending::default())
-        .manage(Chat::default())
         .manage(shortcuts::Registry::default())
-        .manage(recap::load())
         .manage(memory::init())
-        .manage(handoff::init())
         .invoke_handler(tauri::generate_handler![
             boot,
             island_heartbeat,
@@ -1280,10 +1242,6 @@ pub fn run() {
             mail::mail_triage_set,
             mail::mail_journal_clear,
             mail::mail_undo,
-            mail::mail_plan_show,
-            mail::mail_plan_test,
-            mail::mail_plan_start,
-            mail::mail_plan_cancel,
             save_settings,
             dock::dock_list,
             dock::dock_focus,
@@ -1300,7 +1258,6 @@ pub fn run() {
             reposition,
             fit_zoom,
             hub_shown,
-            stage::hub_stage_state,
             list_monitors,
             open_url,
             open_gitlab_url,
@@ -1326,12 +1283,10 @@ pub fn run() {
             approval_ack,
             approval_decline,
             log_line,
-            chat_send,
             chat_models,
             claude_api_models,
             local_connect,
             local_set_key,
-            chat_reset,
             ingest_file,
             shelf_list,
             shelf_remove,
@@ -1363,19 +1318,17 @@ pub fn run() {
             lyrics::lyrics_visible,
             lyrics::lyrics_prefs,
             lyrics::lyrics_fetch,
+            finder::finder_open,
+            finder::finder_close,
+            finder::finder_visible,
+            finder::lyrics_search,
+            finder::lyrics_cover,
             ics::ics_fetch,
             gmail::gmail_check,
             open_chat_app,
             widgets::widget_system,
             widgets::widget_weather,
-            recap::recap_history,
-            recap::recap_prefs,
-            recap::recap_set_enabled,
-            recap::recap_set_hide_projects,
-            recap::recap_mark_shown,
-            recap::recap_clear,
-            recap::recap_save_png,
-            recap::recap_reveal_saved,
+            recap::recap_used,
             desktop::desktop_mochi_info,
             desktop::desktop_mochi_pick_up,
             desktop::desktop_mochi_carry,
@@ -1441,14 +1394,6 @@ pub fn run() {
             notes::notes_markdown,
             notes::notes_export,
             notes::notes_open_todos,
-            handoff::handoff_agents,
-            handoff::handoff_recents,
-            handoff::handoff_sessions,
-            handoff::handoff_start,
-            handoff::handoff_cancel,
-            handoff::handoff_reveal,
-            handoff::handoff_copy_result,
-            handoff::handoff_from,
             memory::memory_search,
             memory::memory_stats,
             memory::memory_clear,
@@ -1504,6 +1449,7 @@ pub fn run() {
             routines::start(handle.clone());
             // And for the floating lyrics overlay (lyrics.rs).
             lyrics::setup(&handle);
+            finder::setup(&handle);
 
             if let Some(win) = island::window(&handle) {
                 island::attach(&handle, &win, Some(&loaded.screen));

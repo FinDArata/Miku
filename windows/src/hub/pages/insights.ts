@@ -24,12 +24,7 @@ export async function insightsBlock(page: HTMLElement) {
     period = p;
     draw();
   });
-  // A block, not a page: the Notetaker draws it under the notes it counts.
-  page.append(h("div", { class: "hub-block-head" },
-    h("b", { text: t("Statistics") }),
-    h("span", { class: "hub-note", text: t("What you dictated, how fast, and where.") }),
-    picker,
-  ), body);
+  page.append(picker, body);
 
   function stat(labelText: string, value: string, sub: string | null) {
     const el = h("div", { class: "hub-stat" }, h("div", { class: "label", text: labelText }), h("b", { text: value }));

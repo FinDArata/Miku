@@ -32,7 +32,7 @@ export function approvalsSection(modes: ApprovalModes, onChange: (modes: Approva
     h("h2", {}, h("span", { text: t("Approvals") })),
     h("div", {
       class: "hint",
-      text: t("Choose per tool whether Miku asks first. Always allow is standing consent: it holds while the island is paused, and the weekly recap still records it."),
+      text: t("Choose per tool whether Miku asks first. Always allow is standing consent: it holds while the island is paused."),
     }),
   );
   const section = anchor("agents.approvals", body);

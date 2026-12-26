@@ -1,4 +1,5 @@
-// Language changes must update the existing sidebar as well as its page.
+// The Miku window: the menu's bubbles, where page ids and settings anchors
+// land, and that every page and part of Settings paints something.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -6,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { installFakeDom } from "./fakedom.mjs";
-import { calls, emit, sent } from "./tauri.mjs";
+import { emit, sent } from "./tauri.mjs";
 
 // The shell imports its stylesheet; layout is checked in the browser.
 registerHooks({
@@ -37,163 +38,124 @@ document.documentElement = { dataset: {} };
 window.addEventListener = () => {};
 
 const { h } = await import("../src/views/dom.ts");
-const { onLanguageChange, setLanguage, t } = await import("../src/i18n/i18n.ts");
-const { FLOW_PAGES, HOME_PAGE, NOTCH_PAGE, MAIL_PAGE, startHub } = await import("../src/hub/shell.ts");
-// The sidebar: Home, the flow's pages, then one row each for the island and
-// Mail. Their sections are tabs inside those pages.
-const pages = [HOME_PAGE, ...FLOW_PAGES, NOTCH_PAGE, MAIL_PAGE].filter(
-  (page) => page.id !== "mail" || navigator.userAgent.includes("Windows"),
-);
-const settle = () => new Promise((resolve) => setImmediate(resolve));
+const { setLanguage, t } = await import("../src/i18n/i18n.ts");
+const { startHub } = await import("../src/hub/shell.ts");
+const { bubbleSpots, nextRoutine } = await import("../src/hub/menu.ts");
+const { ANCHOR_PART, SECTIONS, SETTINGS_PARTS, pageTitle, resolve, sectionsFor } = await import("../src/hub/nav.ts");
+const { SETTINGS_ENTRIES } = await import("../src/hub/search.ts");
+const settle = () => new Promise((done) => setTimeout(done, 0));
 
-beforeEach(() => {
-  setLanguage("en");
-  calls.length = 0;
+beforeEach(() => setLanguage("en"));
+
+test("eight bubbles, seven where there is no Outlook", () => {
+  assert.equal(SECTIONS.length, 8);
+  assert.deepEqual(sectionsFor("linux").map((s) => s.id), SECTIONS.map((s) => s.id).filter((id) => id !== "mail"));
 });
 
-async function openHub() {
+test("the bubbles sit at equal steps along the arc, apart and inside the window", () => {
+  for (const [w, height] of [[1100, 720], [820, 560]]) {
+    const { size, spots } = bubbleSpots(w, height, 8);
+    const gaps = spots.slice(1).map((p, i) => Math.hypot(p[0] - spots[i][0], p[1] - spots[i][1]));
+    assert.ok(Math.min(...gaps) / Math.max(...gaps) > 0.9, `gaps ${gaps.map((g) => g.toFixed(1))}`);
+    assert.ok(Math.min(...gaps) > size, "no two discs overlap");
+    for (const [x, y] of spots) assert.ok(x >= 0 && y >= 0 && x + size <= w && y + size <= height);
+  }
+});
+
+test("old page ids and settings anchors land where the setting lives now", () => {
+  const at = (target, anchor) => {
+    const to = resolve(target, anchor);
+    return typeof to === "string" || !to ? to : [to.page, to.part];
+  };
+  assert.equal(at("home"), "menu");
+  assert.equal(at("nonsense"), null);
+  assert.deepEqual(at("dictionary"), ["words", null]);
+  assert.deepEqual(at("snippets"), ["words", null]);
+  assert.deepEqual(at("insights"), ["insights", null]);
+  assert.deepEqual(at("mail"), ["mail", null]);
+  assert.equal(resolve("mailVIP").anchor, "mail.vip");
+  assert.deepEqual(at("general"), ["settings", "general"]);
+  assert.deepEqual(at("general", "general.lyrics"), ["settings", "lyrics"]);
+  assert.deepEqual(at("general.gmail"), ["settings", "ai"]);
+  assert.deepEqual(at("chat"), ["settings", "ai"]);
+  assert.deepEqual(at("settingsView"), ["settings", "dictation"]);
+  assert.deepEqual(at("flowsettings"), ["settings", "dictation"]);
+  assert.deepEqual(at("settingsView", "flow.privacy"), ["settings", "privacy"]);
+  assert.deepEqual(at("islandSettings"), ["settings", "island"]);
+  assert.deepEqual(at("notch", "notch.all"), ["settings", "island"]);
+  assert.deepEqual(at("shortcuts"), ["settings", "shortcuts"]);
+  for (const entry of SETTINGS_ENTRIES) {
+    const to = resolve(entry.page, entry.id);
+    assert.ok(to && to !== "menu", `${entry.id} lands nowhere`);
+    if (to.page === "settings") assert.ok(ANCHOR_PART[entry.id], `${entry.id} names no part`);
+  }
+  assert.equal(pageTitle("settings", "general.lyrics"), "Settings › Lyrics");
+  assert.equal(pageTitle("words"), "Dictation › Words");
+});
+
+test("the next routine is the soonest one still to come", () => {
+  const routine = (at, days = [], enabled = true) => ({ enabled, trigger: { kind: "schedule", at, days } });
+  const monday10 = new Date(2026, 11, 28, 10, 0);
+  assert.equal(nextRoutine([], monday10), null);
+  assert.equal(nextRoutine([routine("09:00"), routine("17:30")], monday10), "17:30");
+  assert.equal(nextRoutine([routine("09:00")], monday10), "09:00", "tomorrow");
+  assert.equal(nextRoutine([routine("11:00", [2]), routine("12:00", [1]), routine("10:30", [], false)], monday10), "12:00");
+});
+
+async function openHub(drawn = []) {
   const root = dom.root();
+  const ids = SECTIONS.flatMap((s) => (s.tabs ? s.tabs.map((tab) => tab.id) : [s.id]));
   const hub = await startHub(root, {
     version: "test",
-    // Every section draws a title, so a click on any sidebar row lands
-    // somewhere the test can see.
-    flowPages: Object.fromEntries(pages.map((page) => [page.id, (container) => {
-      container.append(h("h1", { text: page.title() }));
+    flowPages: Object.fromEntries(ids.filter((id) => !["agents", "pills", "settings"].includes(id)).map((id) => [id, (container) => {
+      container.append(h("div", { text: `body:${id}` }));
     }])),
-    renderNotch: async () => {},
+    renderNotch: async (view, container) => {
+      drawn.push(view);
+      container.append(h("div", { text: `island:${view}` }));
+    },
   });
   // The fake DOM keeps no input value: the settings search field starts empty.
   for (const input of root.find(".hub-search-input")) input.value = "";
-  // The settings entry point wires language changes to this public method.
-  const off = onLanguageChange(() => hub.redraw());
-  return { root, hub, off, buttons: root.find(".hub-item") };
+  return { root, hub };
 }
 
-test("language redraw relabels sidebar nodes and preserves selection and navigation", async () => {
-  const { root, hub, off, buttons } = await openHub();
-  try {
-    const logo = root.find(".hub-brand")[0].find("CANVAS")[0];
-    const labels = buttons.map((button) => button.find("SPAN")[0]);
-    const groups = root.find(".hub-group");
-    // Find the page by id, not by position: the sidebar gained pages over time.
-    const at = (id) => buttons[pages.findIndex((page) => page.id === id)];
-    // "The island" is one sidebar row now: its sections are tabs inside it.
-    at("notch").fire("click");
-    await settle();
-    assert.equal(hub.current(), "general", "it opens on its first tab");
-    // The tabs the section draws, under its band.
-    assert.deepEqual(
-      root.find(".hub-tab").map((tab) => tab.textContent),
-      ["General", "Active pills", "Agents", "Chat", "OK Miku", "Shortcuts"],
-    );
-    calls.length = 0;
-
-    for (const language of ["fr", "ar", "en"]) {
-      setLanguage(language);
-      await settle();
-      assert.deepEqual(root.find(".hub-item"), buttons, "keep the existing buttons");
-      assert.deepEqual(buttons.map((button) => button.find("SPAN")[0]), labels);
-      assert.deepEqual(buttons.map((button) => button.textContent), pages.map((page) => page.title()));
-      assert.equal(groups[0].textContent, "Flow");
-      assert.equal(groups[1].textContent, t("Notch"));
-      assert.equal(root.find(".hub-status")[0].textContent, t("Dictation is off"));
-      assert.equal(root.find(".hub-brand")[0].find("CANVAS")[0], logo);
-    assert.equal(hub.current(), "general");
-    // The section's row stays lit while one of its tabs is showing.
-    assert.deepEqual(buttons.filter((button) => button.classList.contains("on")), [at("notch")]);
-      assert.deepEqual(
-        root.find(".hub-tab").filter((tab) => tab.classList.contains("on")).map((tab) => tab.textContent),
-        [t("General")],
-      );
-      assert.equal(document.documentElement.dataset.dir, language === "ar" ? "rtl" : "ltr");
-    }
-    assert.deepEqual(calls, [], "redrawing must not save settings or request data");
-    at("dictation").fire("click");
-    await settle();
-    assert.equal(hub.current(), "dictation", "existing click listeners still work");
-  } finally {
-    off();
-  }
+test("the window opens on the menu, and a bubble opens its page", async () => {
+  const { root, hub } = await openHub();
+  assert.equal(hub.current(), "home");
+  assert.equal(root.find(".hub-page").length, 0);
+  const bubbles = root.find(".mb");
+  assert.deepEqual(bubbles.map((b) => b.textContent), sectionsFor(navigator.userAgent.includes("Windows") ? "windows" : "linux").map((s) => s.title()));
+  bubbles[0].fire("click");
+  await settle();
+  assert.equal(hub.current(), "dictation");
+  assert.deepEqual(root.find(".hub-tab").map((tab) => tab.textContent), ["Dictation", "Words", "Styles", "OK Miku", "Statistics"]);
+  emit("flow-prefs", { enabled: true, key: "right_ctrl" });
+  emit("speech-models", { parakeet: { state: "ready" } });
+  assert.match(root.find(".mb-line")[0].textContent, /^Ready · hold /);
+  assert.deepEqual(sent("flow_set_prefs"), []);
+  setLanguage("fr");
+  hub.redraw();
+  await settle();
+  assert.equal(hub.current(), "dictation");
+  assert.equal(root.find(".mb")[0].textContent, t("Dictation"));
 });
 
-test("language redraw retains the latest dictation state and key in the status line", async () => {
-  const { root, off } = await openHub();
-  try {
-    const status = root.find(".hub-status")[0];
-    emit("flow-prefs", { enabled: true, key: "right_ctrl" });
-    emit("speech-models", { parakeet: { state: "ready" } });
-    const english = status.textContent;
-    assert.match(english, /^Ready · hold /);
-    calls.length = 0;
-    setLanguage("fr");
-    await settle();
-    assert.notEqual(status.textContent, english);
-    assert.equal(status.textContent, "Prête · maintiens Ctrl de droite");
-    setLanguage("en");
-    await settle();
-    assert.equal(status.textContent, english);
-    assert.deepEqual(sent("flow_set_prefs"), []);
-    assert.deepEqual(calls, []);
-  } finally {
-    off();
-  }
-});
-
-test("the sidebar uses the selected language on its first render", async () => {
-  setLanguage("es");
-  const { root, off, buttons } = await openHub();
-  try {
-    assert.deepEqual(buttons.map((button) => button.textContent), pages.map((page) => page.title()));
-    assert.equal(root.find(".hub-group")[1].textContent, t("Notch"));
-    assert.equal(root.find(".hub-status")[0].textContent, t("Dictation is off"));
-  } finally {
-    off();
-  }
-});
-
-test("the menu's bubbles sit at equal steps along the arc, ends included", async () => {
-  const { arcSpots } = await import("../src/hub/menu.ts");
-  const spots = arcSpots(9);
-  assert.equal(spots.length, 9);
-  const gaps = spots.slice(1).map((p, i) => Math.hypot(p[0] - spots[i][0], p[1] - spots[i][1]));
-  // Chords of equal arc steps: close to one another, none bunched at the flat ends.
-  assert.ok(Math.min(...gaps) / Math.max(...gaps) > 0.9, `gaps ${gaps.map((g) => g.toFixed(1))}`);
-  assert.ok(spots[0][0] < 0 && spots[8][0] > 100, "the arc still reaches past both sides of her");
-});
-
-// A tab whose page has a renderer of its own (OK Miku, the Mail tabs) used to
-// draw a band and a tab row over an empty body: the shell routed it to the
-// island's renderer, which has no section for it. Every id a tab can show
-// must paint something, whoever draws it.
-test("every page id a section or tab can show paints a body", async () => {
-  // The window's real wiring: the ids FLOW_PAGE_RENDERERS registers draw
-  // themselves; the island's renderer handles the sections its map lists.
-  const flowIds = [
-    "home", "wardrobe", "dictation", "notes", "remember", "routines", "words", "styles",
-    "settingsView", "voice", "mailOverview", "mailRules", "mailBanned", "mailVIP",
-  ];
-  const islandArms = ["general", "pills", "agents", "chat", "shortcuts"];
-  const root = dom.root();
-  await startHub(root, {
-    version: "test",
-    flowPages: Object.fromEntries(flowIds.map((id) => [id, (container) => {
-      container.append(h("div", { text: `body:${id}` }));
-    }])),
-    renderNotch: async (page, container) => {
-      if (!islandArms.includes(page)) return;
-      container.append(h("div", { text: `island:${page}` }));
-    },
-  });
-  const ids = [
-    HOME_PAGE.id, ...FLOW_PAGES.map((page) => page.id),
-    NOTCH_PAGE.id, ...NOTCH_PAGE.tabs().map((tab) => tab.id),
-    MAIL_PAGE.id, ...MAIL_PAGE.tabs().map((tab) => tab.id),
-  ];
-  for (const id of ids) {
+test("every page and part of Settings a hub-page event names paints a body", async () => {
+  const drawn = [];
+  const { root } = await openHub(drawn);
+  const ids = SECTIONS.filter((s) => s.id !== "mail" || navigator.userAgent.includes("Windows"))
+    .flatMap((s) => (s.tabs ? s.tabs.map((tab) => tab.id) : [s.id]));
+  for (const id of [...ids, "general", "chat", "shortcuts", "settingsView", "islandSettings", "dictionary"]) {
     emit("hub-page", id);
     await settle();
     const page = root.find(".hub-page").at(-1);
-    const drew = page.textContent.includes("body:") || page.textContent.includes("island:");
-    assert.ok(drew, `page "${id}" drew no body under its band`);
+    assert.match(page.textContent, /body:|island:/, `page "${id}" drew no body`);
+  }
+  for (const p of SETTINGS_PARTS) {
+    const button = root.find(".mb-set").at(-1) ?? (emit("hub-page", "settings"), await settle(), root.find(".mb-set").at(-1));
+    button.find("BUTTON").find((b) => b.textContent === p.title()).fire("click");
+    await settle();
+    assert.equal(drawn.at(-1), p.id);
   }
 });

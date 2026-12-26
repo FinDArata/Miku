@@ -128,7 +128,7 @@ export function localTimeOf(now: Date): string {
   return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
 }
 
-/** A firing for "Run now" / the command bar: the same shape the Rust clock sends. */
+/** A firing for "Run now": the same shape the Rust clock sends. */
 export function fireFor(routine: Routine, reason = "manual", now: Date = new Date()): RoutineFire {
   return { routine, reason, date: localDateOf(now), time: localTimeOf(now) };
 }

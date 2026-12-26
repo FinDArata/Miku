@@ -34,38 +34,36 @@ export function prefsFrom(
 export const HIDE_AFTER_PAUSE_MS = 10_000;
 
 /**
- * What the card does on its own, from what the player says. `"show"` for a song
- * that just started, `"hide"` when nothing is loaded at all, `"wait"` for a
- * pause (the card stays a moment, then hides), and `"stay"` when nothing about
- * the state asks for a change.
+ * What the card does on its own, from what the player says. No words, no card:
+ * it opens only for a playing song whose words are in hand, and goes as soon as
+ * there are none to show.
  *
- * `up` is whether the card is on screen, and `waiting` whether a pause's grace
- * period is already counting. `hasTrack` is whether the player reports anything
- * at all; `hasSong` whether it is a song rather than a video or an advert.
+ * `"wait"` is the grace after pausing a song (HIDE_AFTER_PAUSE_MS), `"hold"` the
+ * short bridge (HOLD_MAX_MS) while a paused non-song owns the media session, as
+ * a browser flapping between tabs does.
  */
 export function autoAction(o: {
   enabled: boolean;
   up: boolean;
-  waiting: boolean;
+  /** Which hide is already counting down. */
+  waiting: "pause" | "takeover" | null;
   playing: boolean;
-  /** Anything at all is loaded: a song, a video, an advert. */
-  hasTrack?: boolean;
-  /** A real song: not an advertisement, not a video, not an empty session. */
+  /** Anything but nothing or an advert is loaded. */
+  hasTrack: boolean;
+  /** It is a song (or may prove one): not a video, not an advert. */
   hasSong: boolean;
-}): "show" | "hide" | "wait" | "stay" {
+  /** The words of this very track: in hand, still being asked, or there are none. */
+  words: "found" | "loading" | "none";
+}): "show" | "hide" | "wait" | "hold" | "stay" {
   if (!o.enabled) return "stay";
-  if (o.playing && o.hasSong) return o.up ? "stay" : "show";
-  // Nothing loaded at all: no reason to wait. A card nobody asked for goes now.
-  const hasTrack = o.hasTrack ?? o.hasSong;
-  if (!hasTrack) return o.up ? "hide" : "stay";
-  // Something that is not a song — a YouTube video, a Short, an advert. It has
-  // no words, so it may not open a card, but it may not close one either: the
-  // card the user detached is theirs, and putting on a video must not take it
-  // away. Only a stop, or a pause running out its grace, closes it.
-  if (!o.hasSong) return "stay";
-  // Paused with a song loaded: the grace period, once.
-  if (!o.up || o.waiting) return "stay";
-  return "wait";
+  if (!o.hasSong) {
+    if (!o.up) return "stay";
+    if (!o.hasTrack || o.playing) return "hide";
+    return o.waiting === "takeover" ? "stay" : "hold";
+  }
+  if (o.words === "none") return o.up ? "hide" : "stay";
+  if (o.playing) return !o.up && o.words === "found" ? "show" : "stay";
+  return o.up && o.waiting !== "pause" ? "wait" : "stay";
 }
 
 /**
@@ -151,4 +149,12 @@ export function pauseGrace(played: boolean, pausedAt: number | null, now: number
   // A clock that went backwards must not grant a grace out of nowhere.
   const show = elapsed >= 0 && elapsed < HIDE_AFTER_PAUSE_MS;
   return { show, pausedAt: since, played: show };
+}
+
+/** The card with nothing but one sung line (lyrics.rs clamps to the same). */
+export const CARD_MIN_HEIGHT = 40;
+
+/** The window's height for what the card holds: its words, or Miku when she is taller. */
+export function cardHeight(words: number, miku: number): number {
+  return Math.ceil(Math.max(CARD_MIN_HEIGHT, words, miku));
 }

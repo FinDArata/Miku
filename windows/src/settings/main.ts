@@ -25,11 +25,13 @@ import {
   sanitizeDeclared, toggleDeclared, type PillDefinition,
 } from "../core/pills";
 import { h, clear } from "../views/dom";
-import { startHub, type PageId } from "../hub/shell";
-import { anchor } from "../hub/ui";
+import { startHub, type HubContext, type PageId } from "../hub/shell";
+import { anchor, card, divider, label as hubLabel, row as hubRow, toggle as hubToggle } from "../hub/ui";
+import { flowSettingsBody } from "../hub/pages/flowsettings";
 import { watchSkin } from "../theme/sync";
 import { FLOW_PAGE_RENDERERS } from "../hub/pages";
 import { claudeModelControl } from "./claude-models";
+import { chatModelControl } from "./chat-model";
 import { agentsSection } from "./agents";
 import { approvalsSection } from "./approvals";
 import { whatsappSection } from "./whatsapp";
@@ -77,6 +79,7 @@ function toggle(on: boolean, onChange: (v: boolean) => void): HTMLElement {
   el.addEventListener("click", () => {
     const next = !el.classList.contains("on");
     el.classList.toggle("on", next);
+    el.setAttribute("aria-pressed", String(next));
     onChange(next);
   });
   return el;
@@ -465,7 +468,7 @@ function subscriptionsSection(): HTMLElement {
         ));
       }
       if (!row.subscriptionOnly && !row.on) {
-        lines.push(h("div", { class: "hint", text: t("Off: the chat uses your API key below.") }));
+        lines.push(h("div", { class: "hint", text: t("Off: Miku uses your API key below.") }));
       }
       list.append(h("div", {},
         h("div", { class: "row" },
@@ -484,7 +487,7 @@ function subscriptionsSection(): HTMLElement {
     h("h2", { text: t("Your AI subscriptions") }),
     h("div", {
       class: "hint",
-      text: t("Chat on the plan you already pay for. Miku asks your AI's official terminal tool, signed in with your own account: it never sees your password or your key."),
+      text: t("Use the plan you already pay for. Miku asks your AI's official terminal tool, signed in with your own account: it never sees your password or your key."),
     }),
     list,
   ));
@@ -496,8 +499,8 @@ function subscriptionsSection(): HTMLElement {
 function apiState(hasKey: boolean, relay: boolean): string {
   if (hasKey) return t("Key saved in the {store}.", { store: KEY_STORE });
   return relay
-    ? t("No key: the chat can go through your Claude subscription above.")
-    : t("No key yet — the chat needs one.");
+    ? t("No key: Miku can go through your Claude subscription above.")
+    : t("No key yet — Miku needs one to answer.");
 }
 
 function apiSection(hasKey: boolean, relay: boolean): HTMLElement {
@@ -762,17 +765,17 @@ function pillsSection(connected: Record<string, boolean>): HTMLElement {
 // ── Chat providers section ────────────────────────────────────────────────────
 
 const CHAT_STRINGS = {
-  get providersTitle() { return t("Chat providers"); },
-  get providersHint() { return t("Chat with Google AI, OpenAI or OpenRouter instead of Claude: add a key here, then click the model name above the chat box to switch provider and model. Keys stay in the system keychain. These providers get no web search and no tools: they can answer, never act on this computer."); },
+  get providersTitle() { return t("Other AI providers"); },
+  get providersHint() { return t("Use Google AI, OpenAI or OpenRouter instead of Claude: add a key here, then pick the provider and model at the top of this page. Keys stay in the system keychain. These providers get no web search and no tools: they can answer, never act on this computer."); },
   get stored() { return `••••••••  ${t("(stored)")}`; },
   get save() { return t("Save"); },
   get remove() { return t("Remove"); },
   get localTitle() { return t("Local models"); },
-  get localHint() { return t("Chat with a model you run yourself: Ollama or LM Studio (leave the address empty for the usual one on this computer), or any server that speaks the OpenAI API, such as vLLM or llama.cpp. Once connected, pick it above the chat box."); },
+  get localHint() { return t("Use a model you run yourself: Ollama or LM Studio (leave the address empty for the usual one on this computer), or any server that speaks the OpenAI API, such as vLLM or llama.cpp. Once connected, pick it at the top of this page."); },
   get connect() { return t("Connect"); },
   get connecting() { return t("Connecting…"); },
   get disconnect() { return t("Disconnect"); },
-  get useInChat() { return t("Use in chat"); },
+  get useInChat() { return t("Use for Miku"); },
   get inUse() { return t("In use"); },
   get keyOptional() { return t("API key (optional)"); },
   get localOnly() { return t("Nothing leaves your PC: the server runs on this computer."); },
@@ -889,6 +892,19 @@ function chatProvidersSection(
   ));
 }
 
+/** Reloads the provider and model row after a key, server or switch changed. */
+let modelReload: (() => Promise<void>) | null = null;
+
+function chatModelSection(): HTMLElement {
+  const control = chatModelControl(() => settings, async (next) => {
+    settings = next;
+    await save();
+    localRedraw?.();
+  });
+  modelReload = control.reload;
+  return anchor("chat.model", h("section", {}, h("h2", {}, h("span", { text: t("Model") })), control.element));
+}
+
 // ── Local models section ──────────────────────────────────────────────────────
 
 type LocalId = "ollama" | "lmstudio" | "custom";
@@ -952,7 +968,7 @@ function localSection(customKey: boolean): HTMLElement {
       use.disabled = inUse;
       use.addEventListener("click", () => {
         settings.chatProvider = id;
-        void save().then(redraw);
+        void save().then(redraw).then(() => modelReload?.());
       });
       const disconnect = h("button", { class: "danger", text: CHAT_STRINGS.disconnect });
       disconnect.addEventListener("click", async () => {
@@ -964,6 +980,7 @@ function localSection(customKey: boolean): HTMLElement {
         }
         await save();
         redraw();
+        void modelReload?.();
       });
       block.append(
         h("div", { class: "row" }, label, h("span", { class: "path", text: settings[field] }), statusDot(true), use, disconnect),
@@ -1022,6 +1039,7 @@ function localSection(customKey: boolean): HTMLElement {
           }
           await save();
           redraw();
+          void modelReload?.();
           return;
         }
       } catch (err) {
@@ -1267,7 +1285,7 @@ function memorySection(): HTMLElement {
     rows,
     h("div", {
       class: "hint",
-      text: t("Memory is an index on this computer. Ask sends only the sources it shows you, when you press the button. Gmail bodies are never fetched."),
+      text: t("Memory is an index on this computer. When a routine asks Miku, only the sources it finds are sent to your AI. Gmail bodies are never fetched."),
     }),
     h("div", {
       class: "hint",
@@ -1282,7 +1300,7 @@ function memorySection(): HTMLElement {
 
 // ── General section ───────────────────────────────────────────────────────────
 
-function generalSection(): HTMLElement {
+function generalParts(ctx: HubContext): Record<"general" | "island" | "sounds" | "lyrics", () => HTMLElement[]> {
   const volume = h("input", {
     type: "range", min: "0", max: "0.2", step: "0.005",
     value: String(settings.soundVolume),
@@ -1361,98 +1379,77 @@ function generalSection(): HTMLElement {
     void save();
   });
 
-  return h(
-    "section",
-    {},
-    h("h2", {}, h("span", { text: t("General") })),
-    anchor("general.sound", h("div", { class: "row" },
-      h("label", { text: t("Sound") }),
-      toggle(settings.soundEnabled, (v) => { settings.soundEnabled = v; void save(); }),
-      volume,
-    )),
-    h("div", { class: "row" }, soundsFolder, reloadSounds, customCount),
-    h("div", { class: "hint", text: t("Drop a file named like one of Miku's sounds (finish.wav, approval.mp3, greet.m4a…) in the sounds folder to replace it, then Reload.") }),
-    ...notifySoundRows(),
-    ...gmailSection(),
-    // Required by the voice library's terms: the credit has to be somewhere a
-    // user can find it. `scripts/voice-cues.mjs` writes the cues made with it.
-    anchor("general.voicecredit", h("div", { class: "hint" },
-      h("span", { text: t("Voice cues can be made with VOICEVOX:四国めたん, © SSS LLC, under its terms.") }),
-    )),
-    anchor("general.behavior", h("div", { class: "row" },
-      h("label", { text: t("Open on hover") }),
-      toggle(settings.openOnHover, (v) => { settings.openOnHover = v; void save(); }),
-    )),
-    h("div", { class: "hint", text: t("Hovering the island opens it; it folds again shortly after the pointer leaves. Click inside to keep it open.") }),
-    h("div", { class: "row" },
-      h("label", { text: t("Open for every pill’s alerts") }),
-      toggle(settings.alertsFromAllPills, (v) => { settings.alertsFromAllPills = v; void save(); }),
-    ),
-    h("div", { class: "hint", text: t("When a pill other than the one shown finishes or hits an error, the notch shows it for a moment, then the pill you had comes back.") }),
-    h("div", { class: "row" },
-      h("label", { text: t("Show clock in the island") }),
-      toggle(settings.showClock, (v) => { settings.showClock = v; void save(); }),
-    ),
-    h("div", { class: "hint", text: t("The date and the time in the middle of the island when it is compact.") }),
-    anchor("general.display", h("div", { class: "row" },
-      h("label", { text: t("Closed island shows") }),
-      closed,
-    )),
-    h("div", { class: "hint", text: t("A PC has no notch: once closed, a small island stays at the top of the screen. Click it to bring Miku back. Hidden, move the pointer to the very top of the screen.") }),
-    anchor("general.dock", h("div", { class: "row" },
-      h("label", { text: t("Dock") }),
-      (() => {
+  /** A switch over one boolean setting. */
+  const flag = (on: boolean, write: (v: boolean) => void) => hubToggle(on, (v) => { write(v); void save(); });
+  const group = (title: string, anchorId: string, ...rows: (HTMLElement | null)[]): HTMLElement[] => {
+    const shown = rows.filter((r): r is HTMLElement => !!r);
+    return [hubLabel(title), anchor(anchorId, card(...shown.flatMap((r, i) => (i ? [divider(), r] : [r]))))];
+  };
+
+  return {
+    general: () => [
+      ...group(t("Start"), "general.startup",
+        hubRow(t("Launch at startup"), null, flag(settings.autostart, (v) => { settings.autostart = v; })),
+        anchor("flow.app", hubRow(t("Open this window when you open Miku"), t("Not when Miku starts with the computer."),
+          hubToggle(ctx.status.prefs.openAtLaunch, (on) => void ctx.setPrefs((p) => (p.openAtLaunch = on))))),
+      ),
+      ...group(t("Language"), "general.language", languageRow()),
+      ...group(t("Updates"), "general.update", ...updateRows(hubToggle, version)),
+    ],
+    island: () => {
+      const dock = hubToggle(settings.dock?.shown ?? false, async () => {
         // The dock's on/off lives with Rust (dock_toggle flips it, saves it,
         // shows or hides the strip): the switch only reflects the answer.
-        const sw = toggle(settings.dock?.shown ?? false, async () => {
-          const now = (await Bridge.dockToggle()) ?? (settings.dock?.shown ?? false);
-          sw.classList.toggle("on", now);
-          sw.setAttribute("aria-pressed", String(now));
-          if (settings) settings.dock = { ...(settings.dock ?? { pins: [] }), shown: now };
-        });
-        return sw;
-      })(),
-    )),
-    h("div", { class: "hint", text: t("Miku's own strip at the bottom of the screen: the apps you pin, and the windows that are open. Windows' taskbar keeps doing what it does.") }),
-    // The wardrobe is a page of the Miku window (hub/pages/wardrobe.ts), with
-    // the live preview: a row here is the way in, besides the tray and Ctrl+Alt+G.
-    anchor("general.wardrobe", h("div", { class: "row" },
-      h("label", { text: t("Miku's look") }),
-      h("button", { text: t("Wardrobe…"), onclick: () => void Bridge.openSettingsOn("wardrobe") }),
-    )),
-    h("div", { class: "hint", text: t("Skins and outfits live in the Miku window: three looks of Miku, seasonal outfits, and a preview of each.") }),
-    h("div", { class: "row" },
-      h("label", { text: t("Auto-close") }),
-      autoClose,
-      h("span", { class: "hint", text: t("seconds after you leave the island") }),
-    ),
-    h("div", { class: "row" },
-      h("label", { text: t("Island lives on") }),
-      screen,
-    ),
-    // The toast store it reads is Windows' own (pc_notifications.rs): nothing
-    // to toggle on Linux.
-    ...(State.os === "windows" ? [
-      h("div", { class: "row" },
-        h("label", { text: t("PC notifications in the island") }),
-        toggle(settings.pcNotifications, (v) => { settings.pcNotifications = v; void save(); }),
+        const now = (await Bridge.dockToggle()) ?? (settings.dock?.shown ?? false);
+        dock.classList.toggle("on", now);
+        dock.setAttribute("aria-pressed", String(now));
+        if (settings) settings.dock = { ...(settings.dock ?? { pins: [] }), shown: now };
+      });
+      return [
+        ...group(t("Opening and closing"), "general.behavior",
+          hubRow(t("Open on hover"), t("Hovering the island opens it; it folds again shortly after the pointer leaves. Click inside to keep it open."),
+            flag(settings.openOnHover, (v) => { settings.openOnHover = v; })),
+          hubRow(t("Open for every pill’s alerts"), t("When a pill other than the one shown finishes or hits an error, the notch shows it for a moment, then the pill you had comes back."),
+            flag(settings.alertsFromAllPills, (v) => { settings.alertsFromAllPills = v; })),
+          hubRow(t("Auto-close"), t("seconds after you leave the island"), autoClose),
+        ),
+        ...group(t("What you see"), "general.display",
+          hubRow(t("Closed island shows"), t("A PC has no notch: once closed, a small island stays at the top of the screen. Click it to bring Miku back. Hidden, move the pointer to the very top of the screen."), closed),
+          hubRow(t("Show clock in the island"), t("The date and the time in the middle of the island when it is compact."),
+            flag(settings.showClock, (v) => { settings.showClock = v; })),
+          hubRow(t("Island lives on"), null, screen),
+          anchor("general.mikumoves", hubRow(t("Miku moves"), t("She keeps moving even when Windows animations are off."),
+            flag(settings.mikuMoves !== false, (v) => { settings.mikuMoves = v; }))),
+          anchor("general.dock", hubRow(t("Dock"), t("Miku's own strip at the bottom of the screen: the apps you pin, and the windows that are open. Windows' taskbar keeps doing what it does."), dock)),
+        ),
+      ];
+    },
+    sounds: () => [
+      ...group(t("Miku's sounds"), "general.sound",
+        hubRow(t("Sound"), null, flag(settings.soundEnabled, (v) => { settings.soundEnabled = v; })),
+        hubRow(t("Volume"), null, volume),
+        hubRow(t("Your own sounds"), t("Drop a file named like one of Miku's sounds (finish.wav, approval.mp3, greet.m4a…) in the sounds folder to replace it, then Reload."),
+          customCount, soundsFolder, reloadSounds),
       ),
-      h("div", { class: "hint", text: t("Shows the notifications your PC apps put up (Windows' notification list), only while this is on. Nothing is sent anywhere. LINE and Discord open their app; any other app's notice is only shown.") }),
-    ] : []),
-    h("div", { class: "row" },
-      h("label", { text: t("Romaji under notices") }),
-      toggle(settings.noticeRomanize !== false, (v) => { settings.noticeRomanize = v; void save(); }),
-    ),
-    h("div", { class: "hint", text: t("A Japanese or Korean message gets a line in Latin letters under it. The lyrics have their own switch.") }),
-    anchor("general.startup", h("div", { class: "row" },
-      h("label", { text: t("Launch at startup") }),
-      toggle(settings.autostart, (v) => { settings.autostart = v; void save(); }),
-    )),
-    ...recapRows(),
-    ...updateRows(toggle, version),
-    ...lyricsRows(toggle),
-    languageRow(),
-  );
+      ...group(t("Notifications"), "general.notices",
+        // The toast store it reads is Windows' own (pc_notifications.rs):
+        // nothing to toggle on Linux.
+        State.os === "windows"
+          ? hubRow(t("PC notifications in the island"), t("Shows the notifications your PC apps put up (Windows' notification list), only while this is on. Nothing is sent anywhere. LINE and Discord open their app; any other app's notice is only shown."),
+            flag(settings.pcNotifications, (v) => { settings.pcNotifications = v; }))
+          : null,
+        hubRow(t("Romaji under notices"), t("A Japanese or Korean message gets a line in Latin letters under it. The lyrics have their own switch."),
+          flag(settings.noticeRomanize !== false, (v) => { settings.noticeRomanize = v; })),
+      ),
+      h("section", {}, ...notifySoundRows()),
+      // Required by the voice library's terms: the credit has to be somewhere a
+      // user can find it. `scripts/voice-cues.mjs` writes the cues made with it.
+      anchor("general.voicecredit", h("div", { class: "hint" },
+        h("span", { text: t("Voice cues can be made with VOICEVOX:四国めたん, © SSS LLC, under its terms.") }),
+      )),
+    ],
+    lyrics: () => [h("section", {}, ...lyricsRows(toggle))],
+  };
 }
 
 /**
@@ -1685,7 +1682,7 @@ function lyricsRows(toggle: (on: boolean, onChange: (v: boolean) => void) => HTM
       h("label", {}, h("span", { class: "lyr-name", text: name }), h("span", { class: "lyr-sub", text: sub })),
       control);
 
-  // The languages to romanise: Japanese and Korean now, Mandarin later.
+  // The languages to romanise.
   const langs = new Set(settings.lyricsRomajiLangs ?? ["ja", "ko"]);
   const chip = (code: string, label: string) => {
     const b = h("button", { class: langs.has(code) ? "lyr-chip on" : "lyr-chip", text: label });
@@ -1699,7 +1696,6 @@ function lyricsRows(toggle: (on: boolean, onChange: (v: boolean) => void) => HTM
     });
     return b;
   };
-  const soon = h("span", { class: "lyr-chip soon", text: `${t("Mandarin")} · ${t("Soon")}` });
 
   // What the switches do, on two real lines.
   const SAMPLES = ["私の心は君のもの", "사랑해요"];
@@ -1717,25 +1713,21 @@ function lyricsRows(toggle: (on: boolean, onChange: (v: boolean) => void) => HTM
   };
   void paintPreview();
 
-  const translate = toggle(false, () => undefined);
-  translate.classList.add("disabled");
-  translate.setAttribute("aria-disabled", "true");
-
   return [
-    h("div", { class: "lyr-title" }, h("span", { text: `🎵 ${t("Lyrics")}` }), h("span", { class: "lyr-crumb", text: `${t("Settings")} › ${t("Music")}` })),
     anchor("general.lyrics", named(t("Show the lyrics"), t("On the stage under Miku while a song plays, or on a floating card"), el)),
     named(t("Placement"), t("In the island, or a card you can drag anywhere"), placement),
     named(t("Romanise the lyrics"), t("Japanese and Korean letters become Latin"),
       toggle(settings.lyricsRomanize, (v) => { settings.lyricsRomanize = v; void save(); void paintPreview(); })),
     h("div", { class: "lyr-langs" },
       h("div", { class: "lyr-sub", text: t("Languages to romanise") }),
-      h("div", { class: "lyr-chips" }, chip("ja", t("Japanese")), chip("ko", t("Korean")), soon)),
-    named(t("Translation"), t("Needs a translation service you set up yourself. Coming later."), translate),
+      h("div", { class: "lyr-chips" }, chip("ja", t("Japanese")), chip("ko", t("Korean")))),
     named(t("Show lyrics for videos too"), t("Ordinary browser videos may open the lyrics as well"),
       toggle(settings.lyricsVideos, (v) => { settings.lyricsVideos = v; void save(); })),
     named(t("Word-by-word karaoke from NetEase"), t("Asks NetEase Cloud Music first, which times each word. An unofficial service: turn it off to use LRCLIB only."),
       // Every song is asked again from the new source.
       toggle(settings.lyricsNetease, (v) => { settings.lyricsNetease = v; clearLyricsCache(); void save(); })),
+    named(t("Album covers"), t("Change lyrics asks Apple for album covers: the song's name, artist and album are sent to Apple. Off, nothing is sent."),
+      toggle(settings.finderCovers, (v) => { settings.finderCovers = v; void save(); })),
     preview,
     h("div", { class: "subhead", text: t("The card") }),
     h("div", { class: "row" },
@@ -1770,7 +1762,7 @@ function lyricsRows(toggle: (on: boolean, onChange: (v: boolean) => void) => HTM
  * Both windows and the tray switch in place, without a restart.
  */
 function languageRow(): HTMLElement {
-  const select = h("select", {}) as HTMLSelectElement;
+  const select = h("select", { class: "hub-select" }) as HTMLSelectElement;
   select.append(h("option", { value: "", text: t("System") }));
   for (const { code, name } of LANGUAGES) select.append(h("option", { value: code, text: name, lang: code }));
   select.value = LANGUAGES.some((l) => l.code === settings.language) ? settings.language : "";
@@ -1779,7 +1771,7 @@ function languageRow(): HTMLElement {
     void save();
     applyLanguage();
   });
-  return anchor("general.language", h("div", { class: "row" }, h("label", { text: t("Language") }), select));
+  return anchor("general.language", hubRow(t("Language"), null, select));
 }
 
 // ── Shortcuts section ─────────────────────────────────────────────────────────
@@ -1906,7 +1898,6 @@ function shortcutsSection(initial: ShortcutsReport | null): HTMLElement {
     clear(list);
     const dups = duplicates(activeKeys(settings.shortcuts));
     for (const d of SHORTCUTS) {
-      if (!d.ported) continue;
       const binding = effective(d, settings.shortcuts);
       const keycap = h("button", {
         class: "keycap",
@@ -1928,7 +1919,7 @@ function shortcutsSection(initial: ShortcutsReport | null): HTMLElement {
     const commands = (command: string) => {
       const list = h("div", { class: "diff" });
       for (const d of SHORTCUTS) {
-        if (d.ported) list.append(h("div", { class: "ctx", text: `${command} ${d.id}` }));
+        list.append(h("div", { class: "ctx", text: `${command} ${d.id}` }));
       }
       return list;
     };
@@ -1998,50 +1989,6 @@ function shortcutsSection(initial: ShortcutsReport | null): HTMLElement {
   ));
 }
 
-/** Settings → General → Weekly recap. The prefs live with the history in Rust. */
-function recapRows(): HTMLElement[] {
-  const T = {
-    label: t("Weekly recap"),
-    keep: t("Keep a history of my coding sessions"),
-    clear: t("Clear history"),
-    cleared: t("History cleared."),
-    about: t("Counts and project names only — never commands, files or prompts. Kept on this computer for 12 weeks."),
-  };
-  const feedback = h("span", { class: "hint" });
-  const sw = toggle(true, (v) => { void Bridge.recapSetEnabled(v); });  void Bridge.recapPrefs().then((prefs) => {
-    if (prefs) sw.classList.toggle("on", prefs.enabled);
-  });
-  const clearBtn = h("button", {
-    class: "danger",
-    text: T.clear,
-    onclick: async () => {
-      clearBtn.disabled = true;
-      await Bridge.recapClear();
-      feedback.textContent = T.cleared;
-      window.setTimeout(() => {
-        clearBtn.disabled = false;
-        feedback.textContent = "";
-      }, 2400);
-    },
-  }) as HTMLButtonElement;
-  return [
-    anchor("general.recap", h("div", { class: "row" },
-      h("label", { text: T.label }),
-      sw,
-      h("span", { class: "hint", text: T.keep }),
-    )),
-    h("div", { class: "row" },
-      h("label", {}),
-      clearBtn,
-      feedback,
-    ),
-    h("div", { class: "row" },
-      h("label", {}),
-      h("span", { class: "hint", style: "flex:1 1 0;min-width:0", text: T.about }),
-    ),
-  ];
-}
-
 // ── Language ──────────────────────────────────────────────────────────────────
 
 /** The shortcuts section on screen, told about the events listened to once in main. */
@@ -2081,8 +2028,9 @@ async function main() {
   hub = await startHub(windowRoot, {
     version,
     flowPages: FLOW_PAGE_RENDERERS,
-    renderNotch: async (page, container) => {
-      notchPage = page;
+    renderNotch: async (view, container, ctx) => {
+      notchPage = view;
+      hubCtx = ctx;
       root = container;
       await render();
     },
@@ -2095,19 +2043,22 @@ async function main() {
   void onEvent<ShortcutsReport>("shortcuts-status", (fresh) => shortcutsListener?.report(fresh));
   void onEvent<UpdateStatus>("update-status", (fresh) => updatesListener?.(fresh));
   void onEvent<Settings>("settings-changed", (s) => {
-    const before = `${settings.chatProvider}|${settings.ollamaUrl}|${settings.lmstudioUrl}|${settings.customUrl}`;
+    const chatOf = () => `${settings.chatProvider}|${settings.ollamaUrl}|${settings.lmstudioUrl}|${settings.customUrl}`;
+    const before = chatOf();
+    const switches = JSON.stringify(settings.chatSubscriptions);
     settings = { ...settings, ...s };
     State.settings = settings;
     shortcutsListener?.settingsChanged();
     for (const redraw of declaredViews) redraw();
-    const after = `${settings.chatProvider}|${settings.ollamaUrl}|${settings.lmstudioUrl}|${settings.customUrl}`;
-    if (before !== after) localRedraw?.();
+    if (before !== chatOf()) localRedraw?.();
+    if (before !== chatOf() || switches !== JSON.stringify(settings.chatSubscriptions)) void modelReload?.();
     applyLanguage();
   });
 }
 
-/** The Notch page being shown. */
-let notchPage: PageId = "general";
+/** The page or the part of Settings being drawn, and its way into the window. */
+let notchPage = "general";
+let hubCtx: HubContext | null = null;
 
 /** Reads what the sections of the Notch page show and draws them.
  *
@@ -2165,6 +2116,7 @@ async function render() {
       if (def.connect.kind === "key" && def.connect.key === key) connected[def.id] = on;
     }
     for (const redraw of declaredViews) redraw();
+    void modelReload?.();
   };
   const chatKeys: Record<string, boolean> = {};
   for (const [i, k] of cloudKeys.entries()) chatKeys[k] = cloudRead[i] ?? false;
@@ -2172,25 +2124,39 @@ async function render() {
 
   declaredViews.length = 0;
   localRedraw = null;
+  modelReload = null;
   shortcutsListener = null;
   clear(root);
-  const sections: Partial<Record<PageId, () => HTMLElement[]>> = {
-    general: () => [generalSection(), memorySection()],
+  const general = generalParts(hubCtx!);
+  /** A part of Settings drawn by the flow's own cards (hub/pages/flowsettings.ts). */
+  const flowPart = async (only: "dictation" | "privacy") => {
+    const box = h("div", { class: "mb-body" });
+    await flowSettingsBody(box, hubCtx!, only);
+    return box;
+  };
+  const sections: Record<string, () => HTMLElement[] | Promise<HTMLElement[]>> = {
+    ...general,
     pills: () => [pillsSection(connected), ...whatsappSections()],
     agents: () => [claudeSection(status), agentsSection(agents), approvalsSection(settings.approvalModes ?? {}, (modes) => {
       settings.approvalModes = modes;
       void Bridge.approvalModesSet(modes);
     }), planSection(status)],
-    chat: () => [subscriptionsSection(), apiSection(hasKey, claudeRelay), chatProvidersSection(chatKeys, keyChanged), localSection(customKey)],
+    ai: () => [chatModelSection(), apiSection(hasKey, claudeRelay), subscriptionsSection(), chatProvidersSection(chatKeys, keyChanged), localSection(customKey), h("section", {}, ...gmailSection())],
+    dictation: async () => [await flowPart("dictation")],
     shortcuts: () => [shortcutsSection(shortcutReport)],
+    privacy: async () => [
+      await flowPart("privacy"),
+      memorySection(),
+      h("div", {
+        class: "hint",
+        text: t("No telemetry. Network requests only go to the services you configure yourself, and to Apple for album covers while Change lyrics is open (Settings → Lyrics turns that off)."),
+      }),
+    ],
   };
-  root.append(...(sections[notchPage]?.() ?? []));
-  if (notchPage === "general") {
-    root.append(h("div", {
-      class: "hint",
-      text: t("No telemetry. Network requests only go to the services you configure yourself."),
-    }));
-  }
+  const view = notchPage;
+  const drawn = (await sections[view]?.()) ?? [];
+  // Left while the flow's cards were being read.
+  if (view === notchPage) root.append(...drawn);
 }
 
 void main();

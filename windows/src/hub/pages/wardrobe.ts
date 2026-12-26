@@ -1,10 +1,6 @@
 // Wardrobe, in the Miku window: who Miku is (classic, Snow, Sakura — or the
 // season's) and what she wears. Clicking a skin paints the whole window with
 // it, and hovering one tries it on without keeping it.
-//
-// The island's own wardrobe (views/wardrobe.ts) is drawn at 30 px for a notch;
-// this page is the same choice at window size, with a preview card, so it is
-// its own layout rather than a scaled copy.
 
 import { h } from "../../views/dom";
 import { t } from "../../i18n/i18n";
@@ -167,7 +163,7 @@ export async function wardrobePage(page: HTMLElement, ctx: HubContext) {
   // height above her is for the tall hats (partyHat, witchHat), which would
   // otherwise have their tip cut off by the canvas.
   liveMochi(previewCanvas as HTMLCanvasElement, "#F5F6F8", "idle", 0.24);
-  // The island's wardrobe may change the stored skin while this page is open.
+  // Another window may change the stored skin while this page is open.
   const off = State.subscribe(() => {
     const shown = skinButtons.get(parseVariant(State.settings.mikuVariant));
     if (shown && !shown.classList.contains("on")) sync();

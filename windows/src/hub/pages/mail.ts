@@ -8,13 +8,13 @@ import {
   MAIL_BLUE, MAIL_FIELDS, MailBridge, fieldTitle, journalLine, nameOf, reasonLine, ruleLine, ruleName,
   type MailAction, type MailField, type MailSettings, type TriageView,
 } from "../../core/mail";
-import type { FlowPageOpts, HubContext } from "../shell";
+import type { HubContext } from "../shell";
 import { emptyState } from "../hero";
 import { button, card, divider, icon, iconButton, label, row, select, toggle } from "../ui";
 
 const EMPTY: TriageView = {
   settings: { autoSort: false, autoSortSince: null, banned: [], vip: [], rules: [] },
-  journal: [], sent: [], today: { sorted: 0, junk: 0, important: 0 }, windows: true, outlookOpen: false,
+  journal: [], today: { sorted: 0, junk: 0, important: 0 }, windows: true, outlookOpen: false,
 };
 
 async function load(): Promise<TriageView> {
@@ -42,28 +42,31 @@ function time(ms: number, withDay = false): string {
   }
 }
 
-/** When the automatic sorting is off, the pages that feed it say so, with the switch. */
-function autoSortHint(view: TriageView, redraw: () => void): HTMLElement | null {
-  if (view.settings.autoSort) return null;
-  return card(row(t("Automatic sorting is off: these settings do nothing until it is on."), null,
-    button(t("Turn on"), () => {
-      save({ ...view.settings, autoSort: true });
-      window.setTimeout(redraw, 300);
-    }, "primary")));
+// ── The page: the switch and the journal, then rules, banned words and VIPs ──
+
+export async function mailPage(page: HTMLElement, ctx: HubContext) {
+  page.append(ctx.hero("mail", t("Mail"),
+    t("Miku sorts your Outlook inboxes: VIPs first, then banned words, then your rules. It never deletes a message.")));
+  const body = h("div", { class: "mb-body" });
+  page.append(body);
+  // Redrawn in place: going through the shell would scroll back to the top.
+  const redraw = async () => {
+    const view = await load();
+    clear(body);
+    drawOverview(body, view, () => void redraw());
+    drawRuleList(body, view);
+    drawChips(body, view, "banned", t("Banned words"),
+      t("A message whose sender, subject or text holds one of these words or addresses goes straight to Junk. Whole words only: “sale” does not catch “Salesforce”."),
+      t("A word, a phrase or an address"),
+      t("No banned words. Add a word, or click “Always ignore this sender” on a message in the island."), "#FF453A");
+    drawChips(body, view, "vip", t("VIP"),
+      t("Messages from these addresses or domains are always flagged important, and no rule ever moves them."),
+      t("paul@client.com or @client.com"), t("No VIPs yet. Add an address, or a whole domain with @."), "#F5A524");
+  };
+  await redraw();
 }
 
-// ── Overview ─────────────────────────────────────────────────────────────────
-
-export async function mailOverviewPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
-  const view = await load();
-  // Drawn as a Mail tab the band and the tabs are already on the page; on its
-  // own it wears its own hero.
-  if (!opts?.bandless) {
-    page.append(ctx.hero("mailOverview", t("Overview"),
-      t("Miku sorts your Outlook inboxes: VIPs first, then banned words, then your rules. It never deletes a message.")));
-  }
-  const redraw = () => ctx.navigate("mailOverview");
-
+function drawOverview(page: HTMLElement, view: TriageView, redraw: () => void) {
   const sortCard = card(row(t("Sort new messages automatically"),
     t("Only messages that arrive from now on, in every Outlook account. The classic Outlook must be open."),
     toggle(view.settings.autoSort, (on) => {
@@ -78,28 +81,8 @@ export async function mailOverviewPage(page: HTMLElement, ctx: HubContext, opts?
   sortCard.dataset.anchor = "mail.autosort";
   page.append(sortCard);
 
-  const stat = (value: number, text: string, color: string) =>
-    card(h("div", { class: "mail-stat", style: `color:${color}`, text: String(value) }), h("div", { class: "hub-note", text }));
-  page.append(h("div", { class: "mail-stats" },
-    stat(view.today.sorted, t("sorted today"), MAIL_BLUE),
-    stat(view.today.junk, t("sent to Junk"), "#8E939C"),
-    stat(view.today.important, t("marked important"), "#F5A524"),
-  ));
-
-  if (view.sent.length > 0) {
-    page.append(label(t("Sent by Miku")));
-    const list = card();
-    view.sent.forEach((e, i) => {
-      if (i > 0) list.append(divider());
-      list.append(h("div", { class: "hub-list-row mail-journal" },
-        h("b", { text: e.to.join(", ") }),
-        h("span", { class: "grow mail-dim", text: e.subject }),
-        e.attachments.length > 0 ? h("span", { class: "mail-dim", text: `📎 ${e.attachments.join(", ")}` }) : h("span"),
-        h("span", { class: "mail-dim", text: time(e.date, true) }),
-      ));
-    });
-    page.append(list);
-  }
+  const { sorted, junk, important } = view.today;
+  page.append(h("div", { class: "hub-note", text: t("Today {0} sorted: {1} to Junk, {2} marked important.", { 0: sorted, 1: junk, 2: important }) }));
 
   const journalHead = h("div", { class: "hub-row" }, label(t("Journal")));
   if (view.journal.length > 0) {
@@ -133,15 +116,8 @@ export async function mailOverviewPage(page: HTMLElement, ctx: HubContext, opts?
 
 type Kind = "junk" | "important" | "read" | "move";
 
-export async function mailRulesPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
-  const view = await load();
-  const redraw = () => ctx.navigate("mailRules");
-  if (!opts?.bandless) {
-    page.append(ctx.hero("mailRules", t("Rules"),
-      t("If a message matches, Miku does the action. The first rule that matches wins; VIPs and banned words come before.")));
-  }
-  const hint = autoSortHint(view, redraw);
-  if (hint) page.append(hint);
+function drawRuleList(page: HTMLElement, view: TriageView) {
+  page.append(label(t("Rules")), h("div", { class: "hub-note", text: t("If a message matches, Miku does the action. The first rule that matches wins; VIPs and banned words come before.") }));
 
   let field: MailField = "sender";
   let kind: Kind = "junk";
@@ -215,12 +191,11 @@ export async function mailRulesPage(page: HTMLElement, ctx: HubContext, opts?: F
 
 // ── Banned words and VIPs ────────────────────────────────────────────────────
 
-function chipsPage(
-  page: HTMLElement, ctx: HubContext, view: TriageView, id: "mailBanned" | "mailVIP",
-  key: "banned" | "vip", placeholder: string, empty: string, color: string,
+function drawChips(
+  page: HTMLElement, view: TriageView, key: "banned" | "vip", title: string, about: string,
+  placeholder: string, empty: string, color: string,
 ) {
-  const hint = autoSortHint(view, () => ctx.navigate(id));
-  if (hint) page.append(hint);
+  page.append(label(title), h("div", { class: "hub-note", text: about }));
   const chips = h("div", { class: "hub-chips" });
   const field = input(placeholder, () => add());
   const add = () => {
@@ -251,27 +226,7 @@ function chipsPage(
     }
   };
   const chipsCard = card(h("div", { class: "hub-row" }, field, button(t("Add"), add, "primary")), chips);
-  chipsCard.dataset.anchor = id === "mailBanned" ? "mail.banned" : "mail.vip";
+  chipsCard.dataset.anchor = key === "banned" ? "mail.banned" : "mail.vip";
   page.append(chipsCard);
   draw();
-}
-
-export async function mailBannedPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
-  const view = await load();
-  if (!opts?.bandless) {
-    page.append(ctx.hero("mailBanned", t("Banned words"),
-      t("A message whose sender, subject or text holds one of these words or addresses goes straight to Junk. Whole words only: “sale” does not catch “Salesforce”.")));
-  }
-  chipsPage(page, ctx, view, "mailBanned", "banned", t("A word, a phrase or an address"),
-    t("No banned words. Add a word, or click “Always ignore this sender” on a message in the island."), "#FF453A");
-}
-
-export async function mailVIPPage(page: HTMLElement, ctx: HubContext, opts?: FlowPageOpts) {
-  const view = await load();
-  if (!opts?.bandless) {
-    page.append(ctx.hero("mailVIP", t("VIP"),
-      t("Messages from these addresses or domains are always flagged important, and no rule ever moves them.")));
-  }
-  chipsPage(page, ctx, view, "mailVIP", "vip", t("paul@client.com or @client.com"),
-    t("No VIPs yet. Add an address, or a whole domain with @."), "#F5A524");
 }

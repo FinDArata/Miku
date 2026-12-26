@@ -107,7 +107,7 @@ class WhatsNewController {
     const FILE = await file();
     const release = releaseFor(FILE, current);
     const [history, flow, notes] = await Promise.all([
-      Bridge.recapHistory(0),
+      Bridge.recapUsed(),
       FlowBridge.stats(),
       FlowBridge.notes(),
     ]);

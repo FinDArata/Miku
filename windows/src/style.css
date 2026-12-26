@@ -83,97 +83,55 @@ body {
 
 /* ── Island ─────────────────────────────────────────────────────────────── */
 
-/* The song's stage (docs/mockups/notch-music.png): header, Miku under the
-   spotlights on an LED floor, the words, the clock and the buttons. */
+/* The song's strip: Miku, the song and its buttons, the sung line, the next
+   one. It stays up for the whole song, so it takes as little screen as it can. */
 #lyrics-pill {
-  --ms-teal: #39c5bb;
-  --ms-pink: #e8457c;
+  --lyrics-ink: #ffffff;
+  /* 0 the ribbon, 1 the strip: island.ts sets it from the shell's height. */
+  --p: 0;
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto 0;
+  box-sizing: border-box;
   z-index: 4;
-  display: flex;
-  flex-direction: column;
-  border-radius: 0 0 26px 26px;
-  background: linear-gradient(#0d1322, #18213a);
-  border: 1px solid #2b3858;
+  border-radius: 0 0 20px 20px;
+  /* Her light: it rises from the floor under Miku and fades out behind the words. */
+  background:
+    radial-gradient(190px 84px at 46px 100%, rgba(var(--skin-accent-rgb, 57, 197, 187), 0.24), transparent),
+    var(--skin-panel, #0b101c);
+  border: 1px solid var(--miku-line);
   border-top: none;
   overflow: hidden;
   pointer-events: auto;
   cursor: default;
-  color: #e9f6f5;
+  color: var(--skin-text, #e9f6f5);
 }
 #lyrics-pill[hidden] { display: none; }
-
-#lyrics-pill .ms-head {
+#lyrics-pill .ms-miku { position: absolute; z-index: 1; left: 0; top: 0; width: 94px; height: 90px; pointer-events: none; }
+/* The ribbon's words start right of her hair at every size she takes. */
+#lyrics-pill .ms-win { position: absolute; left: calc(70px + 24px * var(--p)); right: 6px; top: calc(34px * var(--p)); height: 31px; overflow: hidden; opacity: calc(1 - 2.5 * var(--p)); -webkit-mask: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); mask: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); }
+#lyrics-pill .ms-track { position: absolute; left: 0; top: 0; white-space: nowrap; font: 700 15px/31px var(--font); will-change: transform; }
+#lyrics-pill .ms-track .ms-ink { transition: none; }
+#lyrics-pill .ms-track i { margin: 0 14px; font-style: normal; color: var(--skin-accent-deep, #1f8c86); }
+/* The strip and its buttons are there only while it is open. */
+#lyrics-pill .ms-strip { position: absolute; left: 0; right: 0; top: 0; height: 90px; opacity: calc(2.5 * var(--p) - 1.5); visibility: hidden; }
+#lyrics-pill.open .ms-strip { visibility: visible; }
+#lyrics-pill .ms-main {
+  position: absolute;
+  inset: 3px 12px 8px 94px;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  background: #0a0f1a;
-  border-bottom: 1px solid #1d2742;
+  flex-direction: column;
 }
-#lyrics-pill .ms-art {
-  flex: none;
-  width: 46px;
-  height: 46px;
-  border-radius: 8px;
+/* The words sit in the middle of what the header leaves, one row or two. */
+#lyrics-pill .ms-words { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+#lyrics-pill .ms-head { flex: none; display: flex; align-items: center; gap: 8px; height: 24px; }
+#lyrics-pill .ms-song {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--skin-secondary, #8fa3b8);
+  white-space: nowrap;
   overflow: hidden;
-  background: linear-gradient(135deg, #2b1a4d, #1a3b5c);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-  display: grid;
-  place-items: center;
-}
-#lyrics-pill .ms-art::before { content: "♪"; color: rgba(255, 255, 255, 0.8); font-size: 20px; }
-#lyrics-pill .ms-art.has-art::before { content: none; }
-#lyrics-pill .ms-art img { width: 100%; height: 100%; object-fit: cover; display: none; }
-#lyrics-pill .ms-art.has-art img { display: block; }
-#lyrics-pill .ms-text { min-width: 0; flex: 1; }
-#lyrics-pill .ms-title,
-#lyrics-pill .ms-artist,
-#lyrics-pill .ms-album { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#lyrics-pill .ms-title { font-size: 14px; font-weight: 700; }
-#lyrics-pill .ms-artist { font-size: 12px; color: #8fa3b8; margin-top: 1px; }
-#lyrics-pill .ms-album { font-size: 11px; color: #5d6d86; margin-top: 1px; }
-#lyrics-pill .ms-album:empty { display: none; }
-#lyrics-pill .ms-src {
-  flex: none;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  color: #39c5bb;
-  border: 1px solid rgba(57, 197, 187, 0.4);
-  border-radius: 999px;
-  padding: 2px 7px;
-}
-#lyrics-pill .ms-src.spotify { color: #5fd37a; border-color: rgba(95, 211, 122, 0.4); }
-
-/* The stage takes what the words leave: a long line wraps, Miku gets smaller. */
-#lyrics-pill .ms-stage { position: relative; flex: 1 1 104px; min-height: 64px; overflow: hidden; }
-#lyrics-pill .ms-beam {
-  position: absolute;
-  top: -10px;
-  width: 120px;
-  height: 260px;
-  background: linear-gradient(rgba(57, 197, 187, 0.38), rgba(57, 197, 187, 0));
-  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
-  pointer-events: none;
-}
-#lyrics-pill .ms-beam.left { left: 20px; transform: rotate(-12deg); }
-#lyrics-pill .ms-beam.right { right: 20px; transform: rotate(12deg); }
-#lyrics-pill .ms-beam.mid { left: calc(50% - 60px); }
-#lyrics-pill .ms-miku {
-  position: absolute;
-  left: calc(50% - 55px);
-  top: 4px;
-  width: 110px;
-  height: calc(100% - 4px);
-}
-#lyrics-pill .ms-floor {
-  flex: none;
-  height: 10px;
-  background: repeating-linear-gradient(90deg, var(--ms-teal) 0 18px, #1b6c6a 18px 20px, var(--ms-pink) 20px 38px, #7a2547 38px 40px);
-  opacity: 0.9;
-  box-shadow: 0 0 20px rgba(57, 197, 187, 0.6);
+  text-overflow: ellipsis;
 }
 
 /* Registered so the wipe has a start value (an unset one would hide the words) and eases between ticks. */
@@ -182,101 +140,62 @@ body {
   inherits: false;
   initial-value: 0%;
 }
-#lyrics-pill { --lyrics-ink: #ffffff; }
-#lyrics-pill .ms-lyr {
-  flex: none;
-  padding: 7px 16px 6px;
-  background: linear-gradient(#0d1322, #0a0f1a);
-  text-align: center;
-  border-top: 1px solid #222c45;
-}
 #lyrics-pill .ms-line {
+  flex: none;
   line-height: 1.25;
   overflow: hidden;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
-#lyrics-pill .ms-line.past,
-#lyrics-pill .ms-line.next { font-size: 12.5px; color: color-mix(in srgb, var(--lyrics-ink) 38%, transparent); min-height: 1.25em; }
-#lyrics-pill .ms-line.current {
-  font-size: 16px;
-  font-weight: 700;
-  margin: 2px 0;
+#lyrics-pill .ms-line.current { font-size: 18px; font-weight: 700; -webkit-line-clamp: 2; }
+#lyrics-pill .ms-line.current.long { font-size: 14px; }
+#lyrics-pill .ms-line.next {
+  margin-top: 1px;
+  font-size: 12px;
+  min-height: 1.25em;
+  color: color-mix(in srgb, var(--lyrics-ink) 55%, transparent);
+  -webkit-line-clamp: 1;
 }
-/* Karaoke, as on the floating card (lyrics.css): teal fills the line in the
+/* Karaoke, as on the floating card (lyrics.css): the accent fills the line in the
    user's text colour; inline + slice so a wrapped line fills row by row. */
 #lyrics-pill .ms-ink {
-  background: linear-gradient(90deg, var(--ms-teal) var(--sung), var(--lyrics-ink) var(--sung));
+  background: linear-gradient(90deg, var(--miku) var(--sung), var(--lyrics-ink) var(--sung));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   box-decoration-break: slice;
   -webkit-box-decoration-break: slice;
-  filter: drop-shadow(0 0 6px rgba(57, 197, 187, 0.45));
   transition: --sung 200ms linear;
 }
 
-#lyrics-pill .ms-prog {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: Consolas, ui-monospace, monospace;
-  font-size: 11px;
-  color: #8fa3b8;
-  padding: 2px 16px 4px;
-  background: #0a0f1a;
-}
-#lyrics-pill .ms-bar { flex: 1; height: 4px; border-radius: 2px; background: #1f2840; overflow: hidden; }
-#lyrics-pill .ms-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--ms-teal), var(--ms-pink));
-}
-
-#lyrics-pill .ms-ctl {
-  /* Three columns so the transport stays centred and the detach label can never
-     slide under the next-track button: a long translation ends in an ellipsis. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  padding: 0 14px 6px;
-  background: #0a0f1a;
-  flex: none;
-  height: 40px;
-}
-#lyrics-pill .ms-ctl .ms-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-}
-#lyrics-pill .ms-ctl button { border: none; background: transparent; color: #8fa3b8; cursor: pointer; display: grid; place-items: center; }
-#lyrics-pill .ms-ctl .ms-skip:hover { color: #e9f6f5; }
-#lyrics-pill .ms-ctl .ms-play {
-  width: 30px;
-  height: 30px;
+#lyrics-pill .ms-ctl { flex: none; display: flex; align-items: center; gap: 2px; }
+#lyrics-pill .ms-ctl button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
-  background: var(--ms-teal);
-  color: #062a28;
+  background: transparent;
+  color: var(--skin-secondary, #8fa3b8);
+  font-size: 13px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
 }
-#lyrics-pill .ms-ctl .ms-detach {
-  justify-self: end;
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 11px;
-  padding: 4px 8px;
-  border: 1px solid #2d3858;
-  border-radius: 8px;
+#lyrics-pill .ms-ctl button:hover { color: var(--skin-text, #e9f6f5); background: var(--miku-tint); }
+#lyrics-pill .ms-ctl .ms-play { color: var(--miku); }
+
+#lyrics-pill .ms-bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--miku-tint);
 }
-#lyrics-pill .ms-ctl .ms-detach:hover { border-color: var(--ms-teal); color: var(--ms-teal); }
+#lyrics-pill .ms-bar i { display: block; height: 100%; border-radius: inherit; background: var(--miku); }
 
 #island {
   position: absolute;
@@ -661,13 +580,6 @@ body {
     conic-gradient(from 180deg at 58px -10px, transparent 162deg, rgba(var(--skin-accent-rgb, 57, 197, 187), 0.11) 172deg, rgba(var(--skin-accent-rgb, 57, 197, 187), 0.11) 188deg, transparent 198deg);
 }
 
-
-/* The ritual card: one line of dim body under the heading. */
-.ritual-body {
-  font: 500 12px var(--font);
-  color: #cfeeea;
-}
-
 /* A lit card (views.ts card(tone)): a bar along the top in its tone, and a
    spotlight on the floor where Miku stands, at the left, like the overview. */
 .card.lit { --tone: rgba(57, 197, 187, 0.45); }
@@ -733,21 +645,6 @@ body {
 .btn.secondary:hover {
   box-shadow: inset 0 0 0 1px var(--miku-line);
   background: var(--miku-tint);
-}
-
-.btn .kbd {
-  font-size: 10.5px;
-  padding: 0 4px;
-  border-radius: 4px;
-  opacity: 0.55;
-}
-
-.btn.primary .kbd {
-  border: 1px solid rgba(0, 0, 0, 0.4);
-}
-
-.btn.secondary .kbd {
-  border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
 .link-btn {
@@ -1354,19 +1251,6 @@ body {
   color: #f39abb;
 }
 
-.who-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font: 400 12px var(--font);
-  color: var(--dim-2);
-}
-
-.who-row .n {
-  font: 600 12px var(--font);
-  color: var(--ink);
-}
-
 .code {
   font: 400 12px var(--mono);
   color: #e8e9ec;
@@ -1396,29 +1280,7 @@ body {
   gap: 8px;
 }
 
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: 400 11px var(--font);
-  color: var(--dim-2);
-}
-
 /* ── Settings view (in-island) ──────────────────────────────────────────── */
-
-.settings-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.settings-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font: 400 12.5px var(--font);
-  color: #c5c8cd;
-}
 
 .switch {
   position: relative;
@@ -1500,26 +1362,6 @@ input[type="range"]::-webkit-slider-thumb {
   white-space: nowrap;
 }
 
-/* ── Chat (prompt view) ─────────────────────────────────────────────────── */
-
-.chat-card {
-  overflow: hidden;
-}
-
-.chat-body {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px 16px 14px 84px;
-}
-
-.chip-row:empty {
-  display: none;
-}
-
 .chip {
   display: inline-flex;
   align-items: center;
@@ -1537,32 +1379,6 @@ input[type="range"]::-webkit-slider-thumb {
 .chip.settled {
   border-color: rgba(255, 255, 255, 0);
   transform: scale(1);
-}
-
-.chip-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ff6b5b, #f7b32b, #2dd4a7, #38bdf8, #a78bfa);
-}
-
-.chat-log {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 2px 0;
-}
-
-.chat-row {
-  display: flex;
-}
-
-.chat-row.user {
-  justify-content: flex-end;
-  padding-left: 32px;
 }
 
 .bubble {
@@ -1729,568 +1545,6 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes typing {
   0%, 100% { transform: scale(0.6); }
   50% { transform: scale(1.2); }
-}
-
-/* ── The command bar (views/memory.ts) ──────────────────────────────────── */
-
-.memory-card {
-  overflow: hidden;
-}
-
-.memory-body {
-  position: relative;
-  z-index: 1;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px 12px 84px;
-}
-
-.memory-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 6px 5px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--miku-line);
-}
-
-.memory-bar svg {
-  flex: none;
-  fill: var(--dim);
-}
-
-.memory-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink);
-  font: 400 12.5px var(--font);
-}
-
-.memory-input::placeholder {
-  color: var(--dim-3);
-}
-
-.memory-ask {
-  flex: none;
-  border: 1px solid var(--miku-line);
-  border-radius: 999px;
-  padding: 3px 10px;
-  background: transparent;
-  color: var(--miku-bright);
-  font: 600 11px var(--font);
-  cursor: pointer;
-  transition: background 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.memory-ask:hover,
-.memory-ask.on {
-  background: var(--miku-tint);
-}
-
-.memory-chips {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.memory-chip {
-  flex: none;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 2px 9px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--dim);
-  font: 500 10.5px var(--font);
-  cursor: pointer;
-}
-
-.memory-chip.on {
-  background: var(--miku-tint);
-  border-color: var(--miku-line);
-  color: var(--miku-bright);
-}
-
-.memory-status {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 14px;
-  color: var(--dim);
-  font: 400 11px var(--font);
-}
-
-.memory-spinner {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1.5px solid var(--miku-line);
-  border-top-color: var(--miku-bright);
-  animation: memory-spin 0.8s linear infinite;
-}
-
-@keyframes memory-spin {
-  to { transform: rotate(360deg); }
-}
-
-.memory-error {
-  color: var(--red-text);
-  font: 400 11px var(--font);
-}
-
-.memory-note {
-  color: var(--dim);
-  font: 400 11.5px var(--font);
-}
-
-.memory-link {
-  align-self: flex-start;
-  border: 0;
-  background: transparent;
-  color: var(--miku-bright);
-  font: 500 11px var(--font);
-  cursor: pointer;
-  padding: 2px 0;
-}
-
-/* Miku Command: the suggestion card under the bar */
-.memory-command {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.memory-command:empty {
-  display: none;
-}
-
-.memory-cmd {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  width: 100%;
-  border: 1px solid var(--miku-line);
-  border-radius: 9px;
-  padding: 6px 9px;
-  background: var(--miku-tint);
-  color: var(--ink);
-  font: 500 12px var(--font);
-  text-align: left;
-  cursor: pointer;
-}
-
-.memory-cmd:hover {
-  filter: brightness(1.08);
-}
-
-.memory-cmd.bad {
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.04);
-  cursor: default;
-}
-
-.memory-cmd-key {
-  flex: none;
-  color: var(--miku-bright);
-  font-family: var(--mono, var(--font));
-  white-space: nowrap;
-}
-
-.memory-cmd.bad .memory-cmd-key {
-  color: var(--dim);
-  opacity: 0.85;
-}
-
-.memory-cmd-usage {
-  min-width: 0;
-  color: var(--dim);
-  font-weight: 400;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.memory-results {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-right: 2px;
-}
-
-.memory-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 4px 2px;
-}
-
-.memory-label {
-  color: var(--dim-3);
-  font: 600 9.5px var(--font);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.memory-count {
-  color: var(--dim-4);
-  font: 500 9.5px var(--font);
-}
-
-.memory-hit {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-  padding: 5px 7px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.memory-hit.on,
-.memory-hit:hover {
-  background: var(--miku-tint);
-}
-
-.memory-badge {
-  flex: none;
-  border-radius: 999px;
-  padding: 1px 7px;
-  background: var(--miku-tint);
-  color: var(--miku-bright);
-  font: 600 9.5px var(--font);
-  white-space: nowrap;
-}
-
-.memory-hit-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.memory-title {
-  color: var(--ink);
-  font: 600 11.5px var(--font);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.memory-snippet {
-  color: var(--dim);
-  font: 400 10.5px var(--font);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.memory-snippet mark {
-  background: transparent;
-  color: var(--miku-bright);
-  font-weight: 600;
-}
-
-.memory-date {
-  flex: none;
-  color: var(--dim-4);
-  font: 400 10px var(--font);
-  padding-top: 1px;
-}
-
-.memory-answer:empty {
-  display: none;
-}
-
-.memory-answer {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 46%;
-  overflow-y: auto;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.memory-reply {
-  color: var(--ink-2);
-  font: 400 11.5px var(--font);
-  line-height: 1.45;
-}
-
-.memory-reply .md-p {
-  margin: 0 0 5px;
-}
-
-.memory-source-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.memory-source-card {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  width: 100%;
-  padding: 4px 7px;
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.memory-source-card:hover {
-  background: var(--miku-tint);
-  border-color: var(--miku-line);
-}
-
-.memory-cite {
-  flex: none;
-  color: var(--miku-bright);
-  font: 700 10.5px var(--mono);
-}
-
-.memory-source-title {
-  color: var(--ink-2);
-  font: 600 10.5px var(--font);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .memory-spinner {
-    animation: none;
-    border-top-color: var(--miku-line);
-  }
-}
-
-/* ── Provider and model switcher (PromptView's model button) ─────────────── */
-
-.model-row {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 10px;
-}
-
-.model-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #5c6370;
-  cursor: default;
-}
-
-.model-btn:hover:not(:disabled),
-.model-btn.open {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.model-btn:disabled {
-  opacity: 0.6;
-}
-
-.model-dot {
-  flex: 0 0 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.model-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 500 10.5px var(--font);
-  color: #7b8089;
-}
-
-.picker {
-  display: none;
-  flex: 1 1 auto;
-  min-height: 0;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 12px;
-  background: #16171b;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.chat-body.picking .picker {
-  display: flex;
-}
-
-.chat-body.picking .chat-log,
-.chat-body.picking .chip-row {
-  display: none;
-}
-
-.picker-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.picker-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
-  font: 400 11.5px var(--font);
-  color: #c8cdd4;
-  cursor: default;
-}
-
-.picker-chip.on {
-  font-weight: 600;
-  color: var(--ink-2);
-  /* Plain fallbacks for WebKitGTK builds without color-mix(). */
-  border-color: rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.12);
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.picker-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.picker-rule {
-  flex: 0 0 1px;
-  background: rgba(255, 255, 255, 0.2);
-  opacity: 0.4;
-}
-
-.picker-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.picker-model {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #c8cdd4;
-  font: 400 12px var(--font);
-  text-align: left;
-  cursor: default;
-}
-
-.picker-model:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.picker-model.on {
-  color: var(--accent);
-  background: rgba(255, 255, 255, 0.06);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-
-.picker-model-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picker-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 4px 0;
-  font: 400 11px var(--font);
-  color: #8a8f98;
-}
-
-.picker-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #60a5fa;
-  font: inherit;
-  cursor: default;
-}
-
-.chat-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.07);
-  border-radius: 12px;
-}
-
-.chat-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: 400 13px var(--font);
-  outline: none;
-  cursor: text;
-}
-
-.chat-input::placeholder {
-  color: var(--dim-3);
-}
-
-.send-btn {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--ink);
-  color: #0b0c0e;
-  display: grid;
-  place-items: center;
-  cursor: default;
-  transition: transform 0.08s ease-out;
-}
-
-.send-btn:active {
-  transform: scale(0.94);
 }
 
 /* ── Integration cards (overview, left card) ────────────────────────────── */
@@ -3087,244 +2341,6 @@ input[type="range"]::-webkit-slider-thumb {
 
 .gh-cell.empty {
   background: transparent;
-}
-
-/* ── Weekly recap ───────────────────────────────────────────────────────── */
-/* On her stage like the update card: a stage panel right of Miku (the island
-   draws her at the left), a teal label, the numbers on small tiles, the rest
-   as pills. Lines added in teal, removed in pink. */
-
-.recap-card {
-  background: var(--stage-panel);
-  border: 1px solid var(--stage-line);
-  border-radius: 18px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-}
-
-.recap-stack {
-  padding: 6px 16px 6px 116px;
-  gap: 5px;
-}
-
-.recap-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.recap-title {
-  color: var(--stage-teal);
-  font: 600 10.5px var(--font);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.recap-range {
-  font: 500 10px var(--font);
-  color: var(--dim-2);
-  white-space: nowrap;
-}
-
-.recap-chips {
-  display: flex;
-  gap: 5px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-/* A number and its word on one line: the island has no room for two. */
-.recap-chip {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 2px 7px 3px;
-  border-radius: 10px;
-  background: rgba(57, 197, 187, 0.06);
-  box-shadow: inset 0 0 0 1px var(--stage-line);
-}
-
-/* The first tile is the week's headline: coding time, in her colour. */
-.recap-chip:first-child .v {
-  color: var(--stage-teal);
-  text-shadow: 0 0 10px rgba(57, 197, 187, 0.45);
-}
-
-.recap-chip .v {
-  font: 700 16px var(--font);
-  color: var(--ink-2);
-}
-
-.recap-chip .v .plus { color: var(--stage-teal); }
-.recap-chip .v .minus { color: var(--stage-pink); }
-
-.recap-chip .l {
-  font: 500 10px var(--font);
-  color: var(--dim-2);
-}
-
-.recap-meta {
-  display: flex;
-  gap: 5px;
-  font: 400 10.5px var(--font);
-  color: var(--dim-2);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.recap-pill {
-  display: inline-flex;
-  gap: 5px;
-  min-width: 0;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 0 0 1px var(--stage-line);
-}
-
-.recap-meta .n {
-  color: var(--ink-2);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.recap-stack .actions {
-  margin-top: 2px;
-}
-
-.recap-share {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 16px;
-  padding: 8px 16px 8px 116px;
-}
-
-.recap-thumb {
-  flex: 0 0 64px;
-  width: 64px;
-  height: 114px;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--stage-line), 0 4px 14px rgba(57, 197, 187, 0.18);
-}
-
-.recap-share-side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.recap-status {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-height: 14px;
-  font: 400 11px var(--font);
-  color: var(--dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.recap-link {
-  color: var(--stage-teal);
-  padding: 0;
-}
-
-/* ── Wardrobe (right-click on Miku) ─────────────────────────────────────── */
-
-.wardrobe-stack {
-  padding: 12px 16px 12px 104px;
-  gap: 10px;
-}
-
-.wardrobe-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.wardrobe-title {
-  font: 600 10.5px var(--font);
-  color: var(--stage-teal);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  flex: 0 0 auto;
-}
-
-.wardrobe-note {
-  margin-left: auto;
-  font: 400 11px var(--font);
-  color: var(--dim-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.wardrobe-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.wardrobe-item {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 7px;
-  border: 1px solid var(--stage-line-2);
-  background: #141c30;
-  display: grid;
-  place-items: center;
-  cursor: default;
-  transition: background 0.12s ease-out, border-color 0.12s ease-out;
-}
-
-.wardrobe-item:hover {
-  background: rgba(57, 197, 187, 0.1);
-  border-color: rgba(57, 197, 187, 0.5);
-}
-
-.wardrobe-item.on {
-  border-color: var(--stage-teal);
-  box-shadow: 0 0 10px rgba(57, 197, 187, 0.4);
-}
-
-.wardrobe-item canvas {
-  width: 28px;
-  height: 28px;
-  pointer-events: none;
-}
-
-/* Which Miku: a swatch of her hair colour, beside the garment row. The "auto"
-   one shows the season's colour and is redrawn on every sync. */
-.wardrobe-variants {
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--stage-line);
-}
-
-.wardrobe-variant {
-  border-radius: 50%;
-}
-
-.wardrobe-swatch {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
-  pointer-events: none;
-}
-
-.wardrobe-swatch-auto {
-  display: grid;
-  place-items: center;
-  background: #1b2540;
-  font: 600 7px var(--font);
-  letter-spacing: 0.04em;
-  color: #9fe6e6;
 }
 
 /* ── New version (views/update.ts) — UpdateCardView on macOS ────────────────── */
@@ -4221,166 +3237,6 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
   background: rgba(47, 140, 255, 0.3);
 }
 
-/* The chat's Mail switch and a plan's card (MailAgentViews.swift). */
-.model-row {
-  gap: 6px;
-}
-
-.mail-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  font: 500 10.5px var(--font);
-  color: #7b8089;
-  cursor: default;
-}
-
-.mail-toggle.on {
-  background: rgba(47, 140, 255, 0.85);
-  color: #fff;
-}
-
-.mail-plan {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 7px 9px;
-  border-radius: 8px;
-  background: rgba(47, 140, 255, 0.08);
-  border: 1px solid rgba(47, 140, 255, 0.25);
-}
-
-.mail-plan .plan-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: 600 11.5px var(--font);
-  color: #f1f2f4;
-}
-
-.mail-plan .plan-icon {
-  font-style: normal;
-  color: #2f8cff;
-}
-
-.mail-plan .plan-line {
-  display: flex;
-  gap: 5px;
-  font: 400 10.5px var(--font);
-  color: #c5c8cd;
-}
-
-.mail-plan .plan-arrow {
-  color: #2f8cff;
-}
-
-.mail-plan .plan-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 90px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.mail-plan .plan-row {
-  display: flex;
-  gap: 6px;
-  font: 400 10px var(--font);
-  min-width: 0;
-}
-
-.mail-plan .plan-to {
-  width: 150px;
-  flex: 0 0 auto;
-  color: #c5c8cd;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mail-plan .plan-row.bad .plan-to,
-.mail-plan .plan-problem {
-  color: #f4505e;
-}
-
-.mail-plan .plan-subject {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: #8e939c;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mail-plan .plan-file {
-  max-width: 150px;
-  color: #8e939c;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mail-plan .plan-note {
-  font: 400 10px var(--font);
-  color: #f5a524;
-}
-
-.mail-plan .plan-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-top: 2px;
-}
-
-.mail-plan .plan-btn {
-  border: 0;
-  border-radius: 999px;
-  padding: 4px 9px;
-  font: 600 10.5px var(--font);
-  color: #c5c8cd;
-  background: rgba(255, 255, 255, 0.08);
-  cursor: default;
-}
-
-.mail-plan .plan-btn.primary {
-  color: #fff;
-  background: #2f8cff;
-}
-
-.mail-plan .plan-status {
-  font: 400 10.5px var(--font);
-  color: #8e939c;
-  font-variant-numeric: tabular-nums;
-}
-
-.mail-plan .plan-status.ok {
-  color: #34d399;
-}
-
-.mail-plan .plan-status.amber {
-  color: #f5a524;
-  font-weight: 600;
-}
-
-.mail-plan .plan-bar {
-  width: 140px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-}
-
-.mail-plan .plan-bar i {
-  display: block;
-  height: 100%;
-}
-
 /* Scrollbars as on the Mac: a thin rounded thumb that floats on the page, no
    arrows and no track. (Chromium ignores these once scrollbar-width or
    scrollbar-color is set on the element, so those stay unset.) */
@@ -4408,7 +3264,6 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgba(255, 255, 255, 0.3);
 }
-
 
 /* ── The synth strip (closed island, "mochi" style; docs/mockups/notch-combined.png):
    Miku's head at the left (the bot canvas), an equaliser, then the time or the
@@ -4455,7 +3310,6 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 @media (prefers-reduced-motion: reduce) {
   #island-closed.synth .eq i { animation: none; }
 }
-
 
 /* ══ Miku's stage, everywhere in the island (docs/mockups/notch-*.png) ═══════
    The island is no longer a black notch: it is a small stage. Navy instead of
@@ -4592,7 +3446,6 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
   box-shadow: inset 0 0 0 1px var(--stage-line-2);
   color: var(--ink);
 }
-
 
 /* ══ The widget deck (views/deck.ts; docs/mockups/notch-widgets.png) ═════════
    Opens in place of the old overview: a bar to swipe between widgets on top,
@@ -4885,127 +3738,118 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 .dk-miku { bottom: 0; height: 100%; }
 .dk-floor { bottom: 4px; }
 
-/* ══ Notices (island/notices.ts; docs/mockups/notch-prototype.html) ══════════
-   The card that grows out of the capsule when something arrives, and Miku
-   hanging under the capsule with a sign while something is still unseen. */
+/* ══ Pita Kabar (island/notices.ts; docs/mockups/approved-designs.html) ═════
+   The island itself opens a little wider for the news: flush with the top,
+   Miku half-length on the left, as tall as what it says. */
 .nt-card {
-  --nt: #39c5bb;
+  --c: #39c5bb;
+  --nt-soft: #9fb0c4;
   position: fixed;
   top: 0;
   left: 50%;
   z-index: 30;
-  width: 470px;
-  height: 148px;
+  width: 160px;
+  height: 24px;
   box-sizing: border-box;
-  display: flex;
-  padding: 8px 10px 10px 0;
-  border-radius: 0 0 22px 22px;
+  overflow: hidden;
+  border: 1px solid var(--miku-line, rgba(57, 197, 187, 0.4));
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
   color: #f2fbfa;
-  transform: translateX(-50%) scale(0.3, 0.15);
-  transform-origin: 50% 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.5s cubic-bezier(0.34, 1.45, 0.55, 1), opacity 0.2s ease;
-}
-.nt-card.on { transform: translateX(-50%) scale(1); opacity: 1; pointer-events: auto; }
-/* Miku's floor, outside the card, with a teal spotlight under her feet. */
-.nt-floor { position: relative; flex: none; width: 104px; }
-.nt-floor::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 110px;
-  height: 20px;
-  transform: translateX(-50%);
-  background: radial-gradient(ellipse at center, rgba(57, 197, 187, 0.3), transparent 70%);
-  pointer-events: none;
-}
-.nt-miku { position: relative; z-index: 1; display: block; width: 104px; height: 100%; }
-/* The card: dark teal glass, a faint five-line staff, a teal → pink rim. */
-.nt-body {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 9px 14px 9px;
-  border-radius: 18px;
   background:
-    repeating-linear-gradient(transparent 0 10px, rgba(57, 197, 187, 0.05) 10px 11px) 0 22px / 100% 55px no-repeat,
-    radial-gradient(circle at 0% 80%, rgba(57, 197, 187, 0.16), transparent 260px),
-    linear-gradient(#0f1a1c, #0a0f11);
+    radial-gradient(210px 96px at 52px var(--floor, 100%), rgba(var(--skin-accent-rgb, 57, 197, 187), 0.24), transparent),
+    var(--skin-panel, #0b101c);
+  transform: translateX(-50%);
   opacity: 0;
-  transform: translateY(-6px);
-  transition: opacity 0.25s 0.18s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.18s;
-}
-.nt-body::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.25px;
-  background: linear-gradient(90deg, rgba(57, 197, 187, 0.7), rgba(57, 197, 187, 0.22) 65%, rgba(225, 40, 133, 0.6));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  visibility: hidden;
   pointer-events: none;
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease 0.1s, visibility 0s 0.3s;
 }
-.nt-card.on .nt-body { opacity: 1; transform: none; }
-/* Every line keeps its height: squeezed, the message and its romaji overlap. */
-.nt-body > * { flex-shrink: 0; }
-.nt-src { display: flex; align-items: center; gap: 6px; font: 700 10px var(--font); letter-spacing: 0.12em; text-transform: uppercase; color: #8fa3b8; }
-.nt-time { margin-left: auto; font: 500 10.5px ui-monospace, Consolas, monospace; color: #8fa3b8; letter-spacing: 0; text-transform: none; }
-.nt-who { display: flex; align-items: center; gap: 8px; margin-top: 5px; min-width: 0; }
-.nt-av { position: relative; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--font); color: #0a0f11; background: var(--c); flex: none; }
-.nt-av .app-ic { position: absolute; right: -4px; bottom: -3px; width: 12px; height: 12px; border-radius: 4px; box-shadow: 0 0 0 1.5px #0a0f11; }
-.nt-name { font: 700 13.5px var(--font); color: #f2fbfa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nt-msg { font: 500 12.5px var(--font); color: #c9d3d8; margin-top: 3px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-/* With a romaji line under it, the message keeps to one line so the buttons fit. */
-.nt-body:has(.nt-rom) .nt-msg { -webkit-line-clamp: 1; }
-.nt-big { font-weight: 700; }
-.nt-dim { color: #8fa3b8; font-size: 11.5px; }
-.nt-acts { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; align-items: center; }
-.nt-btn { font: 600 11.5px var(--font); padding: 5px 13px; border-radius: 999px; border: 0; cursor: default; white-space: nowrap; transition: transform 0.12s, filter 0.15s; }
-.nt-btn:active { transform: scale(0.94); }
-.nt-btn:hover { filter: brightness(1.12); }
-.nt-btn:focus-visible { outline: 2px solid #9fe6e6; outline-offset: 2px; }
-.nt-btn.p { background: #39c5bb; color: #06302d; }
-.nt-btn.s { background: transparent; color: #9fe6e6; box-shadow: inset 0 0 0 1px rgba(57, 197, 187, 0.45); }
-.nt-btn[disabled] { opacity: 0.5; }
-.nt-input { flex: 1; min-width: 0; height: 27px; box-sizing: border-box; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(57, 197, 187, 0.3); border-radius: 999px; padding: 0 12px; font: 500 12px var(--font); color: #f2fbfa; outline: none; }
-.nt-input::placeholder { color: #8fa3b8; }
-.nt-input:focus { border-color: #39c5bb; }
-/* A permission or a question (island/notices.ts request()): the command in a
-   mono box, the answers as pills, Later as a quiet link at the end. */
-.nt-card.tall { height: 190px; }
-/* A plain PC notice (notices.ts pcToast, DROP_H): Miku drops out of the
-   capsule, then the glass slides out from behind her; no buttons. */
-.nt-card.drop { height: 118px; }
-.nt-card.drop .nt-body { transform: translateX(-28px); transition: opacity 0.25s 0.4s, transform 0.45s cubic-bezier(0.3, 1.2, 0.4, 1) 0.4s; }
-.nt-card.drop.on .nt-body { transform: none; }
-@media (prefers-reduced-motion: reduce) { .nt-card.drop .nt-body { transform: none; transition: opacity 0.2s; } }
-.nt-who .nt-dim { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.nt-code { margin-top: 6px; padding: 5px 9px; border-radius: 8px; background: #0b1120; box-shadow: inset 0 0 0 1px rgba(255, 211, 107, 0.18); font: 500 11.5px/1.4 ui-monospace, Consolas, monospace; color: #e6edf3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-all; }
-.nt-link { margin-left: auto; padding: 5px 4px; border: 0; background: transparent; font: 600 11.5px var(--font); color: #8fa3b8; cursor: default; white-space: nowrap; }
-.nt-link:hover { color: #f2fbfa; }
-.nt-link:focus-visible { outline: 2px solid #9fe6e6; outline-offset: 2px; border-radius: 6px; }
-.nt-link + .nt-link { margin-left: 4px; }
-.nt-q { font-weight: 600; color: #f2fbfa; -webkit-line-clamp: 3; }
-.nt-opts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; max-height: 58px; overflow: hidden; }
-.nt-opts .nt-btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.nt-card.on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: width 0.38s cubic-bezier(0.34, 1.3, 0.55, 1), height 0.38s cubic-bezier(0.34, 1.3, 0.55, 1), opacity 0.15s ease;
+}
+.nt-body { position: absolute; top: 0; left: 50%; width: 362px; transform: translateX(-50%); animation: nt-in 0.22s ease-out 0.12s backwards; }
+@keyframes nt-in { from { opacity: 0; } }
+.nt-head {
+  position: relative;
+  display: grid;
+  grid-template: ". kind tools" ". title act" ". msg act" / 92px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-content: center;
+  min-height: 74px;
+  padding: 4px 14px 4px 0;
+}
+.nt-body:not(.must) > .nt-head { padding-bottom: 8px; }
+.nt-miku { position: absolute; left: 0; bottom: 0; width: 100px; height: 74px; pointer-events: none; }
+/* Where a box stands in front of her she fades out instead of ending in a hard edge. */
+.nt-body:has(.nt-rest > :not([hidden])) .nt-miku { -webkit-mask: linear-gradient(#000 calc(100% - 14px), transparent); mask: linear-gradient(#000 calc(100% - 14px), transparent); }
+.nt-body:has(.nt-rest > :not([hidden])) .nt-miku.anim { -webkit-mask: linear-gradient(#000 calc(100% - 3px), transparent); mask: linear-gradient(#000 calc(100% - 3px), transparent); }
+.nt-src { grid-area: kind; display: flex; align-items: center; gap: 5px; min-width: 0; font: 700 11px/16px var(--font); color: var(--c); }
+.nt-src > svg, .nt-src .app-ic { flex: none; width: 13px; height: 13px; display: block; }
+.nt-src span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-name { grid-area: title; min-width: 0; padding: 0; border: 0; background: none; color: #f2fbfa; font: 700 15px/20px var(--font); text-align: left; }
+button.nt-name { cursor: pointer; }
+button.nt-name::after { content: ""; position: absolute; inset: 0; }
+button.nt-name:focus-visible { outline: 2px solid var(--miku-bright, #5fe0d6); outline-offset: 1px; border-radius: 4px; }
+.nt-name span, .nt-msg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+.nt-msg { grid-area: msg; min-width: 0; -webkit-line-clamp: 2; font: 500 12px/16px var(--font); color: #c9d3d8; }
+.nt-body.read .nt-name span, .nt-body.must .nt-name span, .nt-body.read .nt-msg { -webkit-line-clamp: 12; }
+.nt-act { grid-area: act; align-self: center; }
+.nt-act, .nt-tools { position: relative; z-index: 1; }
+.nt-tools { grid-area: tools; display: flex; justify-content: flex-end; align-items: center; gap: 3px; height: 16px; }
+.nt-more { height: 16px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--miku-tint, rgba(57, 197, 187, 0.12)); color: var(--miku-bright, #5fe0d6); font: 700 11px/16px var(--font); }
+button.nt-more { cursor: pointer; }
+.nt-x { position: relative; width: 18px; height: 16px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--nt-soft); font: 600 13px/1 var(--font); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.nt-x::after { content: ""; position: absolute; inset: -4px; }
+.nt-x:hover { color: #f2fbfa; background: var(--miku-tint, rgba(57, 197, 187, 0.12)); }
+.nt-card:is(:hover, :focus-within) .nt-x { opacity: 1; }
+@media (hover: none) { .nt-x { opacity: 1; } }
 
-/* What's new after an update: what the version brings, as small chips. */
-/* Two rows at most: the card's height is fixed (NOTICE_H). */
-.nt-wns { display: flex; flex-wrap: wrap; gap: 4px 5px; margin-top: 6px; max-height: 42px; overflow: hidden; }
-.nt-wn { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 2px 8px 2px 6px; border-radius: 999px; font: 600 10.5px var(--font); line-height: 15px; color: #d9f3f1; background: rgba(57, 197, 187, 0.1); box-shadow: inset 0 0 0 1px rgba(57, 197, 187, 0.3); }
-.nt-wn svg { flex: none; color: #39c5bb; }
-.nt-wn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-btn { height: 26px; padding: 0 13px; border: 1px solid transparent; border-radius: 999px; font: 600 12px/24px var(--font); cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.nt-btn.p { background: var(--miku, #39c5bb); color: var(--on-miku, #06302d); }
+.nt-btn.p:hover { background: var(--miku-bright, #5fe0d6); }
+.nt-btn.s { background: transparent; border-color: var(--miku-line, rgba(57, 197, 187, 0.4)); color: #f2fbfa; }
+.nt-btn.s:hover { background: var(--miku-tint, rgba(57, 197, 187, 0.12)); }
+.nt-btn.l { padding: 0 2px; background: none; color: var(--nt-soft); }
+.nt-btn.l:hover { color: #f2fbfa; }
+.nt-btn.end { margin-left: auto; }
+.nt-btn:focus-visible { outline: 2px solid var(--miku-bright, #5fe0d6); outline-offset: 2px; }
+.nt-btn:disabled { background: transparent; border: 1px dashed var(--miku-line, rgba(57, 197, 187, 0.4)); color: var(--nt-soft); opacity: 0.75; cursor: not-allowed; }
+
+/* What a request or a reply adds below. */
+.nt-rest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 12px 11px; }
+.nt-rest:not(:has(> :not([hidden]))) { display: none; }
+.nt-rest > [hidden] { display: none; }
+.nt-code { max-height: 60px; overflow: hidden; padding: 5px 10px; border-radius: 9px; background: #0b1120; border: 1px solid var(--miku-line, rgba(57, 197, 187, 0.4)); font: 500 12px/16.5px ui-monospace, Consolas, monospace; color: #e6edf3; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nt-code.cut { -webkit-mask: linear-gradient(#000 60%, rgba(0, 0, 0, 0.3)); mask: linear-gradient(#000 60%, rgba(0, 0, 0, 0.3)); }
+.nt-code.full { max-height: 176px; overflow-y: auto; scrollbar-width: thin; }
+.nt-q { max-height: 68px; overflow-y: auto; padding: 7px 10px; border-radius: 9px; background: var(--skin-field, #16232b); border: 1px solid var(--miku-line, rgba(57, 197, 187, 0.4)); font: 600 13px/17px var(--font); overflow-wrap: anywhere; }
+.nt-note { display: flex; align-items: center; gap: 10px; font: 500 11px/15px var(--font); color: var(--nt-soft); }
+.nt-note .nt-btn { flex: none; }
+.nt-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-height: 122px; overflow-y: auto; }
+.nt-queued { font: 500 11px var(--font); color: var(--nt-soft); }
+.nt-form { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
+.nt-input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--miku-line, rgba(57, 197, 187, 0.4)); border-radius: 999px; background: var(--skin-field, #16232b); color: #f2fbfa; font: 500 13px var(--font); outline: none; }
+.nt-input::placeholder { color: var(--nt-soft); }
+.nt-input:focus-visible { outline: 2px solid var(--miku-bright, #5fe0d6); outline-offset: 1px; }
+.nt-rom { font: italic 500 11.5px var(--font); color: #9fe6e6; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The update's download: teal → pink, sliding while it checks and installs. */
-.nt-bar { position: relative; height: 6px; margin-top: 9px; border-radius: 999px; background: rgba(57, 197, 187, 0.12); overflow: hidden; }
-.nt-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, #39c5bb, #e8457c); transition: width 0.3s ease; }
+.nt-bar { position: relative; height: 6px; border-radius: 999px; background: var(--miku-tint, rgba(57, 197, 187, 0.12)); overflow: hidden; }
+.nt-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--miku, #39c5bb), #e8457c); transition: width 0.3s ease; }
 .nt-bar.indet i { width: 35%; animation: nt-indet 1.4s ease-in-out infinite; }
 @keyframes nt-indet { from { left: -35%; } to { left: 100%; } }
+
+/* A request closed with Later: a labelled flag at the island's right edge. */
+.nt-flag { position: fixed; left: 50%; top: 2px; z-index: 29; display: none; align-items: center; gap: 4px; height: 19px; box-sizing: border-box; padding: 0 8px 0 6px; border: 0; border-radius: 999px; background: #ffd36b; color: #2b1d00; font: 700 11px/1 var(--font); cursor: pointer; white-space: nowrap; }
+.nt-flag.on { display: flex; }
+.nt-flag:focus-visible { outline: 2px solid var(--miku-bright, #5fe0d6); outline-offset: -3px; }
+
+/* Miku's own switch (Settings → Island) stills the ribbon she opens with. */
+.nt-card.still, .nt-card.still.on { transition: none; }
+.nt-card.still .nt-body { animation: none; }
 @media (prefers-reduced-motion: reduce) { .nt-bar.indet i { animation: none; left: 32%; } }
 .nt-bar + .nt-msg { margin-top: 6px; }
 /* An app's mark (views/appicons.ts), or a glowing dot for the rest. */
@@ -5013,60 +3857,8 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 .app-ic svg { display: block; width: 100%; height: 100%; }
 .app-ic.dot { width: 6px; height: 6px; margin: 0 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
 
-.hg {
-  position: fixed;
-  left: 50%;
-  top: 18px;
-  z-index: 20;
-  width: 92px;
-  height: 92px;
-  margin-left: -46px;
-  transform: translateY(-70px) scale(0.6);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.55s cubic-bezier(0.34, 1.45, 0.55, 1), opacity 0.25s ease;
-}
-.hg.on { transform: none; opacity: 1; pointer-events: auto; }
-.hg-thread { position: absolute; left: 50%; top: 0; width: 1.5px; height: 14px; background: linear-gradient(rgba(57, 197, 187, 0.8), transparent); }
-.hg-miku { position: absolute; left: 0; top: 2px; width: 92px; height: 92px; transform-origin: 50% 0; animation: hg-swing 3.2s ease-in-out infinite; }
-@keyframes hg-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
-.hg-sign {
-  --hg: #26324c;
-  position: absolute;
-  left: 86px;
-  top: 32px;
-  white-space: nowrap;
-  font: 700 12px var(--font);
-  color: #e9f6f5;
-  padding: 6px 11px;
-  border-radius: 11px;
-  background: #121a2b;
-  border: 1px solid var(--hg);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--hg) 35%, transparent);
-  transform: translateX(-10px);
-  opacity: 0;
-  transition: transform 0.4s cubic-bezier(0.34, 1.45, 0.55, 1) 0.15s, opacity 0.25s 0.15s;
-}
-.hg.on .hg-sign { transform: none; opacity: 1; }
-.hg-sign small { display: block; font-weight: 500; color: #8fa3b8; font-size: 10.5px; margin-top: 1px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.hg-bdg { min-width: 16px; height: 16px; border-radius: 8px; font-size: 9.5px; font-weight: 800; display: inline-grid; place-items: center; padding: 0 4px; color: #06231a; background: #25d366; margin-left: 5px; }
-/* The messages card's mark-read: a small ✓ that goes without opening anything. */
-.hg-done {
-  flex: none; width: 18px; height: 18px; border-radius: 50%; margin-left: 7px;
-  display: inline-grid; place-items: center; vertical-align: -4px;
-  font: 700 10px var(--font); color: #8fa3b8;
-  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
-  cursor: pointer; padding: 0;
-}
-.hg-done:hover { color: #f5f6f8; background: var(--miku-tint, rgba(57, 197, 187, 0.12)); border-color: var(--miku-line, rgba(57, 197, 187, 0.4)); }
-.hg-sign.pulse { animation: hg-pulse 1.4s ease-in-out infinite; }
-@keyframes hg-pulse { 0%, 100% { box-shadow: 0 0 6px rgba(255, 211, 107, 0.3); } 50% { box-shadow: 0 0 18px rgba(255, 211, 107, 0.9); } }
-@media (prefers-reduced-motion: reduce) { .hg-miku, .hg-sign.pulse { animation: none; } }
-
 /* The capsule: the equaliser only while a song plays (time and weather otherwise). */
 #island-closed.synth:not(.live) .eq { display: none; }
-
-.nt-rom { font: italic 500 11.5px var(--font); color: #9fe6e6; opacity: 0.8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ── The deck's Agents page, live (views/deck.ts; docs/mockups/widgets-agents.png) ── */
 .ag { --ac: #39c5bb; display: flex; flex-direction: column; gap: 5px; }
@@ -5588,14 +4380,6 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 .td-check.note { border-radius: 50%; }
 .td-ro { color: var(--miku); font: 700 10px var(--font); text-align: center; }
 .td-due { font: 500 9.5px var(--mono); color: #8fa3b8; }
-.td-hand {
-  width: 18px; height: 18px; padding: 0; border: 0; border-radius: 6px;
-  background: transparent; color: #8fa3b8; font: 700 12px var(--font); cursor: default;
-  opacity: 0; transition: opacity 0.12s;
-}
-.td-task:hover .td-hand, .td-nextrow:hover .td-hand, .td-line:hover .td-hand,
-.td-hand:focus-visible { opacity: 1; }
-.td-hand:hover { background: var(--miku-tint); color: var(--miku-bright); }
 .td-more {
   align-self: flex-start; height: 16px; padding: 0 5px; border: 0; border-radius: 6px;
   background: transparent; color: var(--miku); font: 600 10.5px var(--font); cursor: default;
@@ -5620,65 +4404,3 @@ html[data-dir="rtl"] #views :is(.bubble, .reply .md-p, .reply .md-h, .reply .md-
 .td-line i.notif { background: var(--stage-pink); }
 .td-line i.gmail { background: #ea4335; }
 .td-line i.outlook { background: #2f8cff; }
-.td-ask {
-  display: flex; align-items: center; gap: 7px; width: 100%; height: 24px;
-  padding: 0 9px; border: 1px solid var(--miku-line); border-radius: 999px;
-  background: var(--miku-tint); color: var(--miku-bright); font: 600 11px var(--font); cursor: default;
-}
-.td-ask:hover { border-color: var(--miku); color: var(--ink); }
-
-/* The Agents page's hand-off sessions, under the agent's own lists. */
-.hf-col { margin-top: 2px; }
-.ag-tl.hf { color: #cfd8e3; }
-.ag-tl.hf b { color: #8fa3b8; }
-.ag-tl.hf.finished b { color: #5fd37a; }
-.ag-tl.hf.error b { color: var(--stage-pink); }
-.ag-tl.hf.cancelled b { color: #8fa3b8; }
-
-/* ══ The Hand-off sheet (views/handoff.ts) ══════════════════════════════════ */
-.handoff-card { padding: 10px 16px 10px 96px; height: 100%; }
-.handoff-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; height: 100%; }
-.handoff-context {
-  flex: none;
-  font: 600 11.5px var(--font); color: #cfd8e3;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.handoff-label {
-  flex: none; margin-top: 1px; font: 800 9px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--miku);
-}
-.handoff-chips { flex: none; display: flex; align-items: center; gap: 5px; height: 22px; overflow: hidden; }
-.handoff-chip {
-  flex: none; height: 20px; padding: 0 9px; border: 1px solid var(--stage-line); border-radius: 999px;
-  background: transparent; color: #8fa3b8; font: 600 10.5px var(--font); cursor: default;
-  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.handoff-chip:hover { color: var(--ink); border-color: var(--miku-line); }
-.handoff-chip.on { border-color: var(--miku); color: var(--miku-bright); background: var(--miku-tint); }
-.handoff-chip:disabled { opacity: 0.45; }
-.handoff-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
-.handoff-folder { flex: none; height: 24px; width: 100%; }
-.handoff-prompt {
-  flex: none; width: 100%; height: 64px; resize: none; padding: 6px 8px;
-  border: 1px solid var(--stage-line); border-radius: 8px; background: #0a0f1a;
-  color: var(--ink); font: 500 11.5px/1.4 var(--font); outline: none;
-}
-.handoff-prompt:focus { border-color: var(--miku); }
-.handoff-preview { font: 500 9.5px var(--mono); color: #8fa3b8; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.handoff-row { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.handoff-prompt-head { flex: none; margin-top: 1px; }
-.handoff-actions { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.handoff-row .btn, .handoff-actions .btn { height: 22px; padding: 0 12px; font-size: 11px; }
-.handoff-error { flex: none; font: 500 10.5px var(--font); color: var(--red-text, #ff8d97); }
-.handoff-error:empty { display: none; }
-.handoff-note { flex: none; font: 500 9.5px var(--font); color: #8fa3b8; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.handoff-sessions { flex: none; display: flex; flex-direction: column; gap: 2px; }
-.handoff-session {
-  display: grid; grid-template-columns: 58px auto 1fr auto; align-items: center; gap: 6px;
-  height: 20px; font: 500 10.5px var(--font); min-width: 0;
-}
-.handoff-state { font: 700 10px var(--font); color: #8fa3b8; }
-.handoff-session.running .handoff-state { color: var(--miku); }
-.handoff-session.finished .handoff-state { color: #5fd37a; }
-.handoff-session.error .handoff-state { color: var(--stage-pink); }
-.handoff-what { font: 600 10.5px var(--font); color: #cfd8e3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.handoff-out { color: #8fa3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

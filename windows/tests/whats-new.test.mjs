@@ -10,7 +10,7 @@ import { BotEngine } from "../src/mochi/engine.ts";
 import { WHATS_NEW_ICONS } from "../src/whats-new/icons.ts";
 import {
   ICON_NAMES, LATER_MS, compareVersions, decideOnLaunch, iconName, localized, releaseFor,
-  releasePage, showsUpdateHint, soFar, updateWaiting, usedBefore,
+  releasePage, showsUpdateHint, updateWaiting, usedBefore,
 } from "../src/whats-new/whats-new.ts";
 
 const FILE = JSON.parse(readFileSync(new URL("../src/whats-new/whats-new.json", import.meta.url), "utf8"));
@@ -72,42 +72,12 @@ test("at launch: an update shows the card once, a first install never", () => {
 });
 
 test("signs of an earlier install", () => {
-  const empty = { turns: [], decisions: [], prefs: {} };
-  assert.equal(usedBefore({ consent: null, history: empty, dictations: 0, notes: 0 }), false);
+  assert.equal(usedBefore({ consent: null, history: false, dictations: 0, notes: 0 }), false);
   assert.equal(usedBefore({ consent: null, history: null, dictations: 0, notes: 0 }), false);
-  assert.equal(usedBefore({ consent: false, history: empty, dictations: 0, notes: 0 }), true, "the update question was answered");
-  assert.equal(usedBefore({ consent: null, history: { ...empty, decisions: [{ agent: "a", date: 1, decision: "allow" }] }, dictations: 0, notes: 0 }), true);
-  assert.equal(usedBefore({ consent: null, history: empty, dictations: 2, notes: 0 }), true);
-  assert.equal(usedBefore({ consent: null, history: empty, dictations: 0, notes: 1 }), true);
-});
-
-test("your Kanon so far: every kept number, zeros left out", () => {
-  const turn = (start, end, linesAdded) => ({
-    agent: "claude-code", project: "p", start, end, filesChanged: 1, linesAdded, linesRemoved: 3, commandsRun: 0, questions: 0,
-  });
-  const history = {
-    // Two turns overlap: their time counts once (10 min + 20 min - 5 min overlap = 25 min).
-    turns: [turn(0, 600, 40), turn(300, 1500, 60)],
-    decisions: [
-      { agent: "claude-code", date: 1, decision: "allow" },
-      { agent: "claude-code", date: 2, decision: "always" },
-      { agent: "claude-code", date: 3, decision: "deny" },
-      { agent: "claude-code", date: 4, decision: "ask" },
-    ],
-    prefs: {},
-  };
-  const stats = soFar({ history, flow: { words: 1234.7, minutesSaved: 18.2, dictations: 9 }, calls: 2 });
-  assert.deepEqual(stats, [
-    { kind: "agentSessions", value: 2 },
-    { kind: "agentTime", value: 25 },
-    { kind: "linesAdded", value: 100 },
-    { kind: "approvals", value: 3 },
-    { kind: "words", value: 1234 },
-    { kind: "saved", value: 18 },
-    { kind: "calls", value: 2 },
-  ]);
-  assert.deepEqual(soFar({ history: null, flow: null, calls: 0 }), [], "a quiet install: nothing to count");
-  assert.deepEqual(soFar({ history: null, flow: { words: 50, minutesSaved: 0, dictations: 3 }, calls: Number.NaN }), [{ kind: "words", value: 50 }]);
+  assert.equal(usedBefore({ consent: false, history: false, dictations: 0, notes: 0 }), true, "the update question was answered");
+  assert.equal(usedBefore({ consent: null, history: true, dictations: 0, notes: 0 }), true);
+  assert.equal(usedBefore({ consent: null, history: false, dictations: 2, notes: 0 }), true);
+  assert.equal(usedBefore({ consent: null, history: false, dictations: 0, notes: 1 }), true);
 });
 
 const out = (version = "0.6.0") => ({

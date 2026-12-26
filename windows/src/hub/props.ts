@@ -1,11 +1,11 @@
 // What Miku shows off in each main-menu bubble: one big prop per page (a
-// house, a dress on its hanger, a mic…), drawn in a 100 × 100 box in front of
+// dress on its hanger, a mic, an alarm clock…), drawn in a 100 × 100 box in front of
 // her. At bubble size her arms are too small to tell the pages apart; the prop
 // and her face do it.
 
 type Ctx = CanvasRenderingContext2D;
 
-export type PropName = "house" | "dress" | "mic" | "notepad" | "book" | "palette" | "gear" | "leek" | "letter";
+export type PropName = "dress" | "mic" | "notepad" | "book" | "gear" | "letter" | "clock" | "terminal";
 
 const TEAL = "#39C5BB";
 const TEAL_DEEP = "#1F8C86";
@@ -36,13 +36,14 @@ function dot(x: Ctx, cx: number, cy: number, r: number, fill: string) {
   x.fill();
 }
 
+function disc(x: Ctx, cx: number, cy: number, r: number, fill: string) {
+  dot(x, cx, cy, r, fill);
+  x.strokeStyle = INK;
+  x.lineWidth = 3;
+  x.stroke();
+}
+
 const PROPS: Record<PropName, (x: Ctx) => void> = {
-  house(x) {
-    path(x, "M22 48 H78 V88 H22 Z", PAPER, INK, 3);
-    path(x, "M12 52 L50 16 L88 52 Z", PINK, INK, 3);
-    path(x, "M42 88 V66 Q50 60 58 66 V88 Z", TEAL, INK, 3);
-    path(x, "M64 30 V18 H74 V39", null, INK, 3);
-  },
   dress(x) {
     path(x, "M50 8 Q58 8 58 15 Q58 20 50 24", null, STEEL, 4);
     path(x, "M50 24 L18 40 H82 Z", null, STEEL, 4);
@@ -83,16 +84,6 @@ const PROPS: Record<PropName, (x: Ctx) => void> = {
       path(x, `M58 ${y - 2} Q70 ${y - 9} 80 ${y - 4}`, null, "#9AA6B2", 2.5);
     }
   },
-  palette(x) {
-    path(x, "M50 14 C82 14 96 36 90 56 C86 70 70 64 66 74 C62 86 50 92 36 88 C14 82 6 62 10 44 C14 26 30 14 50 14 Z", "#F1DDB8", INK, 3);
-    dot(x, 64, 76, 6, "#0B0F11");
-    dot(x, 30, 36, 7, PINK);
-    dot(x, 50, 28, 7, TEAL);
-    dot(x, 70, 34, 7, "#FFD36B");
-    dot(x, 26, 58, 7, "#8FA3FF");
-    path(x, "M96 8 L58 58", null, "#B07A48", 6);
-    path(x, "M62 52 L54 64 L50 70 L58 66 L66 56 Z", INK, null);
-  },
   gear(x) {
     const teeth: string[] = [];
     for (let i = 0; i < 8; i++) {
@@ -109,16 +100,26 @@ const PROPS: Record<PropName, (x: Ctx) => void> = {
     x.stroke();
     dot(x, 50, 50, 5, INK);
   },
-  leek(x) {
-    path(x, "M30 94 L58 40", null, INK, 19);
-    path(x, "M30 94 L58 40", null, "#F4F7E8", 14);
-    path(x, "M56 44 L62 6 M58 42 L84 14 M60 44 L92 36", null, "#6BBF4A", 12);
-    path(x, "M26 88 L22 96 M30 90 L30 98 M34 88 L38 96", null, "#D9D2B0", 2.5);
-  },
   letter(x) {
     path(x, "M10 28 H90 V82 H10 Z", PAPER, INK, 3);
     path(x, "M10 28 L50 60 L90 28", null, INK, 3);
     path(x, "M50 52 C44 44 34 50 40 58 L50 66 L60 58 C66 50 56 44 50 52 Z", PINK, null);
+  },
+  clock(x) {
+    path(x, "M28 82 L20 94 M72 82 L80 94", null, INK, 7);
+    path(x, "M50 16 V8", null, INK, 6);
+    disc(x, 24, 24, 14, PINK);
+    disc(x, 76, 24, 14, PINK);
+    disc(x, 50, 55, 36, TEAL);
+    disc(x, 50, 55, 27, PAPER);
+    path(x, "M50 38 V55 L62 63", null, INK, 6);
+  },
+  terminal(x) {
+    path(x, "M12 12 H88 Q92 12 92 17 V70 H8 V17 Q8 12 12 12 Z", "#B9C2CC", INK, 3);
+    path(x, "M16 20 H84 V63 H16 Z", "#101B20", INK, 2);
+    path(x, "M2 70 H98 L92 84 H8 Z", "#E3E8EC", INK, 3);
+    path(x, "M27 32 L38 41 L27 50", null, "#6FEDE3", 6);
+    path(x, "M46 51 H64", null, "#FF7DB8", 6);
   },
 };
 

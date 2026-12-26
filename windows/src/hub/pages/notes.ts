@@ -3,13 +3,12 @@
 
 import { h, clear } from "../../views/dom";
 import { t } from "../../i18n/i18n";
-import { onEvent, Bridge } from "../../core/bridge";
+import { onEvent } from "../../core/bridge";
 import { FlowBridge, clock, speakerColor, type Note, type NotesState } from "../../core/flow";
 import type { HubContext } from "../shell";
 import { emptyState, glowCard } from "../hero";
 import { button, iconButton, segmented } from "../ui";
 import { modelsControl } from "./flowsettings";
-import { insightsBlock } from "./insights";
 
 const lang = () => document.documentElement.lang || undefined;
 
@@ -149,15 +148,6 @@ export async function notesPage(page: HTMLElement, ctx: HubContext) {
         }
       }, "", true));
       tools.append(button(t("Export as Markdown…"), () => void FlowBridge.exportNote(note.id).catch(() => {}), "", true));
-      // Hand the note to an agent: the island opens its Hand-off sheet.
-      tools.append(button(t("Hand to agent"), () => {
-        const detail = note.summary || note.keyPoints.slice(0, 4).join(" · ");
-        void Bridge.handoffFrom({
-          kind: "note",
-          title: note.title,
-          detail: detail.slice(0, 600),
-        });
-      }, "", true));
     }
     if (note.status !== "recording") {
       tools.append(iconButton("trash", t("Delete"), () => {
@@ -271,7 +261,7 @@ export async function notesPage(page: HTMLElement, ctx: HubContext) {
   drawList();
   drawDetail();
   const unlisten = await onEvent<string>("notes-changed", () => void reload());
-  // The command bar can ask for another note while this page is already up.
+  // Another window can ask for another note while this page is already up.
   const unlistenNote = await onEvent<string>("hub-note", (id) => {
     if (!id) return;
     selected = id;
@@ -293,5 +283,4 @@ export async function notesPage(page: HTMLElement, ctx: HubContext) {
     window.clearInterval(timer);
   };
   // What those calls added up to, under the notes they came from.
-  await insightsBlock(page);
 }

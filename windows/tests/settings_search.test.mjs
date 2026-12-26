@@ -119,8 +119,8 @@ test("no entry is a macOS catalog key this app cannot translate", () => {
 // checked here is the sidebar's own rows.
 test("every hub page has at least one search entry", () => {
   const pages = [
-    "dictation", "notes", "words", "styles", "settingsView",
-    "notch", "pills", "agents", "chat", "voice", "shortcuts",
+    "dictation", "notes", "words", "styles", "insights", "voice",
+    "settings", "notch", "pills", "agents",
     "mailOverview", "mailRules", "mailBanned", "mailVIP",
   ];
   const covered = new Set(SETTINGS_ENTRIES.map((e) => e.page));
@@ -167,6 +167,8 @@ test("every search entry has its anchor in the page source", async () => {
     // appear as a quoted string inside it rather than as a whole assignment.
     .filter((id) => !(
       all.includes(`anchor("${id}"`)
+      // Settings groups a box's rows: group(title, "id", ...).
+      || all.includes(`"), "${id}",`)
       || all.includes(`.dataset.anchor = "${id}"`)
       || all.includes(`"${id}" : `)
       || all.includes(`: "${id}"`)

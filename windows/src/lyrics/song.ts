@@ -60,7 +60,7 @@ const BROWSER_SOURCES = ["chrome", "msedge", "edge", "firefox", "brave", "opera"
  * worth asking LRCLIB about ("browser-length"), and the words appear only if
  * LRCLIB knows this very song.
  */
-const MUSIC_WORDS = /(^|[^\p{L}\p{N}])(official audio|official video|official music video|music video|lyrics?|lyric video|audio|mv|m\/v|topic|single)($|[^\p{L}\p{N}])/u;
+const MUSIC_WORDS = /(^|[^\p{L}\p{N}])(official audio|official video|official music video|music video|lyrics?|lyric video|mv|m\/v)($|[^\p{L}\p{N}])/u;
 /** Channels that only post music: YouTube's auto-generated "Artist - Topic", VEVO. */
 const MUSIC_CHANNEL = /(\s-\stopic$|vevo)/i;
 

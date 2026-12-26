@@ -1,26 +1,26 @@
-// What the closed island tells you without opening (docs/mockups/notch-capsule.png,
-// docs/mockups/notif-incoming.png, docs/mockups/notch-prototype.html):
+// What the closed island tells you without opening: the "Pita Kabar"
+// (docs/mockups/approved-designs.html). The island itself opens a little wider
+// for the news, Miku half-length on the left; there is no card of its own and
+// nothing hangs below.
 //
-// - A notice card grows out of the capsule when something arrives — a WhatsApp
-//   message (reply right there), an agent that finished — and holds until the
-//   user acts: a button on it, or the island opened. Nothing folds on its own.
-// - Whatever is still unseen afterwards hangs under the capsule: Miku on a thread
-//   with a small sign — an agent asking (folded card), unread WhatsApp, an agent
-//   that finished. A click opens it.
+// - News goes away by itself after ten seconds, held while the pointer is on it
+//   or a reply is being typed. Going away is not reading: the Notif page keeps it.
+// - A permission or a question stays until it is answered. "Later" closes it and
+//   leaves a labelled yellow flag on the island that opens it again.
+// - Nothing but a click on Allow, Deny, Always or an answer ever answers.
 //
-// No DOM of the island's own is touched here: these two live in the island's
-// root, beside it, and the island asks how much room they need (window size,
-// click area).
+// The ribbon and the flag live in the island's root, beside the island, and the
+// island asks how much room they need (window size, click area).
 
 import { Bridge } from "../core/bridge";
 import { Sound } from "../core/sound";
-import { State, type ApprovalInfo } from "../core/state";
+import { State, mikuStill, type ApprovalInfo, type Ritual } from "../core/state";
 import { lastTextStep } from "../core/diff";
 import type { SoonEvent } from "../core/soon";
 import { briefingLine, composeBriefing, daypart } from "../core/briefing";
 import type { ViewActions } from "../views/views";
 import { WhatsApp, preview, type WaConversation } from "../core/whatsapp";
-import { CHIBI_H, CHIBI_W, drawChibi, type ChibiPose } from "../mochi/chibi";
+import { CHIBI_W, drawChibi, type ChibiPose } from "../mochi/chibi";
 import { PING_TOP, drawDrop, drawPing } from "../mochi/ping";
 import { parseVariant, resolveVariantNow } from "../mochi/wardrobe";
 import { appIcon } from "../views/appicons";
@@ -29,232 +29,256 @@ import { ensureJapaneseTokenizer, languageOfLines, romanizeMixed, scriptOf } fro
 import { language, t, tn } from "../i18n/i18n";
 import { ctx2d } from "../core/canvas";
 import * as NoticeHistory from "./history";
-import { folderName, outcomeOf, statusLabel, type HandoffSession } from "../core/handoff";
 import { Updates } from "./update";
 import { percent } from "../core/update";
-import { WHATS_NEW_ICONS } from "../whats-new/icons";
-import { iconName, localized, type WhatsNewRelease } from "../whats-new/whats-new";
+import { localized, type WhatsNewRelease } from "../whats-new/whats-new";
 
-/** Pink is the update's colour, as on the deck's update button. */
-const UPDATE_COLOR = "#e8457c";
-
-/** How long the fold countdown runs once the pointer is off the notch. */
-export const NOTICE_MS = 6000;
-/** Room the two need, in CSS px (the island adds them to its window and hit area). */
-export const NOTICE_W = 470;
-export const NOTICE_H = 148;
-/** A question card: room for its text and two rows of answers. */
-export const QUESTION_H = 190;
-/** How long a fresh permission or question card ignores clicks on its buttons:
- *  it comes down under a cursor that was busy with something else. */
+/** How long news stays without a pointer on it or a reply being typed. */
+export const NOTICE_MS = 10_000;
+/** The open ribbon's width; its height follows what it says. */
+export const NOTICE_W = 364;
+/** How long a fresh permission or question ignores clicks on its buttons:
+ *  it opens under a cursor that was busy with something else. */
 const CLICK_GUARD_MS = 600;
-/** The permission card's yellow, as the mockup's (docs/mockups/notch-prototype.html). */
-const ASK_COLOR = "#ffd36b";
-/** A plain PC notice: shorter (no buttons), and it goes back up on its own sooner. */
-export const DROP_H = 118;
-const DROP_MS = 4200;
-export const HANG_W = 320;
-export const HANG_H = 96;
+/** Beyond this the oldest waiting news is dropped (the Notif page has it). */
+const QUEUE_MAX = 8;
+/** The ribbon closing before the window shrinks under it. */
+const CLOSE_MS = 300;
+/** Between the island and the flag, so nothing on the island is covered. */
+const FLAG_GAP = 3;
+
+/** The signs on the kind line (24×24 paths). */
+const MARKS = {
+  check: "M5 12.5 10 17.5 19.5 7",
+  cross: "M6.5 6.5l11 11M17.5 6.5l-11 11",
+  moon: "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z",
+  bang: "M12 4v10M12 19.5v.1",
+  calendar: "M5 6.5h14V20H5zM5 11h14M9 4v4M15 4v4",
+  down: "M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14",
+  shield: "M12 3.5 19 6v6c0 4-3 7-7 8.5C8 19 5 16 5 12V6zM12 8.5v4M12 15.7v.1",
+  ask: "M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .6-1.5 1.2-1.5 2.3M12 18.5v.1",
+} as const;
+
+function mark(name: keyof typeof MARKS, size: number): SVGElement {
+  return svg(MARKS[name], size, { stroke: name === "bang" ? 4 : 2.6 });
+}
 
 export interface NoticeHost {
   /** Opens the island on the waiting card (approval or question). */
   openApproval(): void;
   /** Opens the island's deck on the Agents page, on this agent. */
   openAgents(agentId?: string): void;
-  /** Opens the island's deck on the Calendar page (the morning card). */
+  /** Opens the island's deck on the Calendar page (the morning news). */
   openCalendar(): void;
   /** The room changed: window size and click area follow. */
   relayout(): void;
-  /** What a permission or question card answers with (the island's own actions). */
+  /** What a permission or question answers with (the island's own actions). */
   request: Pick<ViewActions, "decide" | "rememberApproval" | "answer" | "answerInTerminal" | "openTerminal">;
 }
 
-/** What hangs under the capsule: the most important unseen thing. */
-interface Hang {
-  pose: ChibiPose;
-  color: string;
-  html: HTMLElement[];
-  pulse: boolean;
-  /** What the sign's content is made of: the same key measures the same, so
-   *  the DOM is rebuilt and re-measured only when it changes. */
+/** One piece of news, or the request being asked. */
+interface News {
+  /** Newer news with the same key takes its place. */
   key: string;
-  open(): void;
-  /** The card's mark-read, for the messages one: goes without opening anything. */
+  color: string;
+  label: string;
+  icon: Node;
+  title: string;
+  msg: string;
+  /** Miku: one of the app's animations takes the place of a pose. */
+  pose: ChibiPose;
+  anim?: "ping" | "drop";
+  /** A click on the title goes there (finished agents, chats). */
+  open?: () => void;
+  act?: HTMLElement;
+  rest?: HTMLElement[];
+  /** A permission or a question: never expires, never covered. */
+  must?: boolean;
+  /** An ordinary app notification: no buttons at all. */
+  plain?: boolean;
+  /** All of its text, not cut to the usual lines. */
+  full?: boolean;
+  /** What the × does besides closing. */
   dismiss?: () => void;
+  /** When its animation began: it is not played again when it comes back. */
+  from?: number;
 }
 
 export class Notices {
   readonly noticeEl: HTMLElement;
-  readonly hangEl: HTMLElement;
-  private noticeMiku: HTMLCanvasElement;
-  private noticeBody: HTMLElement;
-  private hangMiku: HTMLCanvasElement;
-  private hangSign: HTMLElement;
-  private noticePose: ChibiPose = "idle";
-  /** A message plays the headset ping (mochi/ping.ts) from when it arrived. */
-  private noticePing = false;
-  /** A plain PC notice: Miku drops out of the capsule (mochi/ping.ts drawDrop). */
-  private noticeDrop = false;
-  private noticeAt = 0;
-  private hangPose: ChibiPose = "idle";
+  readonly flagEl: HTMLElement;
+  private miku: HTMLCanvasElement | null = null;
+  private body: HTMLElement | null = null;
+  private head: HTMLElement | null = null;
+  private titleEl: HTMLElement | null = null;
+  private msgEl: HTMLElement | null = null;
+  private toolsEl: HTMLElement | null = null;
+  private restEl: HTMLElement | null = null;
   private raf: number | null = null;
   private readonly started = performance.now();
-  /** The agent that finished while the island was closed, until it is seen. */
-  private finished: { id: string; name: string; step: string } | null = null;
-  private lastStates = new Map<string, string>();
-  private shownHang = false;
-  /** LINE / Discord messages seen as toasts and not opened yet. */
-  private pcUnread: { line: string[]; discord: string[] } = { line: [], discord: [] };
-  /** Where each app's newest unread toast said it leads — a chat to open,
-   *  when the app wrote one in the toast's launch (Discord writes none today). */
-  private pcTarget: { line: string | null; discord: string | null } = { line: null, discord: null };
-  /** The chat app whose card is up, while it is up (pcRead folds it). */
-  private noticeChatApp: "line" | "discord" | null = null;
-  private shownNotice = false;
-  /** The permission or question on the card (its requestId), while it is up. */
+  private now: News | null = null;
+  private queue: News[] = [];
+  /** The agent whose turn ended, until it is seen. */
+  private finished: string | null = null;
+  /** The permission or question on the ribbon (its requestId), while it is up. */
   private requestShown: string | null = null;
-  /** The request "Later" folded away: it hangs under the capsule until clicked. */
+  /** The request "Later" closed: only its flag stays until it is asked for. */
   private requestFolded: string | null = null;
   private requestAt = 0;
+  /** Long commands whose "See all" was pressed: only those can be allowed. */
+  private readonly seen = new Set<string>();
   /** A question's progress: which one, what is answered, what is ticked. */
   private quiz = { id: "", index: 0, answers: {} as Record<string, string | string[]>, picked: new Set<string>() };
-  private lastHangWidth = 0;
-  /** What the hanging sign was last built from (see Hang.key). */
-  private hangKey = "";
-  /** The pointer on the card, and on the notch: the card is held while either
-   *  is true, and the fold countdown runs outside. The notch side comes from
-   *  Rust's `closed-hover` heartbeat, which repeats every ≤250 ms while the
-   *  pointer rests on the folded window and stops the moment it leaves — its
+  private flagKey = "";
+  private flagW = 0;
+  /** The island's size under the ribbon: where it opens from and closes to. */
+  private island = { w: 0, h: 0 };
+  /** The pointer on the ribbon, and on the notch: the news is held while either
+   *  is true. The notch side comes from Rust's `closed-hover` heartbeat, which
+   *  repeats every ≤250 ms while the pointer rests on the folded window — its
    *  absence for a beat and a half is how "left" is known. */
   private hoveringCard = false;
   private insideNotch = false;
   private foldTimer: number | null = null;
   private heartbeatTimer: number | null = null;
-  /** The card up is the update's: it follows Updates.status while it is up. */
+  /** The news up is the update's: it follows Updates.status while it is up. */
   private updateShown = false;
-  /** What the update card was built for; its buttons are rebuilt only when it changes. */
   private updateKey = "";
   private updateFill: HTMLElement | null = null;
-  private updateLine: HTMLElement | null = null;
 
-  constructor(private host: NoticeHost) {
-    this.noticeMiku = h("canvas", { class: "nt-miku" }) as HTMLCanvasElement;
-    this.noticeBody = h("div", { class: "nt-body" });
-    // Miku stands on the island's floor, outside the glass card.
-    this.noticeEl = h("div", { class: "nt-card" }, h("div", { class: "nt-floor" }, this.noticeMiku), this.noticeBody);
-    this.noticeEl.addEventListener("mouseenter", () => {
-      this.hoveringCard = true;
-      this.resyncFold();
-    });
-    this.noticeEl.addEventListener("mouseleave", () => {
-      this.hoveringCard = false;
-      this.resyncFold();
-    });
+  private readonly host: NoticeHost;
+
+  constructor(host: NoticeHost) {
+    this.host = host;
+    this.noticeEl = h("div", { class: "nt-card" });
+    this.noticeEl.addEventListener("mouseenter", () => this.hover(true));
+    this.noticeEl.addEventListener("mouseleave", () => this.hover(false));
     // A press inside must not reach the island's own press handler (it would open it).
     this.noticeEl.addEventListener("mousedown", (e) => e.stopPropagation());
-    // A click outside the card's own controls puts it away — a toast should
-    // not have to be waited out. A waiting permission or question keeps its
-    // buttons (Answer, Later) as the only way out.
-    this.noticeEl.addEventListener("click", (e) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("button, input, textarea, a, [contenteditable]")) return;
-      if (this.requestShown != null) return;
-      this.close();
+    // A plain notification has no ×: a click on it puts it away.
+    this.noticeEl.addEventListener("click", () => {
+      if (this.now?.plain) this.next();
     });
-
-    this.hangMiku = h("canvas", { class: "hg-miku" }) as HTMLCanvasElement;
-    this.hangSign = h("div", { class: "hg-sign" });
-    this.hangEl = h("div", { class: "hg" }, h("span", { class: "hg-thread" }), this.hangMiku, this.hangSign);
-    this.hangEl.addEventListener("mousedown", (e) => e.stopPropagation());
-    this.hangEl.addEventListener("click", () => this.current()?.open());
-    // No browser menu on the hanging cards: nothing here edits text.
-    this.hangEl.addEventListener("contextmenu", (e) => e.preventDefault());
-    // The notice card's right-click dismisses it too; the reply field keeps
+    // Right-click dismisses news too, never a request; the reply field keeps
     // its menu, where copy lives.
     this.noticeEl.addEventListener("contextmenu", (e) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea")) return;
+      if (target?.tagName === "INPUT") return;
       e.preventDefault();
-      if (this.requestShown == null) this.close();
+      if (!this.now?.must) this.dismiss();
     });
+
+    this.flagEl = h("button", { class: "nt-flag" });
+    this.flagEl.addEventListener("mousedown", (e) => e.stopPropagation());
+    this.flagEl.addEventListener("click", () => this.host.openApproval());
   }
 
   /** Visible now: the window and the click area must hold them. */
   get noticeOn(): boolean {
-    return this.shownNotice;
+    return this.now != null;
   }
-  get hangOn(): boolean {
-    return this.shownHang;
+  get flagOn(): boolean {
+    return this.flagKey !== "";
   }
-  /** The card's height: a question needs more room than the rest. */
+  /** The ribbon's height: what its content takes. */
   get noticeH(): number {
-    return this.noticeEl.classList.contains("tall") ? QUESTION_H : this.noticeDrop ? DROP_H : NOTICE_H;
+    return this.body ? this.body.offsetHeight + 1 : 0;
   }
-  /** The request on the card, if a permission or question card is up. */
+  /** How far the flag reaches past the island's right edge. */
+  get flagReach(): number {
+    return this.flagOn ? this.flagW : 0;
+  }
+  /** The request on the ribbon, if a permission or question is up. */
   get requestOnCard(): string | null {
-    return this.shownNotice ? this.requestShown : null;
+    return this.now ? this.requestShown : null;
   }
 
-  // ── A permission or a question (docs/mockups/notch-prototype.html) ─────────
+  // ── A permission or a question ─────────────────────────────────────────────
 
   /**
-   * The waiting permission or question as a card that stays until it is
-   * answered or folded with Later; null takes it down. `force` brings a folded
-   * one back (a click on Miku under the capsule, the Go to alert shortcut).
-   * Nothing is ever answered without a click on its buttons.
+   * The waiting permission or question, which stays until it is answered or
+   * closed with Later; null takes it down. `force` brings a closed one back (a
+   * click on the flag, the Go to alert shortcut). Nothing is ever answered
+   * without a click on its buttons.
    */
   request(req: ApprovalInfo | null, force: boolean) {
     if (!req) {
       this.requestFolded = null;
       if (this.requestShown != null) {
         this.requestShown = null;
-        if (this.shownNotice) this.close();
+        if (this.now?.must) this.next();
       }
+      this.sync();
       return;
     }
     if (force) this.requestFolded = null;
-    if (this.requestFolded === req.requestId) return;
+    // The open island is folded first (island.ts showRequest).
+    if (this.requestFolded === req.requestId || State.mode === "expanded") return;
     if (this.quiz.id !== req.requestId) this.quiz = { id: req.requestId, index: 0, answers: {}, picked: new Set() };
-    if (this.requestShown !== req.requestId || !this.shownNotice) this.requestAt = performance.now();
-    this.requestShown = req.requestId;
+    if (this.requestShown !== req.requestId || !this.now?.must) this.requestAt = performance.now();
     this.renderRequest(req);
   }
 
   private renderRequest(req: ApprovalInfo) {
     const task = State.tasks.find((x) => x.id === req.pillId) ?? null;
+    const name = task?.name ?? t("Agent");
+    // A click counts only for the request these buttons were drawn for, and
+    // only once it has been on screen for a moment.
     const guard = (act: () => void) => () => {
+      if (State.pendingApproval?.requestId !== req.requestId) return;
       if (performance.now() - this.requestAt >= CLICK_GUARD_MS) act();
     };
-    const btn = (label: string, kind: "p" | "s", act: () => void, tip?: string) =>
+    const btn = (label: string, kind: string, act: () => void, tip?: string) =>
       h("button", { class: `nt-btn ${kind}`, text: label, onclick: guard(act), ...(tip ? { title: tip } : {}) });
-    const later = h("button", { class: "nt-link", text: t("Later"), title: t("Later — keep it waiting"), onclick: () => {
+    const later = btn(t("Later"), "l end", () => {
       this.requestFolded = req.requestId;
       this.requestShown = null;
-      this.close();
-    } });
-    const agent = (label: string) => h("div", { class: "nt-who" },
-      task ? h("span", { class: "app-ic dot", style: `--c:${task.color}` }) : null,
-      h("span", { class: "nt-name", text: task?.name ?? t("Agent") }),
-      h("span", { class: "nt-dim", text: label }));
+      this.next();
+    }, t("Later — keep it waiting"));
     const queued = State.approvalQueue.length;
-    const head = (icon: string, title: string, color: string) => h("div", { class: "nt-src", style: `color:${color}` },
-      h("span", { text: `${icon} ${title}` }),
-      h("span", { class: "nt-time", text: queued > 0 ? tn("one more waiting", "{count} more waiting", queued) : "" }));
+    const more = queued > 0 ? [h("div", { class: "nt-queued", text: tn("one more waiting", "{count} more waiting", queued) })] : [];
 
     const questions = req.questions;
     if (!questions) {
-      this.open(ASK_COLOR, "approval", [
-        head("✋", t("Miku asks for permission"), ASK_COLOR),
-        agent(t("needs permission")),
-        // The point of answering here: the command, path or URL itself.
-        h("div", { class: "nt-code", text: req.command || req.tool || "…", title: req.command || req.tool }),
-        h("div", { class: "nt-acts" },
-          btn(t("Allow"), "p", () => this.host.request.decide("allow")),
-          btn(t("Deny"), "s", () => this.host.request.decide("deny")),
-          // As the old card: the tool asks no more from now on; this one still waits for Allow.
-          btn(t("Always"), "s", () => this.host.request.rememberApproval()),
-          later),
-      ], false, true);
+      const command = req.command || req.tool || "…";
+      const cmd = h("div", { class: "nt-code", text: command });
+      const allow = btn(t("Allow"), "p", () => {
+        if (!allow.disabled) this.host.request.decide("allow");
+      }) as HTMLButtonElement;
+      // As before: the tool asks no more from now on; this one still waits for Allow.
+      const always = btn(t("Always"), "s", () => {
+        if (!always.disabled) this.host.request.rememberApproval();
+      }) as HTMLButtonElement;
+      const note = h("div", { class: "nt-note" });
+      const see = btn(t("See all"), "s", () => {
+        this.seen.add(req.requestId);
+        cmd.classList.remove("cut");
+        cmd.classList.add("full");
+        note.hidden = true;
+        allow.disabled = always.disabled = false;
+        this.fit();
+      });
+      note.append(see, h("span", { text: t("The command is cut off. Open all of it before Allow and Always can be pressed.") }));
+      this.present({
+        key: "request", color: "#ffd36b", label: t("Needs permission"), icon: mark("shield", 13),
+        title: name, msg: t("Wants to run {tool}", { tool: req.tool }), pose: "approval", must: true,
+        rest: [
+          cmd,
+          note,
+          // The relay keeps 2000 characters of a field and marks the cut.
+          ...(command.endsWith("…") ? [h("div", { class: "nt-note", text: t("The end of this command did not reach Miku. Check the terminal before allowing.") })] : []),
+          h("div", { class: "nt-acts" }, allow, btn(t("Deny"), "s", () => this.host.request.decide("deny")), always, later),
+          ...more,
+        ],
+      });
+      this.requestShown = req.requestId;
+      // Locked unless it is laid out and fits, or was opened.
+      const over = !(cmd.clientHeight > 0) || cmd.scrollHeight > cmd.clientHeight + 1;
+      const locked = over && !this.seen.has(req.requestId);
+      note.hidden = !locked;
+      allow.disabled = always.disabled = locked;
+      if (over) cmd.classList.add(locked ? "cut" : "full");
+      this.fit();
       return;
     }
 
@@ -279,129 +303,126 @@ export class Notices {
     if (q.multiSelect) {
       const done = btn(t("Done"), "p", () => {
         if (quiz.picked.size > 0) next([...quiz.picked]);
-      });
-      if (quiz.picked.size === 0) done.disabled = true;
+      }) as HTMLButtonElement;
+      done.disabled = quiz.picked.size === 0;
       options.push(done);
     }
-    const asking = questions.length > 1
-      ? t("is asking ({index} of {total})", { index: quiz.index + 1, total: questions.length })
-      : t("is asking");
-    this.open("#39c5bb", "question", [
-      head("💬", t("Miku has a question"), "#39c5bb"),
-      agent(asking),
-      h("div", { class: "nt-msg nt-q", text: q.question, title: q.question }),
-      h("div", { class: "nt-opts" }, ...options),
-      h("div", { class: "nt-acts" },
-        h("button", { class: "nt-link", text: t("Answer in terminal"), onclick: guard(() => this.host.request.answerInTerminal()) }),
-        later),
-    ], false, true, true);
+    this.present({
+      key: "request", color: "#7cc7ff", label: t("Asking"), icon: mark("ask", 13), title: name,
+      msg: questions.length > 1
+        ? t("Question {index} of {total}", { index: quiz.index + 1, total: questions.length })
+        : t("Needs your answer"),
+      pose: "question", must: true,
+      rest: [
+        h("div", { class: "nt-q", text: q.question }),
+        h("div", { class: "nt-acts" }, ...options),
+        h("div", { class: "nt-acts" }, btn(t("Answer in terminal"), "l", () => this.host.request.answerInTerminal()), later),
+        ...more,
+      ],
+    });
+    this.requestShown = req.requestId;
   }
 
   /** An agent asks a question with nothing to pick from: it is answered in the terminal. */
   askedInTerminal(task: { name: string; color: string; steps: readonly string[] } | null) {
-    const ok = h("button", { class: "nt-btn s", text: t("OK") });
-    ok.addEventListener("click", () => this.close());
-    const open = h("button", { class: "nt-btn p", text: t("Open the terminal") });
-    open.addEventListener("click", () => {
-      this.host.request.openTerminal();
-      this.close();
+    this.arrive({
+      key: "asked", color: "#7cc7ff", label: t("Asking"), icon: mark("ask", 13),
+      title: task?.name ?? t("Agent"),
+      msg: (task && lastTextStep(task.steps)) ?? t("Claude needs an answer."),
+      pose: "question",
+      act: this.act(t("Open the terminal"), () => this.host.request.openTerminal()),
     });
-    this.open("#39c5bb", "question", [
-      h("div", { class: "nt-src", style: "color:#39c5bb" }, h("span", { text: `💬 ${t("Miku has a question")}` })),
-      h("div", { class: "nt-who" },
-        task ? h("span", { class: "app-ic dot", style: `--c:${task.color}` }) : null,
-        h("span", { class: "nt-name", text: task?.name ?? t("Agent") }),
-        h("span", { class: "nt-dim", text: t("is asking a question") })),
-      h("div", { class: "nt-msg", text: (task && lastTextStep(task.steps)) ?? t("Claude needs an answer.") }),
-      h("div", { class: "nt-acts" }, open, ok, h("span", { class: "nt-dim", text: t("Answer it in your terminal.") })),
-    ]);
   }
 
   // ── Arrivals ───────────────────────────────────────────────────────────────
 
-  /** A WhatsApp message arrived: its card, with a reply field. */
+  /** A WhatsApp message arrived: its news, with a reply one click away. */
   whatsapp() {
     const conv = this.latestUnread();
     if (!conv) return;
     const last = conv.messages[conv.messages.length - 1];
-    const input = h("input", { class: "nt-input", placeholder: t("Reply") + "…" }) as HTMLInputElement;
-    const send = h("button", { class: "nt-btn p", text: t("Send") });
-    const later = h("button", { class: "nt-btn s", text: t("Later") });
-    const doSend = async () => {
-      const text = input.value.trim();
-      if (!text) return;
-      send.setAttribute("disabled", "");
-      // Sent only on this click (CLAUDE.md: never send without an explicit click).
-      const ok = await Bridge.whatsappSend(conv.id, text);
-      send.removeAttribute("disabled");
-      if (ok) this.close();
+    const text = last ? preview(last, conv.isGroup) : "";
+    // Kept on the Notif page: the ribbon goes away in a few seconds.
+    void NoticeHistory.add({ kind: "chat", app: "whatsapp", color: "#25d366", label: "WhatsApp", who: conv.name, text });
+
+    const input = h("input", { class: "nt-input", placeholder: t("Write a reply…"), "aria-label": t("Reply") }) as HTMLInputElement;
+    const send = h("button", { class: "nt-btn p", text: t("Send") }) as HTMLButtonElement;
+    send.disabled = true;
+    const reply = h("button", { class: "nt-btn p", text: t("Reply") });
+    const form = h("div", { class: "nt-form" }, input, send);
+    form.hidden = true;
+    const item: News = {
+      key: `wa:${conv.id}`, color: "#25d366", label: "WhatsApp", icon: appIcon("whatsapp", "#25d366"),
+      title: conv.name, msg: text, pose: "happy", anim: "ping", act: reply, rest: [form],
     };
-    send.addEventListener("click", () => void doSend());
-    input.addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter") void doSend();
-    });
-    // The field needs the keyboard: the island takes focus only while it is used.
-    input.addEventListener("mousedown", () => {
+    const doSend = async () => {
+      const body = input.value.trim();
+      if (!body || send.disabled) return;
+      send.disabled = true;
+      // Sent only on this click or Enter (CLAUDE.md: never send without an explicit action).
+      const ok = await Bridge.whatsappSend(conv.id, body);
+      send.disabled = false;
+      if (!ok) return;
+      input.value = "";
+      if (this.now === item) this.next();
+    };
+    const openForm = () => {
+      form.hidden = false;
+      reply.hidden = true;
+      this.fit();
+      // The field needs the keyboard: the island takes focus only while it is used.
       void Bridge.focusWindow(true);
       window.setTimeout(() => input.focus(), 60);
+    };
+    reply.addEventListener("click", openForm);
+    item.open = openForm;
+    send.addEventListener("click", () => void doSend());
+    input.addEventListener("input", () => {
+      send.disabled = !input.value.trim();
+      this.resyncFold();
     });
-    input.addEventListener("focus", () => void Bridge.focusWindow(true));
-    input.addEventListener("blur", () => void Bridge.focusWindow(false));
-    later.addEventListener("click", () => this.close());
-    // The card folds away in a few seconds: the Notif page keeps what it said.
-    void NoticeHistory.add({
-      kind: "chat", app: "whatsapp", color: "#25d366",
-      label: "WhatsApp", who: conv.name, text: last ? preview(last, conv.isGroup) : "",
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.isComposing) return;
+      if (e.key === "Enter") void doSend();
+      if (e.key === "Escape") this.dismiss();
     });
-    this.open("#25d366", "approval", [
-      source("whatsapp", "#25d366", "WhatsApp"),
-      who("whatsapp", "#25d366", conv.name),
-      h("div", { class: "nt-msg", text: last ? preview(last, conv.isGroup) : "" }),
-      h("div", { class: "nt-acts" }, input, send, later),
-    ], true);
+    input.addEventListener("mousedown", () => void Bridge.focusWindow(true));
+    input.addEventListener("focus", () => {
+      this.typing = true;
+      void Bridge.focusWindow(true);
+      this.resyncFold();
+    });
+    input.addEventListener("blur", () => {
+      this.typing = false;
+      void Bridge.focusWindow(false);
+      this.resyncFold();
+    });
+    this.drafts.set(item, input);
+    this.arrive(item);
   }
 
   /**
-   * The morning's one card (island/briefing.ts decides when): the day's
-   * events and the chats waiting, one line under the hour's word. Nothing to
-   * say means no card, and false here — the controller tries a few more
-   * times, the island may still be loading its numbers.
+   * The morning's news (island/briefing.ts decides when): the day's events and
+   * the chats waiting, one line under the hour's word. Nothing to say means
+   * nothing shown, and false here — the controller tries a few more times, the
+   * island may still be loading its numbers.
    */
   briefing(): boolean {
-    if (State.mode === "expanded" || this.shownNotice) return false;
+    if (State.mode === "expanded" || this.now) return false;
     const b = composeBriefing();
     if (!b) return false;
     const hello = daypart() === "morning" ? t("Good morning") : daypart() === "afternoon" ? t("Good afternoon") : t("Good evening");
-    const line = briefingLine(b);
-    const later = h("button", { class: "nt-btn s", text: t("OK") });
-    later.addEventListener("click", () => this.close());
-    // A button for each thing the line actually said: the calendar for the
-    // events, Gmail for the mail — the primary one is whatever came first.
+    // A button for each thing the line actually said; the first is the main one.
     const acts: HTMLElement[] = [];
-    if (b.events > 0) {
-      const calendar = h("button", { class: "nt-btn p", text: t("Calendar") });
-      calendar.addEventListener("click", () => {
-        this.close();
-        this.host.openCalendar();
-      });
-      acts.push(calendar);
-    }
-    if (b.mail > 0) {
-      const gmail = h("button", { class: acts.length ? "nt-btn s" : "nt-btn p", text: t("Open Gmail") });
-      gmail.addEventListener("click", () => {
-        this.close();
-        void Bridge.openUrl("https://mail.google.com/");
-      });
-      acts.push(gmail);
-    }
-    acts.push(later);
-    return this.open("#39c5bb", "happy", [
-      h("div", { class: "nt-src", style: "color:#39c5bb" },
-        appIcon("miku", "#39c5bb"), h("span", { text: hello })),
-      h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: line })),
-      h("div", { class: "nt-acts" }, ...acts),
-    ]);
+    if (b.events > 0) acts.push(this.act(t("Calendar"), () => this.host.openCalendar()));
+    if (b.mail > 0) acts.push(this.act(t("Open Gmail"), () => void Bridge.openUrl("https://mail.google.com/"), acts.length ? "s" : "p"));
+    return this.arrive({
+      key: "briefing", color: "var(--miku-bright, #5fe0d6)", label: t("Morning briefing"), icon: appIcon("miku", "#39c5bb"),
+      title: hello, msg: briefingLine(b), pose: "wave",
+      act: acts[0],
+      ...(acts[1] ? { rest: [h("div", { class: "nt-acts" }, acts[1])] } : {}),
+    });
   }
 
   /**
@@ -410,26 +431,16 @@ export class Notices {
    * plain notice's slot for its sound, and to the Notif page like the rest.
    */
   soon(ev: SoonEvent): boolean {
-    const color = "#39c5bb";
+    if (State.mode === "expanded") return false;
+    const color = "#7cc7ff";
     const starts = ev.minutes > 0 ? t("Starts in {minutes} min.", { minutes: ev.minutes }) : t("It starts now.");
     Sound.notify("notice", "app-notice");
     void NoticeHistory.add({ kind: "pc", app: "calendar", color, label: t("Calendar"), who: ev.title, text: starts });
-    const later = h("button", { class: "nt-btn s", text: t("Later") });
-    later.addEventListener("click", () => this.close());
-    // The description's Meet, Zoom or Teams address: the whole point of the card.
-    const join = ev.joinUrl ? h("button", { class: "nt-btn p", text: t("Join") }) : null;
-    join?.addEventListener("click", () => {
-      void Bridge.openUrl(ev.joinUrl!);
-      this.close();
+    return this.arrive({
+      key: `soon:${ev.title}`, color, label: t("Calendar"), icon: mark("calendar", 13),
+      title: ev.title, msg: `${ev.time} · ${starts}`, pose: "wave",
+      ...(ev.joinUrl ? { act: this.act(t("Join"), () => void Bridge.openUrl(ev.joinUrl!)) } : {}),
     });
-    return this.open(color, "happy", [
-      h("div", { class: "nt-src", style: `color:${color}` },
-        appIcon("calendar", color), h("span", { text: t("Calendar") }),
-        h("span", { class: "nt-time", text: ev.time })),
-      h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: ev.title })),
-      h("div", { class: "nt-msg nt-dim", text: starts }),
-      h("div", { class: "nt-acts" }, ...(join ? [join] : []), later),
-    ]);
   }
 
   /**
@@ -444,55 +455,37 @@ export class Notices {
     const from = n.mail?.from || t("Gmail");
     const subject = n.mail?.subject || "";
     void NoticeHistory.add({ kind: "pc", app: "gmail", color, label: t("Gmail"), who: from, text: subject });
-    const later = h("button", { class: "nt-btn s", text: t("Later") });
-    later.addEventListener("click", () => this.close());
-    const open = h("button", { class: "nt-btn p", text: t("Open Gmail") });
-    open.addEventListener("click", () => {
-      void Bridge.openUrl("https://mail.google.com/");
-      this.close();
+    return this.arrive({
+      key: "gmail", color: "#ff8a80", label: t("Gmail"), icon: appIcon("gmail", color), title: from,
+      msg: n.count > 1 ? `${subject} · ${tn("one new email", "{count} new emails", n.count)}` : subject,
+      pose: "happy", anim: "ping",
+      act: this.act(t("Open Gmail"), () => void Bridge.openUrl("https://mail.google.com/")),
     });
-    return this.open(color, "happy", [
-      h("div", { class: "nt-src", style: `color:${color}` },
-        appIcon("gmail", color), h("span", { text: t("Gmail") }),
-        h("span", { class: "nt-time", text: t("just now") })),
-      h("div", { class: "nt-who" },
-        h("span", { class: "nt-av", style: `--c:${color}`, text: from.slice(0, 1).toUpperCase() }),
-        h("span", { class: "nt-name", text: from })),
-      h("div", { class: "nt-msg", text: subject }),
-      ...(n.count > 1 ? [h("div", { class: "nt-msg nt-dim", text: tn("one new email", "{count} new emails", n.count) })] : []),
-      h("div", { class: "nt-acts" }, open, later),
-    ]);
   }
 
   /**
-   * Any other app's toast (dev/pc-notif-mockup.html): only a notice — Miku
-   * drops out of the capsule with it and goes back up on her own, or a click
-   * or right-click puts it away at once. No buttons, nothing to open; the
-   * Notif page keeps what it said.
+   * Any other app's toast: only news — Miku drops in with it and it goes away
+   * on its own, or at a click. No buttons, nothing to open; the Notif page
+   * keeps what it said.
    */
   private pcToast(n: { name: string; title: string; body: string }) {
-    const color = "var(--miku, #39c5bb)";
-    const who = n.title || n.name;
+    const color = "var(--miku-bright, #5fe0d6)";
     Sound.notify("notice", "app-notice");
-    void NoticeHistory.add({ kind: "pc", app: "pc", color, label: n.name, who, text: n.body });
-    this.open(color, "happy", [
-      source("pc", color, n.name),
-      h("div", { class: "nt-who" },
-        h("span", { class: "nt-av", style: `--c:${color}`, text: who.slice(0, 1).toUpperCase() }),
-        h("span", { class: "nt-name", text: who })),
-      h("div", { class: "nt-msg", text: n.title ? n.body : "" }),
-    ], false, false, false, true);
+    void NoticeHistory.add({ kind: "pc", app: "pc", color, label: n.name, who: n.title || n.name, text: n.body });
+    this.arrive({
+      key: `toast:${n.name}`, color, label: n.name, icon: mark("bang", 13),
+      title: n.title || n.name, msg: n.title ? n.body : "", pose: "happy", anim: "drop", plain: true,
+    });
   }
 
-  /** A toast Windows showed: LINE / Discord as chats (a card that opens the app), any other app as a plain notice. */
+  /** A toast Windows showed: LINE / Discord as chats that open the app, any other app as a plain notice. */
   async pcNotification(n: { app: string; name?: string; title: string; body: string; target?: string | null }) {
     if (n.app !== "line" && n.app !== "discord") return this.pcToast({ name: n.name || "Windows", title: n.title, body: n.body });
     const app = n.app === "discord" ? "discord" : "line";
     const color = app === "discord" ? "#5865f2" : "#06c755";
     const label = app === "discord" ? "Discord" : "LINE";
-    this.pcUnread[app].push(n.title);
-    this.pcTarget[app] = n.target ?? null;
     Sound.notify(app, `app-${app}`);
+    void NoticeHistory.add({ kind: "chat", app, color, label, who: n.title, text: n.body, target: n.target ?? undefined });
     // Japanese or Korean: the line in letters to read (Settings → Romaji under notices).
     let rom = "";
     if (State.settings.noticeRomanize !== false && scriptOf(n.body) !== "latin") {
@@ -501,285 +494,284 @@ export class Notices {
       rom = romanizeMixed(n.body, lang, State.settings.lyricsRomajiLangs);
       if (rom === n.body) rom = "";
     }
-    const openApp = h("button", { class: "nt-btn p", text: app === "discord" ? t("Open Discord") : t("Open LINE") });
-    openApp.addEventListener("click", () => {
-      this.pcUnread[app] = [];
-      const target = this.pcTarget[app];
-      this.pcTarget[app] = null;
-      this.close();
-      // Where the app itself said the toast leads — a chat of its own, when
-      // it says one — or the toast itself pressed, which opens the chat it
-      // was shown for, or the app as a whole.
-      void Bridge.openChatApp(app, target, n.title);
+    // Where the app itself said the toast leads — a chat of its own, when it
+    // says one — or the toast itself pressed.
+    const go = () => void Bridge.openChatApp(app, n.target ?? null, n.title);
+    const act = this.act(app === "discord" ? t("Open Discord") : t("Open LINE"), go);
+    this.arrive({
+      key: app, color: app === "discord" ? "#949cf7" : color, label, icon: appIcon(app, color),
+      title: n.title, msg: n.body, pose: "happy", anim: "ping", act,
+      open: () => {
+        go();
+        this.next();
+      },
+      ...(rom ? { rest: [h("div", { class: "nt-rom", text: rom })] } : {}),
     });
-    const seen = h("button", { class: "nt-btn s", text: t("Mark as read") });
-    seen.addEventListener("click", () => {
-      this.pcUnread[app] = [];
-      this.pcTarget[app] = null;
-      NoticeHistory.markAppRead(app);
-      this.close();
-    });
-    void NoticeHistory.add({
-      kind: "chat", app, color,
-      label, who: n.title, text: n.body, target: n.target ?? undefined,
-    });
-    const shown = this.open(color, "approval", [
-      source(app, color, label),
-      who(app, color, n.title),
-      h("div", { class: "nt-msg", text: n.body }),
-      ...(rom ? [h("div", { class: "nt-rom", text: rom })] : []),
-      h("div", { class: "nt-acts" }, openApp, seen),
-    ], true);
-    this.noticeChatApp = shown ? app : null;
   }
 
-  /**
-   * Discord or LINE itself came to the front (pc_notifications.rs): its
-   * messages were read in the app, and Windows sends no receipt back — so
-   * the step into the app is the signal, and the unread sign folds away
-   * without a click. The chat's own card folds too: its buttons say open
-   * the app or mark as read, and both are moot in front of the app itself.
-   */
+  /** Discord or LINE itself came to the front (pc_notifications.rs): its
+   *  messages were read in the app, so its news goes and counts as read. */
   pcRead(app: string) {
     const key = app === "discord" ? "discord" : "line";
-    if (!this.pcUnread[key].length && this.noticeChatApp !== key) return;
-    this.pcUnread[key] = [];
-    this.pcTarget[key] = null;
     NoticeHistory.markAppRead(key);
-    if (this.noticeChatApp === key) this.close();
-    else this.sync();
+    this.drop((n) => n.key === key);
   }
 
   /** The Claude app, an editor or a terminal came to the front
    *  (pc_notifications.rs): the agent that finished is seen there. */
   agentSeen() {
-    const f = this.finished;
-    if (!f) return;
+    const id = this.finished;
+    if (!id) return;
     this.finished = null;
-    NoticeHistory.markAppRead(f.id);
-    if (this.shownNotice && this.noticePose === "finished") this.close();
-    else this.sync();
+    NoticeHistory.markAppRead(id);
+    this.drop((n) => n.key === `agent:${id}`);
   }
 
-  /** An agent finished while the island was closed. */
-  private agentFinished(id: string, name: string, step: string) {
-    this.finished = { id, name, step };
-    const view = h("button", { class: "nt-btn p", text: t("Open") });
-    view.addEventListener("click", () => {
-      this.finished = null;
-      NoticeHistory.markAppRead(id);
-      this.close();
-      this.host.openAgents(id);
+  /** An agent's turn ended: finished, or stopped on an error (hooks.ts). */
+  agentDone(id: string, ok: boolean) {
+    const task = State.tasks.find((x) => x.id === id);
+    if (!task) return;
+    const said = lastTextStep(task.steps);
+    const step = ok ? task.finalLine || said || t("Session finished") : said || t("No detail available.");
+    const color = ok ? "#5fd37a" : "#ff7fa6";
+    this.finished = id;
+    void NoticeHistory.add({ kind: "agent", app: id, color, label: task.name, who: ok ? t("finished") : t("Failed"), text: step });
+    this.arrive({
+      key: `agent:${id}`, color, label: ok ? t("Done") : t("Failed"), icon: mark(ok ? "check" : "cross", 13),
+      title: task.name, msg: step, pose: ok ? "happy" : "error",
+      open: () => {
+        this.finished = null;
+        NoticeHistory.markAppRead(id);
+        this.queue = [];
+        this.host.openAgents(id);
+      },
     });
-    const later = h("button", { class: "nt-btn s", text: t("Later") });
-    later.addEventListener("click", () => this.close());
-    void NoticeHistory.add({
-      kind: "agent", app: id, color: "#5fd37a",
-      label: name, who: t("finished"), text: step,
-    });
-    this.open("#39c5bb", "finished", [
-      source(id, "#39c5bb", name),
-      h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: `✓ ${t("finished")}` })),
-      h("div", { class: "nt-msg nt-dim", text: step }),
-      h("div", { class: "nt-acts" }, view, later),
-    ]);
   }
 
-  /**
-   * A hand-off the island started has ended: its own card, with the log, the
-   * folder and the result one click away. A cancelled run is recorded on the
-   * Notif page only — the user pressed Cancel, so nothing needs saying.
-   */
-  handoffDone(session: HandoffSession) {
-    const done = session.status === "finished";
-    const text = outcomeOf(session) || statusLabel(session.status);
-    const where = folderName(session.project);
-    void NoticeHistory.add({
-      kind: "agent", app: "handoff", color: done ? "#5fd37a" : "#e8456c",
-      label: session.agentName, who: statusLabel(session.status), text: `${where} · ${text}`,
+  /** A break worth taking, a milestone worth a nod. */
+  private ritual(r: Ritual) {
+    const rest = r.kind === "break";
+    if (rest) Sound.play("break");
+    this.arrive({
+      key: "ritual", color: "#b9a5ff", label: rest ? t("Break") : t("Milestone"), icon: mark(rest ? "moon" : "check", 13),
+      title: rest ? t("Time for a break") : t("Milestone"),
+      msg: rest
+        ? t("The agents have been at it for {count} minutes.", { count: r.minutes })
+        : r.kind === "words" ? t("{count} words today", { count: r.count }) : t("{count} days in a row", { count: r.count }),
+      pose: rest ? "yawn" : "proud",
     });
-    if (session.status === "cancelled") return;
-    const log = h("button", { class: "nt-btn s", text: t("Open log") });
-    log.addEventListener("click", () => {
-      void Bridge.handoffReveal(session.id, "log");
-      this.close();
-    });
-    const folder = h("button", { class: "nt-btn s", text: t("Open folder") });
-    folder.addEventListener("click", () => {
-      void Bridge.handoffReveal(session.id, "folder");
-      this.close();
-    });
-    const copy = h("button", { class: "nt-btn s", text: t("Copy result") });
-    copy.addEventListener("click", () => void Bridge.handoffCopyResult(session.id));
-    const later = h("button", { class: "nt-btn s", text: t("Later") });
-    later.addEventListener("click", () => this.close());
-    this.open(done ? "#39c5bb" : "#e8457c", done ? "finished" : "error", [
-      h("div", { class: "nt-who" },
-        h("span", { class: "nt-name", text: `${done ? "✓" : "✗"} ${session.agentName}` }),
-        h("span", { text: ` · ${where}` })),
-      h("div", { class: "nt-msg nt-dim", text }),
-      h("div", { class: "nt-acts" }, log, folder, copy, later),
-    ]);
   }
 
   /**
-   * Miku was just updated: what this version brings, as a notice card
-   * (whats-new/controller.ts decides when). False when it cannot show now —
-   * the island is open or another card is up — and the controller tries later.
+   * Miku was just updated: what this version brings (whats-new/controller.ts
+   * decides when). False when it cannot show now — the island is open or other
+   * news is up — and the controller tries later.
    */
   whatsNew(release: WhatsNewRelease, allChanges: () => void): boolean {
-    if (State.mode === "expanded" || this.shownNotice) return false;
+    if (State.mode === "expanded" || this.now) return false;
     const lang = language();
-    const btn = (label: string, kind: "p" | "s", act: () => void) => {
-      const b = h("button", { class: `nt-btn ${kind}`, text: label });
-      b.addEventListener("click", () => {
-        act();
-        this.close();
-      });
-      return b;
-    };
-    const items = release.items.slice(0, 4).map((item) => {
-      const title = localized(item.title, lang);
-      return h("span", { class: "nt-wn", title: localized(item.detail, lang) },
-        svg(WHATS_NEW_ICONS[iconName(item.icon)], 12, { stroke: 2 }), h("span", { text: title }));
+    return this.arrive({
+      key: "whatsnew", color: "var(--miku-bright, #5fe0d6)", label: t("What's new"), icon: appIcon("miku", "#39c5bb"),
+      title: `Miku ${release.version}`,
+      msg: release.items.slice(0, 4).map((item) => localized(item.title, lang)).join(" · "),
+      pose: "proud",
+      act: this.act(t("All changes"), allChanges),
     });
-    this.open("#39c5bb", "happy", [
-      h("div", { class: "nt-src" }, appIcon("miku", "#39c5bb"), h("span", { text: t("What's new") }),
-        h("span", { class: "nt-time", text: release.version })),
-      h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: t("You're on Miku {version}", { version: release.version }) })),
-      h("div", { class: "nt-wns" }, ...items),
-      h("div", { class: "nt-acts" }, btn(t("OK"), "p", () => {}), btn(t("All changes"), "s", allChanges)),
-    ]);
-    return this.shownNotice;
   }
 
   /**
    * The first-run hello: who Miku is, and the one setup worth doing
    * (whats-new/controller.ts decides when, once per install). False when it
-   * cannot show now — the island is open or another card is up.
+   * cannot show now — the island is open or other news is up.
    */
   welcome(onSetup: () => void): boolean {
-    if (State.mode === "expanded" || this.shownNotice) return false;
-    const setup = h("button", { class: "nt-btn p", text: t("Set up the hooks") });
-    setup.addEventListener("click", () => {
-      onSetup();
-      this.close();
+    if (State.mode === "expanded" || this.now) return false;
+    return this.arrive({
+      key: "welcome", color: "var(--miku-bright, #5fe0d6)", label: t("Welcome"), icon: appIcon("miku", "#39c5bb"),
+      title: t("I'm Miku. I live at the top of your screen."),
+      msg: t("Connect the agents you use, and their permission requests come here to be approved."),
+      pose: "wave", full: true,
+      rest: [h("div", { class: "nt-acts" }, this.act(t("Set up the hooks"), onSetup))],
     });
-    const later = h("button", { class: "nt-btn s", text: t("Later") });
-    later.addEventListener("click", () => this.close());
-    this.open("#39c5bb", "happy", [
-      source("miku", "#39c5bb", t("Welcome")),
-      h("div", { class: "nt-who" }, h("span", { class: "nt-name", text: t("I'm Miku. I live at the top of your screen.") })),
-      h("div", { class: "nt-msg nt-dim", text: t("Connect the agents you use, and their permission requests come here to be approved.") }),
-      h("div", { class: "nt-acts" }, setup, later),
-    ]);
-    return this.shownNotice;
   }
 
-  /** A new Miku is out (or the hang was clicked): her card, live while it is up. */
+  /** A new Miku is out: its news, live while it is up. */
   update(): boolean {
     if (State.mode === "expanded" || !Updates.status.latest) return false;
-    this.open(UPDATE_COLOR, "surprised", []);
-    this.updateShown = true;
-    this.updateKey = "";
-    this.refreshUpdate();
-    return true;
+    return this.arrive(this.updateNews());
   }
 
-  /** Rebuilds the update card when its phase changes, moves the bar in between. */
+  private updateNews(): News {
+    const s = Updates.status;
+    const r = s.latest;
+    const phase = s.phase;
+    const busy = phase.kind === "downloading" || phase.kind === "verifying" || phase.kind === "installing";
+    this.updateKey = `${phase.kind}~${r?.version}~${s.canInstall}`;
+    this.updateFill = null;
+    const base: News = {
+      key: "update", color: "var(--miku-bright, #5fe0d6)", label: t("Updates"), icon: mark("down", 13),
+      title: `Miku ${r?.version ?? ""}`, msg: "",
+      pose: phase.kind === "error" ? "error" : busy ? "working" : "proud",
+    };
+    if (phase.kind === "error") {
+      return {
+        ...base, title: t("The update didn't go through"), msg: phase.message,
+        act: this.act(t("Get it on GitHub"), () => Updates.openPage()),
+        dismiss: () => Updates.dismiss(),
+      };
+    }
+    if (!busy) {
+      return {
+        ...base,
+        // The portable exe and Linux update the way they were installed: the release page.
+        msg: r?.headline?.trim() || t("You have {version}", { version: s.current }),
+        // Update now keeps the news up: the download shows in it.
+        act: s.canInstall
+          ? h("button", { class: "nt-btn p", text: t("Update now"), onclick: () => void Updates.install() })
+          : this.act(t("Get it on GitHub"), () => Updates.openPage()),
+        dismiss: () => Updates.later(),
+      };
+    }
+    // Downloading, checking, installing: the bar, and nothing to press.
+    this.updateFill = h("i");
+    const line = phase.kind === "verifying" ? t("Checking the download…")
+      : phase.kind === "installing" ? t("Installing… Miku closes and comes back by itself.")
+      : t("Downloading from GitHub… {percent} %", { percent: percent(phase.fraction) });
+    return { ...base, msg: line, rest: [h("div", { class: `nt-bar${phase.kind === "downloading" ? "" : " indet"}` }, this.updateFill)] };
+  }
+
+  /** Rebuilds the update news when its phase changes, moves the bar in between. */
   private refreshUpdate() {
     const s = Updates.status;
-    const r = s.latest;
     const phase = s.phase;
     // Up to date after all (installed elsewhere, dismissed): nothing left to say.
-    if (!r && phase.kind !== "error") return this.close();
-    const key = `${phase.kind}~${r?.version}~${s.canInstall}`;
-    if (key !== this.updateKey) {
-      this.updateKey = key;
-      this.noticePose = phase.kind === "error" ? "error" : phase.kind === "idle" ? "surprised" : "working";
-      this.noticeBody.replaceChildren(...this.updateBody());
+    if (!s.latest && phase.kind !== "error") return this.next();
+    if (`${phase.kind}~${s.latest?.version}~${s.canInstall}` !== this.updateKey) {
+      this.present(this.updateNews());
+      this.resyncFold();
     }
-    if (phase.kind === "downloading" && this.updateFill && this.updateLine) {
+    if (phase.kind === "downloading" && this.updateFill && this.msgEl) {
       const p = percent(phase.fraction);
       this.updateFill.style.width = `${p}%`;
-      this.updateLine.textContent = t("Downloading from GitHub… {percent} %", { percent: p });
+      this.msgEl.textContent = t("Downloading from GitHub… {percent} %", { percent: p });
     }
   }
 
-  private updateBody(): HTMLElement[] {
-    const s = Updates.status;
-    const r = s.latest;
-    const phase = s.phase;
-    // A button that also folds the card (Updates' own collapse only reaches the island).
-    const btn = (label: string, kind: "p" | "s", act: () => void) => {
-      const b = h("button", { class: `nt-btn ${kind}`, text: label });
-      b.addEventListener("click", () => {
-        act();
-        if (kind === "s" || phase.kind === "error" || !s.canInstall) this.close();
-      });
-      return b;
-    };
-    const head = h("div", { class: "nt-src" }, appIcon("miku", UPDATE_COLOR), h("span", { text: t("Updates") }),
-      h("span", { class: "nt-time", text: r ? `${s.current} → ${r.version}` : s.current }));
-    const name = (text: string) => h("div", { class: "nt-who" }, h("span", { class: "nt-name", text }));
-    this.updateFill = null;
-    this.updateLine = null;
+  // ── The ribbon ─────────────────────────────────────────────────────────────
 
-    if (phase.kind === "error") {
-      return [head, name(t("The update didn't go through")), h("div", { class: "nt-msg nt-dim", text: phase.message }),
-        h("div", { class: "nt-acts" },
-          btn(t("Get it on GitHub"), "p", () => Updates.openPage()),
-          btn(t("OK"), "s", () => Updates.dismiss()))];
-    }
-    const title = name(t("Miku {version} is out", { version: r?.version ?? "" }));
-    if (phase.kind === "idle") {
-      // The corner already says old → new: the headline alone, or what she has.
-      const line = r?.headline?.trim() || t("You have {version}", { version: s.current });
-      // The portable exe and Linux update the way they were installed: the release page.
-      const acts = s.canInstall
-        ? [btn(t("Update now"), "p", () => Updates.install()),
-          btn(t("What's new"), "s", () => Updates.openPage()),
-          btn(t("Later"), "s", () => Updates.later())]
-        : [btn(t("Get it on GitHub"), "p", () => Updates.openPage()),
-          btn(t("Later"), "s", () => Updates.later())];
-      return [head, title, h("div", { class: "nt-msg", text: line }), h("div", { class: "nt-acts" }, ...acts)];
-    }
-    // Downloading, checking, installing: the bar, and no buttons (nothing to stop mid-way).
-    this.updateFill = h("i");
-    this.updateLine = h("div", { class: "nt-msg nt-dim" });
-    const bar = h("div", { class: `nt-bar${phase.kind === "downloading" ? "" : " indet"}` }, this.updateFill);
-    if (phase.kind === "verifying") this.updateLine.textContent = t("Checking the download…");
-    if (phase.kind === "installing") this.updateLine.textContent = t("Installing… Miku closes and comes back by itself.");
-    return [head, title, bar, this.updateLine];
+  private typing = false;
+  private readonly drafts = new WeakMap<News, HTMLInputElement>();
+
+  /** A button on the news: does its thing, and the news is done. */
+  private act(label: string, run: () => void, kind = "p"): HTMLElement {
+    return h("button", { class: `nt-btn ${kind}`, text: label, onclick: () => {
+      this.next();
+      run();
+    } });
   }
 
-  // ── The card ───────────────────────────────────────────────────────────────
-
-  private open(color: string, pose: ChibiPose, body: HTMLElement[], ping = false, request = false, tall = false, drop = false): boolean {
-    // The open island already shows everything: no card over it.
+  /** News arrives: shown at once, or waiting its turn behind what is up. */
+  private arrive(item: News): boolean {
+    // The open island already shows everything: nothing over it.
     if (State.mode === "expanded") return false;
-    // A permission or question waiting on the card is never covered by news:
-    // that goes to the Notif page and the sign under the capsule.
-    if (!request && this.shownNotice && this.requestShown != null) return false;
-    if (!request) this.requestShown = null;
-    this.noticeEl.classList.toggle("tall", tall);
-    this.noticeEl.classList.toggle("drop", drop);
-    this.noticeDrop = drop;
-    this.updateShown = false;
-    this.noticePose = pose;
-    this.noticePing = ping;
-    this.noticeAt = performance.now();
-    this.noticeEl.style.setProperty("--nt", color);
-    this.noticeBody.replaceChildren(...body);
-    this.noticeEl.classList.add("on");
-    this.shownNotice = true;
-    // Held while the pointer is on the notch (the closed-hover heartbeat, or
-    // the card itself); the fold countdown runs outside it.
+    this.queue = this.queue.filter((n) => n.key !== item.key);
+    const current = this.now;
+    // The same chat or agent again replaces what is up, unless a reply is half
+    // written there.
+    if (current && (current.key !== item.key || this.drafts.get(current)?.value.trim())) {
+      this.queue.push(item);
+      if (this.queue.length > QUEUE_MAX) this.queue.shift();
+      this.drawTools();
+      return true;
+    }
+    this.present(item);
     this.resyncFold();
-    this.sync();
-    this.host.relayout();
-    this.loop();
     return true;
+  }
+
+  /** Whatever is up makes way: the next in line, or the island closes. */
+  private next() {
+    const item = this.queue.shift();
+    if (!item) return this.close();
+    this.present(item);
+    this.resyncFold();
+  }
+
+  /** The ×: gone, without counting as read. */
+  private dismiss() {
+    this.now?.dismiss?.();
+    this.next();
+  }
+
+  private drop(match: (n: News) => boolean) {
+    this.queue = this.queue.filter((n) => !match(n));
+    if (this.now && match(this.now)) this.next();
+    else this.drawTools();
+  }
+
+  private present(item: News) {
+    // A request takes the ribbon from news, which gets its turn (and its ten
+    // seconds) again afterwards.
+    if (item.must && this.now && !this.now.must) this.queue.unshift(this.now);
+    if (!item.must) this.requestShown = null;
+    const opening = this.now == null;
+    this.clearFold();
+    if (this.typing) void Bridge.focusWindow(false);
+    this.typing = false;
+    this.now = item;
+    this.updateShown = item.key === "update";
+    item.from ??= performance.now() + (opening ? 380 : 0);
+
+    this.miku = h("canvas", { class: `nt-miku${item.anim ? " anim" : ""}` }) as HTMLCanvasElement;
+    const clickable = item.open && !item.must && !item.plain;
+    this.titleEl = clickable
+      ? h("button", { class: "nt-name", onclick: () => item.open!() }, h("span", { text: item.title }))
+      : h("div", { class: "nt-name" }, h("span", { text: item.title }));
+    this.msgEl = h("div", { class: "nt-msg", text: item.msg });
+    this.toolsEl = h("div", { class: "nt-tools" });
+    this.head = h("div", { class: "nt-head" },
+      this.miku,
+      h("div", { class: "nt-src" }, item.icon, h("span", { text: item.label })),
+      this.titleEl,
+      this.msgEl,
+      this.toolsEl);
+    if (item.act) {
+      item.act.classList.add("nt-act");
+      this.head.append(item.act);
+    }
+    this.restEl = h("div", { class: "nt-rest" }, ...(item.rest ?? []));
+    this.body = h("div", { class: `nt-body${item.must ? " must" : ""}${item.full ? " read" : ""}` }, this.head, this.restEl);
+    this.body.setAttribute("role", item.must ? "group" : "status");
+    this.noticeEl.style.setProperty("--c", item.color);
+    this.noticeEl.replaceChildren(this.body);
+    this.noticeEl.classList.toggle("still", mikuStill());
+    this.noticeEl.classList.add("on");
+    this.drawTools();
+    this.sync();
+    this.fit();
+    this.loop();
+  }
+
+  private drawTools() {
+    const item = this.now;
+    if (!item || !this.toolsEl) return;
+    const n = this.queue.length;
+    const quiet = item.must || item.plain;
+    this.toolsEl.replaceChildren(
+      ...(n ? [quiet
+        ? h("span", { class: "nt-more", text: `+${n}` })
+        : h("button", { class: "nt-more", text: `+${n}`, title: tn("one more waiting", "{count} more waiting", n), onclick: () => this.next() })] : []),
+      ...(quiet ? [] : [h("button", { class: "nt-x", text: "×", title: t("Close"), "aria-label": t("Close"), onclick: () => this.dismiss() })]),
+    );
+  }
+
+  /** The island takes the size its content has, and the window follows. */
+  private fit() {
+    if (!this.now || !this.body) return;
+    this.noticeEl.style.width = `${Math.max(NOTICE_W, this.island.w)}px`;
+    this.noticeEl.style.height = `${this.noticeH}px`;
+    this.noticeEl.style.setProperty("--floor", `${this.head?.offsetHeight ?? 74}px`);
+    this.host.relayout();
   }
 
   close() {
@@ -787,14 +779,28 @@ export class Notices {
     this.clearHeartbeat();
     this.hoveringCard = false;
     this.insideNotch = false;
-    this.noticeEl.classList.remove("on");
-    this.shownNotice = false;
+    this.typing = false;
+    this.now = null;
+    this.queue = [];
+    this.requestShown = null;
     this.updateShown = false;
-    this.noticeChatApp = null;
+    this.noticeEl.classList.remove("on");
+    this.noticeEl.style.width = `${this.island.w}px`;
+    this.noticeEl.style.height = `${this.island.h}px`;
     void Bridge.focusWindow(false);
     this.sync();
-    // The window shrinks once the card has folded away.
-    window.setTimeout(() => this.host.relayout(), 260);
+    // The window shrinks once the ribbon has closed.
+    window.setTimeout(() => this.host.relayout(), CLOSE_MS);
+  }
+
+  private hover(on: boolean) {
+    this.hoveringCard = on;
+    // Held under the pointer, a long message opens in full.
+    if (this.body && !this.now?.must) {
+      this.body.classList.toggle("read", on || this.now?.full === true);
+      this.fit();
+    }
+    this.resyncFold();
   }
 
   /** The notch's pointer signal. From the cursor poll (open states) it is a
@@ -813,23 +819,22 @@ export class Notices {
     this.resyncFold();
   }
 
-  /** Held while the pointer is on the notch or the card; outside it, a
-   *  countdown folds the card away on its own. */
+  /** Held while the pointer is on it or a reply is being written; otherwise ten
+   *  seconds, counted from the moment it was last held. */
   private resyncFold() {
-    // A permission or question stays until it is answered or folded with Later.
-    if (this.hoveringCard || this.insideNotch || this.requestShown != null) {
+    const item = this.now;
+    if (!item) return;
+    const writing = this.typing || Boolean(this.drafts.get(item)?.value.trim());
+    const s = Updates.status.phase.kind;
+    const installing = item.key === "update" && (s === "downloading" || s === "verifying" || s === "installing");
+    if (item.must || this.hoveringCard || this.insideNotch || writing || installing) {
       this.clearFold();
-    } else if (this.shownNotice) {
-      this.arm(this.noticeDrop ? DROP_MS : NOTICE_MS);
+    } else if (this.foldTimer == null) {
+      this.foldTimer = window.setTimeout(() => {
+        this.foldTimer = null;
+        this.next();
+      }, NOTICE_MS);
     }
-  }
-
-  private arm(ms: number) {
-    this.clearFold();
-    this.foldTimer = window.setTimeout(() => {
-      this.foldTimer = null;
-      this.close();
-    }, ms);
   }
 
   private clearFold() {
@@ -842,220 +847,101 @@ export class Notices {
     this.heartbeatTimer = null;
   }
 
-  // ── What hangs under the capsule ────────────────────────────────────────────
+  // ── The flag ───────────────────────────────────────────────────────────────
 
   private latestUnread(): WaConversation | null {
     return [...WhatsApp.view.conversations].filter((c) => c.unread > 0)
       .sort((a, b) => b.lastActivity - a.lastActivity)[0] ?? null;
   }
 
-  private current(): Hang | null {
-    const req = State.pendingApproval;
+  /** A request still waiting while the ribbon is closed: its yellow flag. */
+  private syncFlag() {
+    const req = State.mode === "expanded" || this.now ? null : State.pendingApproval;
+    const queued = State.approvalQueue.length;
+    const key = req ? `${language()}|${req.requestId}|${queued}` : "";
+    if (key === this.flagKey) return;
+    this.flagKey = key;
+    this.flagEl.classList.toggle("on", req != null);
     if (req) {
+      const word = req.questions ? t("Question") : t("Permission");
       const who = State.tasks.find((x) => x.id === req.pillId)?.name ?? t("Agent");
-      return {
-        pose: "approval", color: "#ffd36b", pulse: true,
-        key: `a|${language()}|${req.pillId}|${who}|${req.command || req.tool || ""}`,
-        html: [h("span", { style: "color:#ffd36b", text: `✋ ${who} ${t("needs permission")}` }),
-          h("small", { text: req.command || req.tool || "" })],
-        open: () => this.host.openApproval(),
-      };
+      this.flagEl.replaceChildren(mark(req.questions ? "ask" : "shield", 12), h("span", { text: queued > 0 ? `${word} +${queued}` : word }));
+      this.flagEl.title = `${who} · ${req.command || req.tool}`;
+      this.flagEl.setAttribute("aria-label", t("{what} from {who}, open it again", { what: word, who }));
+      this.flagW = (this.flagEl.offsetWidth || 70) + 2 * FLAG_GAP;
     }
-    const unread = WhatsApp.view.unread;
-    const line = this.pcUnread.line.length;
-    const discord = this.pcUnread.discord.length;
-    if (unread + line + discord > 0) {
-      const names = [...WhatsApp.view.conversations].filter((c) => c.unread > 0)
-        .sort((a, b) => b.lastActivity - a.lastActivity).map((c) => c.name);
-      const all = [...names, ...this.pcUnread.line, ...this.pcUnread.discord];
-      const badge = (n: number, bg: string, fg = "#06231a") =>
-        n > 0 ? [h("b", { class: "hg-bdg", style: `background:${bg};color:${fg}`, text: String(n) })] : [];
-      return {
-        pose: "approval", color: unread ? "#25d366" : line ? "#06c755" : "#5865f2", pulse: false,
-        key: `m|${language()}|${unread}|${line}|${discord}|${[...new Set(all)].slice(0, 3).join(", ")}`,
-        html: [h("span", {}, `💬 ${t("Messages")}`, ...badge(unread, "#25d366"), ...badge(line, "#06c755"), ...badge(discord, "#5865f2", "#fff")),
-          h("small", { text: [...new Set(all)].slice(0, 3).join(", ") })],
-        open: () => {
-          if (unread > 0) return this.whatsapp();
-          // LINE / Discord: open the app with the most, at the chat its
-          // newest unread toast said it leads (when it said one) — or the
-          // toast itself pressed — and count them as seen.
-          const app = line >= discord ? "line" : "discord";
-          const target = this.pcTarget[app];
-          const title = this.pcUnread[app].at(-1) ?? null;
-          this.pcUnread = { line: [], discord: [] };
-          this.pcTarget = { line: null, discord: null };
-          this.sync();
-          void Bridge.openChatApp(app, target, title);
-        },
-        // The card's ✓: read without opening anything. WhatsApp's receipts
-        // follow Settings' read-receipts switch (Rust marks the model either
-        // way, so the card goes); the toasts' counters are this window's own.
-        dismiss: () => {
-          if (unread > 0) void Bridge.whatsappMarkAllRead();
-          this.pcUnread = { line: [], discord: [] };
-          this.pcTarget = { line: null, discord: null };
-          this.sync();
-        },
-      };
-    }
-    // A download under way, or a new version left for later: Miku with its number.
-    const s = Updates.status;
-    const busy = s.latest != null && s.phase.kind !== "idle" && s.phase.kind !== "error";
-    if (s.latest && (busy || Updates.waiting())) {
-      const label = s.phase.kind === "downloading" ? `⬇ ${percent(s.phase.fraction)} %` : busy ? "⬇" : "✨";
-      return {
-        pose: busy ? "working" : "surprised", color: UPDATE_COLOR, pulse: false,
-        key: `u|${language()}|${label}|${s.latest.version}|${s.latest.headline ?? ""}`,
-        html: [h("span", { style: `color:${UPDATE_COLOR}`, text: `${label} Miku ${s.latest.version}` }),
-          h("small", { text: s.latest.headline ?? t("Update now") })],
-        open: () => this.update(),
-      };
-    }
-    if (this.finished) {
-      const f = this.finished;
-      return {
-        pose: "finished", color: "#5fd37a", pulse: false,
-        key: `f|${language()}|${f.id}|${f.name}|${f.step}`,
-        html: [h("span", { style: "color:#5fd37a", text: `✓ ${f.name} ${t("finished")}` }), h("small", { text: f.step })],
-        open: () => {
-          this.finished = null;
-          this.host.openAgents(f.id);
-        },
-      };
-    }
-    return null;
+    this.host.relayout();
   }
 
-  /** Called on every state change: agents that finished, and what hangs. */
+  /** Called on every state change: what waits for a quiet moment. */
   sync() {
-    // An agent that turned "finished" while the island was closed is news.
-    for (const task of State.tasks) {
-      if (task.isIntegration) continue;
-      const before = this.lastStates.get(task.id);
-      this.lastStates.set(task.id, task.state);
-      if (before && before !== "finished" && task.state === "finished" && State.mode !== "expanded") {
-        this.agentFinished(task.id, task.name, task.steps[task.steps.length - 1] ?? "");
-      }
-    }
+    // Back at work: how its last turn ended is old news.
+    const busy = this.finished && State.tasks.find((x) => x.id === this.finished)?.state;
+    if (busy === "thinking" || busy === "working") this.finished = null;
     // Opening the island is seeing it.
     if (State.mode === "expanded") {
       this.finished = null;
-      if (this.shownNotice) this.close();
+      if (this.now) this.close();
     }
-    if (this.shownNotice && this.updateShown) this.refreshUpdate();
+    if (this.now && this.updateShown) this.refreshUpdate();
+    const ritual = State.ritual;
+    if (ritual && State.mode !== "expanded" && !this.now && !State.pendingApproval && !State.paused) {
+      State.ritual = null;
+      this.ritual(ritual);
+    }
+    this.syncFlag();
+  }
 
-    const hang = State.mode === "expanded" || this.shownNotice ? null : this.current();
-    const was = this.shownHang;
-    let keyChanged = false;
-    if (hang) {
-      this.hangPose = hang.pose;
-      // The same content would rebuild and re-measure the sign for nothing:
-      // both wait for the key to change.
-      keyChanged = hang.key !== this.hangKey;
-      if (keyChanged) {
-        this.hangKey = hang.key;
-        // The mark-read, when the hang offers one: a small ✓ beside the text,
-        // left alone by the sign's own click.
-        const children = [...hang.html];
-        if (hang.dismiss) {
-          const done = h("button", { class: "hg-done", title: t("Mark all as read"), "aria-label": t("Mark all as read"), text: "✓" });
-          done.addEventListener("mousedown", (e) => e.stopPropagation());
-          done.addEventListener("click", (e) => {
-            e.stopPropagation();
-            hang.dismiss?.();
-          });
-          children.push(done);
-        }
-        this.hangSign.replaceChildren(...children);
-        this.hangSign.style.setProperty("--hg", hang.color);
-      }
-      this.hangSign.classList.toggle("pulse", hang.pulse);
-      this.hangEl.classList.add("on");
-      this.shownHang = true;
-      this.loop();
-    } else {
-      this.hangEl.classList.remove("on");
-      this.shownHang = false;
-    }
-    // Shown, hidden, or its sign changed width: the window follows.
-    const width = this.shownHang ? (keyChanged ? this.hangWidth() : this.lastHangWidth) : 0;
-    if (was !== this.shownHang || width !== this.lastHangWidth) {
-      this.lastHangWidth = width;
-      this.host.relayout();
+  /** The island under the ribbon changed size: the ribbon opens from it, and
+   *  the flag sits at its right edge. */
+  place(w: number, h: number) {
+    this.island = { w, h };
+    this.flagEl.style.marginLeft = `${Math.round(w / 2) + FLAG_GAP}px`;
+    if (!this.now) {
+      this.noticeEl.style.width = `${w}px`;
+      this.noticeEl.style.height = `${h}px`;
     }
   }
 
-  /**
-   * The width Miku and her sign need, centred on the capsule: Miku is in the
-   * middle and the sign to her right, so the room is twice the far edge of the
-   * sign from the centre (the window is centred too).
-   */
-  hangWidth(): number {
-    const sign = this.hangSign.offsetWidth || 0;
-    // .hg is 92 wide around the centre, the sign starts 86 px into it.
-    const right = -46 + 86 + sign + 10;
-    return Math.max(HANG_W, Math.ceil(right * 2));
-  }
-
-  /** Where the capsule ends: Miku hangs from there. */
-  place(capsuleH: number) {
-    this.hangEl.style.top = `${Math.max(0, capsuleH - 6)}px`;
-  }
-
-  // ── Miku, every frame while one of them is up ───────────────────────────────
+  // ── Miku, every frame while the ribbon is up ───────────────────────────────
 
   private loop() {
     if (this.raf != null) return;
     const frame = (now: number) => {
       this.raf = null;
-      if (!this.shownHang && !this.shownNotice) return;
+      const item = this.now;
+      if (!item || !this.miku) return;
       const variant = resolveVariantNow(parseVariant(State.settings.mikuVariant));
-      const tm = (now - this.started) / 1000;
-      if (this.shownNotice) {
-        // On the card she stands on the floor with room over her head for the ping's bubble.
-        const since = (now - this.noticeAt) / 1000;
-        this.paint(this.noticeMiku, PING_TOP, (x) => {
-          if (this.noticeDrop) drawDrop(x, since, tm, variant);
-          else if (this.noticePing) drawPing(x, since, tm, variant);
-          else {
-            x.translate(0, PING_TOP);
-            drawChibi(x, this.noticePose, tm, variant, { noShadow: true });
-          }
+      const still = mikuStill();
+      const tm = still ? 0 : (now - this.started) / 1000;
+      const anim = item.anim === "drop" ? drawDrop : item.anim === "ping" ? drawPing : null;
+      if (anim) {
+        const since = still ? 60 : (now - item.from!) / 1000;
+        // A little further out than the bust, so the bubble by her ear and the
+        // card in her hands are both inside.
+        this.paint(this.miku, 0.16, 50, 1, PING_TOP - 22, (x) => {
+          if (since >= 0 || item.anim === "ping") anim(x, Math.max(0, since), tm, variant);
         });
+      } else {
+        this.paint(this.miku, 0.196, 50, 6, 54, (x) => drawChibi(x, item.pose, tm, variant, { noShadow: true }));
       }
-      if (this.shownHang) this.paint(this.hangMiku, 0, (x) => drawChibi(x, this.hangPose, tm, variant, { noShadow: true }));
       this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);
   }
 
-  /** Fit the chibi (plus `top` design units of headroom) into the canvas, feet on its bottom edge. */
-  private paint(c: HTMLCanvasElement, top: number, draw: (x: CanvasRenderingContext2D) => void) {
+  /** Design units with (middle, y0) at (x, y) in the canvas, k px a unit. */
+  private paint(c: HTMLCanvasElement, k: number, x: number, y: number, y0: number, draw: (x: CanvasRenderingContext2D) => void) {
     const w = c.clientWidth;
     const hh = c.clientHeight;
-    const x = ctx2d(c);
-    if (!x || !w || !hh) return;
+    const pen = ctx2d(c);
+    if (!pen || !w || !hh) return;
     const dpr = window.devicePixelRatio || 1;
     if (c.width !== Math.round(w * dpr)) c.width = Math.round(w * dpr);
     if (c.height !== Math.round(hh * dpr)) c.height = Math.round(hh * dpr);
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    x.clearRect(0, 0, c.width, c.height);
-    const k = Math.min(c.width / CHIBI_W, c.height / (CHIBI_H + top));
-    x.setTransform(k, 0, 0, k, (c.width - CHIBI_W * k) / 2, c.height - (CHIBI_H + top) * k);
-    draw(x);
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, c.width, c.height);
+    pen.setTransform(k * dpr, 0, 0, k * dpr, (x - (CHIBI_W / 2) * k) * dpr, (y - y0 * k) * dpr);
+    draw(pen);
   }
-}
-
-/** The card's first line: the app's mark, its name, and when. */
-function source(app: string, color: string, label: string): HTMLElement {
-  return h("div", { class: "nt-src" }, appIcon(app, color), h("span", { text: label }),
-    h("span", { class: "nt-time", text: t("just now") }));
-}
-
-/** Who wrote: their initial, badged with the app's mark, and their name. */
-function who(app: string, color: string, name: string): HTMLElement {
-  return h("div", { class: "nt-who" },
-    h("span", { class: "nt-av", style: `--c:${color}`, text: (name || "?").slice(0, 1).toUpperCase() }, appIcon(app, color)),
-    h("span", { class: "nt-name", text: name }));
 }

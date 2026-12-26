@@ -6,7 +6,7 @@
 
 **Miku doesn't get a notch on a PC — so it lives at the top of your screen instead.**
 
-Approve Claude Code permissions, watch your session work, drop a file, chat with Claude, keep an eye on your services — without leaving what you're doing.
+Approve Claude Code permissions, watch your session work, drop a file, find the words of a song, keep an eye on your services — without leaving what you're doing.
 
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-0078D4?logo=windows)
 ![Tauri 2](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=black)
@@ -42,11 +42,9 @@ You can also [build it yourself](#build-it-yourself).
 
 ## Using it
 
-<img src="screenshots/compact.png" width="292" alt="The compact island, with the integration pills as mini Mikus">
-<img src="screenshots/overview.png" width="640" alt="The overview: the focused integration on the left, the other pills on the right">
-<img src="screenshots/approval.png" width="640" alt="A Claude Code permission request, with Deny and Allow">
-<img src="screenshots/chat.png" width="640" alt="Chatting with Claude from the island">
-<img src="screenshots/drop.png" width="640" alt="Miku turned into a box, waiting for a file">
+<img src="../docs/screenshots/img/hub-menu.webp" width="640" alt="The Miku window: Miku surrounded by a bubble for each page">
+<img src="../docs/screenshots/img/card-approval.webp" width="640" alt="A Claude Code permission request, with Deny, Always and Allow">
+<img src="../docs/screenshots/img/finder-results.webp" width="640" alt="The Change lyrics window, results grouped with their album covers">
 
 | What you do | What happens |
 |---|---|
@@ -56,26 +54,23 @@ You can also [build it yourself](#build-it-yourself).
 | The **✕** at the top right of the open island | Folds it back to the compact island now, without waiting for the auto-close |
 | Click Miku | It gets annoyed. Three times in a row and it goes dizzy |
 | Rest the pointer on Miku for two seconds | Hearts |
-| Right-click Miku | The wardrobe: rest the pointer on an outfit to try it on, click to keep it. **Auto** dresses her for the season (witch hat in October, Santa hat in December…) |
 | Drag Miku out of the island | She moves onto your desktop and hangs out there, in her outfit, watching your cursor. Drop her back on the island to bring her home |
-| On the desktop: click / right-click / double-click Miku | Poke her / the wardrobe / she flies home. Drag her to move her |
-| Drag a file onto the island | Miku turns into a box, swallows it, then offers to answer questions about it |
+| On the desktop: click / double-click Miku | Poke her / she flies home. Drag her to move her |
+| Drag a file onto the island | Miku catches it and puts it on the Shelf |
+| While a song plays | A thin ribbon with the running words; point at it for the lines and the buttons. The magnifier opens **Change lyrics** |
 | Click a file in the session ticker | Its diff opens in the island; ↗ opens the file in VS Code, ‹ or `Esc` goes back |
 | `Esc` | Closes the island |
 | Put a file named like one of Miku's sounds (`finish.wav`, `approval.mp3`, `greet.m4a`…) in the sounds folder | It replaces that sound after **Settings → General → Reload sounds**. **Open sounds folder** shows the folder: `~/.config/miku/sounds` on Linux, `%APPDATA%\Miku\sounds` on Windows |
-| Tray icon | Open, Weekly recap, Wardrobe…, Settings…, Pause, Quit — and **Update Miku to X…** while a new version is out |
-| `Ctrl+Alt+Space` | Opens the chat, from any app |
+| Tray icon | Open, Wardrobe…, Dock, Find lyrics…, Settings…, Pause, Quit — and **Update Miku to X…** while a new version is out |
 | `Ctrl+Alt+A` | Jumps to the waiting permission or question |
 | `Ctrl+Alt+T` | Brings the session's window forward ("Open terminal") |
 | `Ctrl+Alt+→` / `Ctrl+Alt+←` | Next / previous pill |
 | `Ctrl+Alt+S` | Mutes or unmutes Miku |
-| `Ctrl+Alt+G` | Opens the wardrobe |
 | `Ctrl+Alt+D` | Sends Miku to the desktop, or brings her home |
 | `Ctrl+Alt+N` | Opens and closes the island (off until you turn it on) |
 | In the open island: `Ctrl+→` `Ctrl+←`, `Ctrl+1`–`Ctrl+9` | Switch pills |
 | In the open island: `Ctrl+↓` `Ctrl+↑`, `Ctrl+O` | Walk the open GitHub list, open the highlighted row |
 | In the open island: `Ctrl+E` | Opens the latest edit's diff, or closes the diff |
-| In the open island: `Ctrl+Enter`, `Ctrl+K` | Send, start a new chat |
 | In the open island: `Ctrl+,`, `Ctrl+P` | Settings, keep the island open |
 
 ### Keyboard shortcuts
@@ -158,15 +153,15 @@ ElevenLabs with yours.
 the Mac app. Pick your **main tool** — VS Code, Cursor, Codex or Antigravity —
 which is always there and doesn't take a slot, then declare up to four more:
 agents (Gemini CLI, Copilot CLI, Muse Code, OpenCode, Amp, Hermes, ZCode, Claude
-Desktop), the chat providers (Anthropic, Google AI, OpenAI, Ollama, LM Studio),
+Desktop), the AI providers (Anthropic, Google AI, OpenAI, Ollama, LM Studio),
 and the services under **Integrations**. A pill fed by hooks says whether its
 hooks are installed, never asks for a key; a local model server's pill says
-whether the chat is connected to it. A session on a pill you didn't
+whether it is connected to it. A session on a pill you didn't
 declare still shows up, for as long as it runs.
 
 ## Claude Code
 
-<img src="screenshots/settings.png" width="562" alt="The settings window">
+<img src="../docs/screenshots/img/hub-agents.webp" width="640" alt="The Agents page of the Miku window">
 
 Open **Settings… → Claude Code → Install hooks…**. You get the exact diff of what
 will change in `%USERPROFILE%\.claude\settings.json`, the path of the dated backup
@@ -206,23 +201,19 @@ reset times. Both are off by default; turn them on in **Settings… → Plan usa
   `account/rateLimits/read`, as Codex's `/status` does, then stops it (15 s at
   most, never while paused). Codex must be signed in with ChatGPT.
 
-## Weekly recap
+## Lyrics
 
-On Monday from 8 am, the first time Miku starts, an agent starts working or
-you wake the island, a card sums up the past week: time spent, sessions, files
-and lines changed, commands run, permissions and questions, your top agent,
-top project, busiest day and longest session. **Tray → Weekly recap** opens it
-any day.
+While a song plays, the words run along a thin ribbon under the island, or sit
+in a floating card that can be see-through. They come from LRCLIB, and from
+NetEase unless you turn it off. A track with no words shows nothing, and a video
+that is not music gets no lyrics.
 
-**Share image** turns it into a 1080 × 1920 picture with Miku. **Save image**
-writes it to your Pictures folder (Downloads if there is none) as
-`Miku weekly recap YYYY-MM-DD.png`, never over an existing file; **Copy** puts
-it on the clipboard. **Hide project names** leaves the project out of the image.
-
-The history is `recap.json` next to the log, a 12-week rolling window: counts,
-the agent and the project folder's name — never a command, a file path, file
-contents or a prompt. It never leaves your machine. **Settings → General →
-Weekly recap** turns it off or clears it.
+**Change lyrics** (the card's right-click menu, the magnifier on the ribbon, or
+tray → **Find lyrics…**) searches for the song, groups the results into matches,
+other versions and other artists, and tries each one on as you pick it. **Use**
+keeps it for that song; closing the window gives the old words back. Album
+covers are asked of Apple's iTunes Search API only while this window is open,
+and **Settings → Lyrics → Album covers** turns that off.
 
 ## Languages
 
@@ -231,7 +222,7 @@ Español, العربية, Français, বাংলা, Português (Brasil), Ру�
 Indonesia, Deutsch, Türkçe, 한국어, 日本語, ไทย and 繁體中文. **Settings… → General → Language** picks one; **System** (the
 default) follows your system's language when it is one of these, English
 otherwise. The island, the settings window and the tray menu switch at once —
-nothing restarts, and the island keeps its sessions, steps and chat.
+nothing restarts, and the island keeps its sessions and steps.
 
 In Arabic the island's cards read right to left; Miku, the pills and the
 header stay where they are, and commands, code and file paths stay left to
@@ -244,82 +235,24 @@ turned into `src/i18n/strings.json` by `node scripts/gen-strings.mjs`), plus
 the English text; a string missing in a language shows in English. The Rust
 side (tray, errors) embeds the same two files.
 
-## Chat and keys
+## Your AI and keys
 
-**Settings… → Claude** takes your Anthropic API key. Keys live in the **Windows
-Credential Manager**, never on disk and never in the interface — the island can
-only ask whether a key exists. Same for every integration key.
+**Settings… → AI & accounts** takes your Anthropic API key and picks who answers
+the routines that ask Miku. Keys live in the **Windows Credential Manager**,
+never on disk and never in the interface. Same for every integration key.
 
-**No key? Use your subscription.** **Settings… → Chat → Your AI
-subscriptions** has one switch per provider: on, the chat goes through the
-provider's official terminal tool, signed in with your own account — Claude
-Code (Claude plan), Antigravity CLI or Gemini CLI (Google AI plan), Codex CLI
-(ChatGPT plan), Cursor CLI, GitHub Copilot CLI and ZCode (`cli_relay.rs`). Each row
-says whether the tool is installed (on PATH or in the usual install folders),
-links to its install page and gives the command to sign in once. Miku reads
-no credential: the tool answers exactly as it does in a terminal. Each run is
-read-only (plan or ask modes, no shell, no edits), loads none of your hooks,
-MCP servers or extensions where the tool can turn them off, saves no session,
-and searches the web for the chat only; a dropped file is read with no web at
-all. Through npm's `.cmd` shims the prompt goes in on stdin. Flow's clean-up
-and the notes of a call use Claude Code when no Anthropic key is saved;
-« OK Miku » still needs the key: its tools are Miku's own.
+**No key? Use your subscription.** **Your AI subscriptions** has one switch per
+provider: on, Miku goes through the provider's official terminal tool, signed in
+with your own account — Claude Code, Antigravity CLI or Gemini CLI, Codex CLI,
+Cursor CLI, GitHub Copilot CLI and ZCode (`cli_relay.rs`). Miku reads no
+credential. Each run is read-only (plan or ask modes, no shell, no edits), loads
+none of your hooks, MCP servers or extensions where the tool can turn them off,
+and saves no session.
 
-The chat also talks to **Google AI (Gemini)**, **OpenAI** and **OpenRouter**:
-add their keys in **Settings… → Chat providers**, then click the model name
-above the chat box to switch provider and model, as on the Mac. The model list
-is fetched from the provider only once you pick it and it has a key. Switching
-mid-conversation carries the conversation over as plain text, so nothing in one
-provider's format is ever sent to another. These providers get no web search
-and no tools — they answer, they never act on your PC.
-
-**Local models**: **Settings… → Local models** connects **Ollama** or **LM
-Studio** (leave the address empty for the usual one on this PC; Ollama's
-`OLLAMA_HOST` is honoured) or any server that speaks the OpenAI API (vLLM,
-llama.cpp…), with an optional key kept in the credential store. Answers stream
-in as they are written, and the `<think>` blocks of reasoning models stay
-hidden. A text file you dropped goes along inline (24 000 characters at most);
-images and PDFs by name only. Settings tells you whether the address is this
-PC — nothing leaves it then — and warns before a key would travel over plain
+Google AI (Gemini), OpenAI, OpenRouter, and **local models** (Ollama, LM Studio
+or any server that speaks the OpenAI API) work too. Settings tells you whether a
+local address is this PC and warns before a key would travel over plain
 `http://` to another machine.
-
-Answers from every provider are shown as **Markdown**: headings, lists, bold,
-inline code, quotes, and code blocks with a copy button. It is built from text
-nodes, never parsed as HTML, and only `http`/`https` links open. Miku greets
-you by your first name when your account has one (the Windows display name or
-the Linux GECOS full name; a bare login name is not used).
-
-To send the Claude chat through an Anthropic-compatible gateway, set
-`KANON_ANTHROPIC_BASE_URL` (for example `https://gateway.example.com`;
-`/v1/messages` is added). It must be `https://`, or `http://` to this PC only.
-Claude Code's own `ANTHROPIC_BASE_URL` is deliberately ignored: your key only
-goes where you told Miku to send it. The gateway's host is written to the log
-once; the key never is.
-
-No telemetry. The only network requests Miku makes are to the services you
-configure yourself, and — once you agree — to GitHub's releases API, to tell you
-about new versions (see [New versions](#new-versions)).
-
-## GitHub
-
-With a token in **Settings… → Integrations → GitHub** — a classic token with
-the `repo` scope, or a fine-grained one with read access to Pull requests,
-Commit statuses and Actions — the GitHub pill shows:
-
-- **My PRs**: your open pull requests and their CI status.
-- **To review**: the pull requests waiting for your review.
-- **Default branch CI**: the CI of the default branch of your 10 most recently
-  pushed repositories.
-- Your stars and the **last 7 days of contributions** in the card header; click
-  them for the past 23 weeks, and hover or click a day for its count.
-
-Click a row for the list, then an item to open it on github.com. The pill gets
-a badge and a sound when the CI of one of your pull requests turns red or green
-(fast runs between two checks included), when a default branch breaks, or when
-someone requests your review. Pull requests are checked every 5 minutes, every
-minute while a CI is running, and as soon as you open the card on data older
-than a minute; contributions every 30 minutes. Nothing is fetched while the pill
-is off or Miku is paused.
 
 ## Mail (classic Outlook, Windows)
 
@@ -335,12 +268,8 @@ this way. Linux has no Outlook: the pill is Windows only.
 | Click a message | Its sender, subject and the start of its text. **Open in Outlook**, **Reply** (Outlook's own window: nothing is sent from Miku), **Mark as read**, **Important**, **Junk**, and in ⋯ **Always important (VIP)** or **Always ignore this sender** |
 | Miku → Mail → Overview | **Sort new messages automatically** (off by default): only what arrives after you turn it on, each message once. VIPs are flagged, banned words send to Junk, then the first rule that matches acts. A journal of every action, each with **Undo** |
 | Miku → Mail → Rules, Banned words, VIP | "If the sender / domain / subject / text / account contains … then Junk / important / read / move to a folder". Banned words are whole words: "sale" does not catch "Salesforce". A VIP is an address or a whole domain (`@client.com`) |
-| Turn on **Mail** next to the model in the chat | The AI gets your 40 newest messages (text and attachments for the newest and for the ones you name) and may answer with a plan: sort, reply drafts, sends, a mail merge that gives each recipient their page of a PDF, saving attachments. The plan shows as a card: the mails to send, the ones that can't be sent in red, **Send me a test**, and **Run**, which waits 5 seconds (Cancel) before anything happens |
 
-Miku never deletes a message, and never sends one without your click on Run. Your mail
-goes only to the chat's AI you picked (your key or your subscription), and only while the
-chat's Mail switch is on. On some company PCs, Outlook may ask whether to let a program use
-it: that is Outlook's own security prompt, set by your IT department.
+Miku never deletes a message and never sends one.
 
 ## WhatsApp (experimental)
 
@@ -456,61 +385,14 @@ npm run pack           # builds the installer and drops it in windows/release/
 ```
 
 `npm run dev` alone serves the front end in an ordinary browser, which is enough
-to work on the island's looks. It also serves `dev/recap-preview.html`, the
-weekly recap card and its shared image on a sample week, and `dev/drop-mockup.html`,
-the file drop's design (in the app it plays on the deck's Shelf page and needs a
-real drag from Explorer). None of these pages ships in the app.
-
-`npm run pack` leaves two files in `windows/release/`, the same names the release
-workflow publishes:
-
-```
-Miku-Windows-X.Y.Z-setup.exe    the versioned installer
-Miku-Windows-setup.exe          the same file under the rolling name
-```
-
-Installing is optional — `target/release/miku.exe` runs on its own. There is no
-window in the taskbar and no console: the island at the top of the screen and the
-Miku in the notification area are the whole app, and Quit lives in its menu.
-
-The 29 sounds are generated, not stored: `scripts/gen-sounds.mjs` composes them
-into `sounds/` on every `dev` and `build`, and the path is declared once, in
-`SOUNDS_DIR` at the top of `vite.config.ts` — when they move to `shared/sounds/`,
-change that one line.
-
-Six of them (`finish`, `question`, `error`, `approve`, `greeting`, `blip`) are
-spoken cues instead, recorded with VOICEVOX and committed to `voice/`. The
-generator lays them over the chimes it just wrote, so a fresh clone and a release
-build both carry them with no extra step. `scripts/voice-cues.mjs` regenerates
-that folder (it needs VOICEVOX running); see `LICENSE-ASSETS.md` for the credit
-the voice's terms require.
-
-The app icon and the tray icon are drawn in code, like Miku itself:
-
-```powershell
-npm run icons          # regenerates src-tauri/icons from scripts/gen-icons.mjs
-```
-
-### Layout
-
-```
-windows/
-  src/                 island front end (TypeScript, no framework)
-    mochi/             Miku and the launch greeting, in Canvas 2D
-    desktop/           Miku's own little window, when she lives on the desktop
-    island/            state machine, hooks, integrations
-    views/             every island view
-    settings/          the settings window
-  src-tauri/           Rust backend: window, named pipe, Claude API, pollers
-  hook/                miku-hook.exe, the Claude Code relay
-  scripts/             icon generator
-```
+to work on the island's looks. It also serves `dev/drop-mockup.html`, the file
+drop's design (in the app it plays on the deck's Shelf page and needs a real
+drag from Explorer). None of the `dev/` pages ships in the app.
 
 ### Log
 
 `%LOCALAPPDATA%\Miku\miku.log` — hook events, permission decisions, poller
-problems. It stays on your machine. The weekly recap's history sits beside it in
-`recap.json`.
+problems. It stays on your machine.
 
 ## Supported agents
 
@@ -641,10 +523,6 @@ own window.
   (`/bin/sh` on Linux and Mac); without Git Bash it is not run, rather than
   guessed at with `cmd`. The Codex CLI is looked for on `PATH` and in npm's,
   Volta's, Bun's and pnpm's folders (and nvm's on Linux).
-- The chat's model picker opens inside the chat card instead of a popover, and
-  it also offers OpenRouter and any OpenAI-compatible server, which the Mac
-  does not. Google AI, OpenAI and OpenRouter can see an image you dropped (sent
-  inline), where the Mac sends its name only.
 - Live diff: the relay forwards an edit's text whole only once the edit is done
   (PostToolUse), up to 256 KB per string and 512 KB per event. A bigger edit
   shows its "Edits · file" step without counts rather than wrong ones. The
@@ -656,43 +534,19 @@ own window.
 - Keyboard shortcuts use `Ctrl+Alt` where the Mac uses `⌃⌥`, with different
   keys (see [Keyboard shortcuts](#keyboard-shortcuts)), and `Ctrl` where the
   Mac uses `⌘` inside the island. "Bring the terminal forward" is "Open
-  terminal" here. Not in this version: attaching the front window (its id is
-  kept for later). The island only reads its own shortcuts while it has the
-  keyboard: in the chat, or after a global shortcut opened it. `Ctrl+↓`
-  `Ctrl+↑` `Ctrl+O` walk the GitHub lists, as on the Mac, and the highlighted
-  row scrolls into view where the Mac's three-row list doesn't follow it; in the
-  chat field `Ctrl+↑` `Ctrl+↓` keep moving the cursor. **Go to alert** brings
-  up any agent's waiting card on its own pill; **Toggle the island** folds a
-  waiting card rather than dropping it, like `Esc` in the island. **Send Miku
-  to the desktop** (`Ctrl+Alt+D`, the Mac's `⌃⌥D`)
-  flies her to her spot, or to the bottom-right corner when that spot was on a
-  display that is gone; pressed again, she flies home.
-- Weekly recap:
-  - Sharing happens inside the island instead of a separate panel, and Save
-    writes straight into Pictures (or Downloads) instead of asking where. There
-    is no system Share sheet; Copy uses the web clipboard.
-  - Questions are counted when an agent asks one (`AskUserQuestion`), whether
-    it is then answered in the island or in the terminal. Permissions count the
-    Allow and Deny clicks on the island's card, for every agent that gets one.
-  - There is no sleep/wake notification to listen to without a background
-    loop, so after the machine wakes the Monday card waits for the first agent
-    to start or for you to hover the island.
-  - The card is 24 px taller than the Mac's: it also lists top agent, project,
-    busiest day, longest session, permissions and questions, which the Mac
-    leaves to the image. A turn cut short by the session ending still counts.
-  - Tray → Pause doesn't stop the history (it stays on the machine anyway);
-    switch it off in Settings → General.
-- The wardrobe opens with a right-click on Miku, from the tray menu, or with
-  its global shortcut (`Ctrl+Alt+G` by default). In the compact island a tall hat
-  is cut by the top edge of the screen, as it is by the notch on a Mac.
+  terminal" here. The island only reads its own shortcuts while it has the
+  keyboard. `Ctrl+↓` `Ctrl+↑` `Ctrl+O` walk the GitHub lists, as on the Mac.
+  **Go to alert** brings up any agent's waiting card on its own pill; **Toggle
+  the island** folds a waiting card rather than dropping it, like `Esc` in the
+  island. **Send Miku to the desktop** (`Ctrl+Alt+D`, the Mac's `⌃⌥D`) flies
+  her to her spot, or to the bottom-right corner when that spot was on a display
+  that is gone; pressed again, she flies home.
 - Languages: chosen in Settings, independently of the system, and applied
   without a restart (the Mac's **Restart Miku** isn't needed). Arabic turns
   the island's text right to left but not its layout: Miku and the pills keep
   their sides.
 - Miku on the desktop dances to Spotify. While she dances she stays awake (the
-  Mac lets her doze off mid-dance). Dropping her on a window doesn't attach it
-  to the chat. While she
-  sleeps, the transparent square around her (120 px) takes the first mouse
+  Mac lets her doze off mid-dance). While she sleeps, the transparent square around her (120 px) takes the first mouse
   move, which wakes her and gives the rest back to the desktop.
 
 ## Linux
@@ -776,10 +630,10 @@ What changes on Linux:
   and **Settings → Shortcuts** lists commands to bind in your
   desktop's own keyboard settings instead (they are shown with the portal too,
   for any shortcut that doesn't work):
-  `miku --shortcut openChat` (or the AppImage's path) runs the action in the
-  Miku that is already open. The ids are `toggleIsland`, `openChat`,
+  `miku --shortcut toggleIsland` (or the AppImage's path) runs the action in the
+  Miku that is already open. The ids are `toggleIsland`,
   `goToAlert`, `jumpToTerminal`, `nextPill`, `prevPill`, `muteToggle`,
-  `desktopToggle` and `wardrobeToggle`.
+  and `desktopToggle`.
 - **Keys** live in the Secret Service (GNOME Keyring, KWallet).
 - **Spotify** (Settings → Integrations) is read over MPRIS, Spotify's D-Bus
   interface on the session bus: the pill shows the track and plays, pauses
@@ -801,18 +655,14 @@ What changes on Linux:
   Bun, pnpm, or nvm (newest Node first), since a desktop launch often has a
   shorter `$PATH` than your shell.
 - **Miku's greeting** uses the full name in your account's GECOS field
-  (`chfn` sets it); without one the chat stays neutral.
+  (`chfn` sets it); without one the greeting stays neutral.
 - **Files**: preferences in `~/.config/miku/`, the log at
-  `~/.local/share/miku/miku.log`, the weekly recap history beside it in
-  `recap.json`. A saved recap image goes to the pictures folder named in
-  `~/.config/user-dirs.dirs`, else `~/Pictures`, else `~/Downloads`.
+  `~/.local/share/miku/miku.log`.
 - **Languages**: Hindi, Bengali, Chinese and Arabic need fonts that carry those
   scripts; Miku asks for the Noto families (`fonts-noto-core` and
   `fonts-noto-cjk` on Debian and Ubuntu, `noto-fonts` and `noto-fonts-cjk` on
   Arch). **System** reads the language from the webview, which follows
   `LANGUAGE` / `LANG`.
-- **Copying the recap image** needs a WebKitGTK with image clipboard support;
-  where it is missing, the island says so and Save still works.
 - What the Windows build leaves out, this one does too: sending a file by
   email and dragging Miku onto a window.
 - **New versions** are announced (once you agree), but **Update now** opens

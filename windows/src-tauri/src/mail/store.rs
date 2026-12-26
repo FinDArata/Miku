@@ -26,22 +26,10 @@ pub struct JournalEntry {
     pub undone: bool,
 }
 
-/// A mail Miku sent for the chat (a plan the user ran).
-#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct SentEntry {
-    pub id: String,
-    pub date: i64,
-    pub to: Vec<String>,
-    pub subject: String,
-    pub attachments: Vec<String>,
-}
-
 #[derive(Default)]
 pub struct Store {
     pub settings: Settings,
     pub journal: Vec<JournalEntry>,
-    pub sent: Vec<SentEntry>,
     seen: Vec<String>,
     seen_set: std::collections::HashSet<String>,
     dir: Option<PathBuf>,
@@ -56,7 +44,6 @@ impl Store {
         Store {
             settings: read(&dir, "settings.json").unwrap_or_default(),
             journal: read(&dir, "journal.json").unwrap_or_default(),
-            sent: read(&dir, "sent.json").unwrap_or_default(),
             seen_set: seen.iter().cloned().collect(),
             seen,
             dir: Some(dir),
@@ -127,12 +114,6 @@ impl Store {
     pub fn clear_journal(&mut self) {
         self.journal.clear();
         self.write("journal.json", &self.journal);
-    }
-
-    pub fn record_sent(&mut self, entry: SentEntry) {
-        self.sent.insert(0, entry);
-        self.sent.truncate(KEEP);
-        self.write("sent.json", &self.sent);
     }
 
     fn write<T: Serialize>(&self, name: &str, value: &T) {

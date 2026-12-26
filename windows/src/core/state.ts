@@ -76,16 +76,6 @@ export interface AskedQuestion {
   multiSelect: boolean;
 }
 
-export interface ChatMessage {
-  id: number;
-  role: "user" | "assistant";
-  content: string;
-}
-
-export type PromptContext =
-  | { kind: "window"; appName: string; title: string; url?: string }
-  | { kind: "file"; name: string; path?: string };
-
 export interface ResultItem {
   label: string;
   detail: string;
@@ -136,6 +126,8 @@ export interface Settings {
   lyricsVideos: boolean;
   /** Word-timed lyrics from NetEase Cloud Music first (Settings → Lyrics). */
   lyricsNetease: boolean;
+  /** Change lyrics asks Apple for album covers. */
+  finderCovers: boolean;
   /** Rust-owned lyrics switch and placement, mirrored from settings.json. */
   lyrics?: { shown: boolean; placement: "island" | "floating"; spot: [number, number] | null };
   /** Convenience mirror used by existing island rendering code. */
@@ -229,6 +221,8 @@ export interface Settings {
    * spring), or a variant id. Read it through parseVariant in mochi/wardrobe.ts.
    */
   mikuVariant: string;
+  /** Miku herself moves even with Windows' animation effects off (see mikuStill). */
+  mikuMoves: boolean;
   /**
    * A colour of the user's own for a pill's Mochi, by pill ID ("#RRGGBB").
    * Empty means the catalog's colours; read it through core/pill-colors.ts.
@@ -264,6 +258,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lyricsRomanize: true,
   lyricsVideos: false,
   lyricsNetease: true,
+  finderCovers: true,
   lyricsPlacement: "island",
   lyricsShowOriginal: true,
   noticeRomanize: true,
@@ -307,6 +302,7 @@ export const DEFAULT_SETTINGS: Settings = {
   routines: [],
   mochiOutfit: DEFAULT_OUTFIT,
   mikuVariant: "auto",
+  mikuMoves: true,
   pillColors: {},
   language: "",
 };
@@ -337,21 +333,15 @@ class AppState {
 
   fileDragOver = false;
 
-  promptContext: PromptContext | null = null;
-  droppedFile: { name: string; path: string } | null = null;
   noteMessage: string | null = null;
   searchResult: SearchResult | null = null;
-  chatHistory: ChatMessage[] = [];
   pendingApproval: ApprovalInfo | null = null;
   /** Requests waiting in line when another card is already up (Mac ApprovalQueue). */
   approvalQueue: ApprovalInfo[] = [];
   /** The pill that was in front when the card came up; it comes back after. */
   focusBeforeApproval: string | null = null;
 
-  /**
-   * A ritual on show (a break worth taking, a milestone worth a nod): what the
-   * ritual card reads. Null once it has been dismissed.
-   */
+  /** A break or a milestone waiting for its card (island/notices.ts). */
   ritual: Ritual | null = null;
 
   integrations: Record<string, IntegrationInfo> = {};
@@ -659,3 +649,7 @@ class AppState {
 }
 
 export const State = new AppState();
+
+/** Whether Miku holds still. Her own switch decides, not the system's animation
+ *  setting: with that off she would stand frozen beside every notification. */
+export const mikuStill = () => State.settings.mikuMoves === false;

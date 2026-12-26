@@ -4,7 +4,7 @@
 
 import { Bridge } from "../core/bridge";
 import { NO_UPDATE, isBusy, type UpdateStatus } from "../core/update";
-import { anchor } from "../hub/ui";
+import { anchor, row } from "../hub/ui";
 import { h } from "../views/dom";
 import { t } from "../i18n/i18n";
 
@@ -30,8 +30,12 @@ export function updateRows(toggle: Toggle, version: string): HTMLElement[] {
     },
   }) as HTMLButtonElement;
   const feedback = h("span", { class: "hint" });
-  const footer = h("span", { class: "hint", style: "flex:1 1 0;min-width:0" });
-  const current = h("span", { class: "hint" });
+  // Two rows of the window's own kind: what the switch does, then the version
+  // in hand with what the last check said.
+  const about = row(t("Tell me when a new version is out"), " ", sw);
+  const version_ = row(" ", null, feedback, install, check);
+  const footer = about.querySelector<HTMLElement>(".detail")!;
+  const current = version_.querySelector<HTMLElement>(".title")!;
 
   function draw() {
     sw.classList.toggle("on", status.consent === true);
@@ -63,14 +67,5 @@ export function updateRows(toggle: Toggle, version: string): HTMLElement[] {
   });
   draw();
 
-  return [
-    anchor("general.update", h("div", { class: "row" },
-      h("label", { text: t("Updates") }),
-      sw,
-      h("span", { class: "hint", text: t("Tell me when a new version is out") }),
-    )),
-    h("div", { class: "row" }, h("label", {}), install, check, feedback),
-    h("div", { class: "row" }, h("label", {}), footer),
-    h("div", { class: "row" }, h("label", {}), current),
-  ];
+  return [anchor("general.update", about), version_];
 }

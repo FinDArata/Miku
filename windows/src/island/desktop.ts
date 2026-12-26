@@ -21,8 +21,6 @@ const WINDOW = "mochi";
 export interface DesktopHost {
   /** Shows the island (compact) if it is hidden. */
   reveal(): void;
-  /** Right-click on the desktop Mochi: the wardrobe, or back. */
-  wardrobeFromDesktop(): void;
 }
 
 export class DesktopLink {
@@ -78,7 +76,6 @@ export class DesktopLink {
       this.onDropped(e.from, e.home),
     );
     await onEvent<null>(DESKTOP_EVENTS.home, () => void this.controller.flyHome());
-    await onEvent<null>(DESKTOP_EVENTS.wardrobe, () => this.host.wardrobeFromDesktop());
     // The battery, whatever the System pill is doing (system_health.rs).
     await onEvent<BatteryReading | null>("battery", (b) => this.onBattery(b));
     // The window's page (re)loaded: it knows nothing yet.

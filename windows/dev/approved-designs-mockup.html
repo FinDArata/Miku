@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="id" class="force">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Miku: desain yang sudah kamu setujui</title>
+    <style>
+      /* Every design the user approved, on one page with one sample player. The parts are
+         lifted from lyrics-stage-mockup.html (concept 6), lyrics-card-mockup.html ("Baru")
+         and lyrics-change-final-mockup.html; the notices are design 1 of
+         popup-attached-mockup.html, with the app's own mochi/ping.ts animations.
+         Each part's rules sit in an @scope, as their class names repeat.
+         Dev-only: open /dev/approved-designs-mockup.html. */
+      :root {
+        --teal: #39c5bb; --ink: #f2fbfa; --dim: #8fa3b8;
+        --miku: var(--skin-accent, #39c5bb); --miku-bright: var(--skin-accent-bright, #6fede3);
+        --miku-deep: var(--skin-accent-deep, #1f8c86); --miku-tint: var(--skin-accent-soft, rgba(57, 197, 187, 0.12));
+        --miku-line: var(--skin-accent-line, rgba(57, 197, 187, 0.28)); --on-miku: var(--skin-on-accent, #04211f); --amber: #f5a524;
+        --glow: rgba(var(--skin-accent-rgb, 57, 197, 187), 0.35);
+        --text: var(--skin-text, #f2fbfa); --body: var(--skin-body, #c9d3d8); --soft: var(--skin-secondary, #8fa3b8); --hair: var(--skin-line, rgba(255, 255, 255, 0.08));
+        --font: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+        --spring: cubic-bezier(0.3, 1.2, 0.4, 1); --out: cubic-bezier(0.22, 1, 0.36, 1);
+        --wall: linear-gradient(160deg, #26384a, #4d6f80 70%, #6c7f8f);
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html, body { margin: 0; background: #1b1b1f; color: #c9d3d8; font: 13px/1.5 var(--font); }
+      body { overflow-y: scroll; }
+      main { max-width: 1104px; margin: 0 auto; padding: 20px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      h1 { font-size: 18px; margin: 0; color: var(--ink); }
+      .lead { margin: 0; color: var(--dim); max-width: 760px; }
+      .lead b { color: var(--ink); } .status { max-width: none; }
+      button:focus-visible { outline: 2px solid var(--miku-bright); outline-offset: 2px; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--dim); }
+      .bar button { font: inherit; color: var(--ink); background: #2a2f36; border: 1px solid #3a414a; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+      .bar button:hover, .bar button.on { border-color: var(--teal); }
+
+      .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #3a414a; }
+      .tabs button { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--dim); font: 600 14px/1.4 var(--font); cursor: pointer; }
+      .tabs button:hover { color: var(--ink); }
+      .tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--teal); }
+      .part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .status b { color: var(--teal); }
+      .desk { position: relative; overflow: hidden; border-radius: 12px; border-top: 2px solid #0a0b0d; background: var(--wall); }
+      #ribbon { height: 230px; display: grid; justify-items: center; align-items: start; }
+      #card, #auto { height: 270px; }
+      #card iframe, #auto iframe { position: absolute; border: 0; background: transparent; color-scheme: normal; }
+      #finder { padding: 14px 16px 20px; }
+      #notice-why { min-height: 1.5em; }
+      #notices { height: 330px; }
+      .deck { position: absolute; z-index: 40; top: 0; left: 50%; width: 500px; height: 320px; margin-left: -250px; border: 0; padding: 0; border-radius: 0 0 22px 22px; cursor: pointer; }
+      @media (max-width: 430px) { #notices > * { zoom: 0.84; } }
+
+      /* The card's own menu, as src/lyrics/lyrics.css dresses it. */
+      #menu { position: absolute; z-index: 30; width: 220px; padding: 6px; border-radius: 14px; background: #0e1424; border: 1px solid #26324c; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5); font: 500 11px var(--font); }
+      #menu[hidden] { display: none; }
+      #menu button { display: flex; justify-content: space-between; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #e9f6f5; text-align: left; }
+      #menu button:hover, #menu button:focus-visible { background: #18213a; }
+      #menu button i { font-style: normal; color: #8fa3b8; } #menu button i.on { color: #39c5bb; }
+      #menu hr { border: 0; height: 1px; margin: 4px 6px; background: #1d2742; }
+      #menu label { display: flex; align-items: center; gap: 8px; padding: 3px 10px; color: #9398a1; }
+      #menu input { flex: 1; min-width: 0; accent-color: #39c5bb; }
+
+      @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+      @keyframes arrive { from { opacity: 0; } }
+      @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+      /* ── Pita Kabar: the closed island itself opens for the news ── */
+      @scope (#notices) {
+        :scope { --field: var(--skin-field, #16232b); --panel: var(--skin-panel, #0b101c); }
+        .isle {
+          position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 160px; height: 24px; overflow: hidden; border-radius: 0 0 10px 10px; color: var(--text);
+          border: 1px solid #26324c; border-top: 0;
+          background: radial-gradient(210px 96px at 52px var(--floor, 100%), rgba(var(--skin-accent-rgb, 57, 197, 187), 0.24), transparent), var(--panel);
+          transition: width 300ms var(--out), height 300ms var(--out), border-radius 300ms var(--out), border-color 0.3s;
+        }
+        .isle::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0a0f1a, #121a2b); transition: opacity 300ms; }
+        .isle.open { border-radius: 0 0 20px 20px; border-color: var(--miku-line); transition-duration: 380ms; transition-timing-function: var(--spring); }
+        .isle.open::before { opacity: 0; }
+        .home { position: absolute; left: -1px; top: 0; width: 160px; height: 24px; transition: opacity 200ms ease-out 140ms; }
+        .open .home { opacity: 0; transition: opacity 110ms; }
+        .home canvas { position: absolute; left: 5px; top: 1px; width: 22px; height: 22px; border-radius: 50%; }
+        .flag { position: absolute; left: 163px; top: 2px; height: 19px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; border: 0; border-radius: 999px; background: #ffd36b; color: #2b1d00; font: 700 11px/19px var(--font); cursor: pointer; }
+        .open .flag { visibility: hidden; }
+
+        /* Laid out once at its final width; the growing shape only uncovers it. */
+        .body { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 362px; transition: opacity 220ms ease-out 150ms; }
+        .body.off { opacity: 0; transition: opacity 110ms; pointer-events: none; }
+        .hd { position: relative; display: grid; grid-template: ". kind tools" ". title act" ". msg act" / 92px minmax(0, 1fr) auto; column-gap: 8px; align-content: center; min-height: 74px; padding: 4px 14px 4px 0; }
+        .body:not(.must) > .hd { padding-bottom: 8px; }
+        .miku { position: absolute; left: 0; bottom: 0; width: 100px; height: 74px; pointer-events: none; transition: translate 420ms var(--out) 80ms; }
+        .body.off .miku:not(.acts-out) { translate: 0 22px; }
+        /* Where a box stands in front of her she fades out instead of ending in a hard edge beside it. */
+        .body:has(.rest:not([hidden])) .miku { --foot: linear-gradient(#000 calc(100% - 14px), transparent); -webkit-mask: var(--foot); mask: var(--foot); }
+        .body:has(.rest:not([hidden])) .miku.acts-out { --foot: linear-gradient(#000 calc(100% - 3px), transparent); }
+        .kind { grid-area: kind; display: flex; align-items: center; gap: 5px; min-width: 0; font: 700 11px/16px var(--font); color: var(--c); }
+        .kind .app-ic, .kind svg { flex: none; width: 13px; height: 13px; display: block; }
+        .kind .bang { color: #ff5fae; } /* the sign on her card, light enough for small print */
+        .title { grid-area: title; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: 700 15px/20px var(--font); text-align: left; }
+        button.title { cursor: pointer; }
+        button.title::after { content: ""; position: absolute; inset: 0; }
+        .title span, .msg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+        .msg { grid-area: msg; min-width: 0; -webkit-line-clamp: 2; font: 500 12px/16px var(--font); color: var(--soft); }
+        .read .title span, .must .title span, .read .msg { -webkit-line-clamp: 12; }
+        .act { grid-area: act; align-self: center; }
+        .act, .tools { position: relative; z-index: 1; }
+        .tools { grid-area: tools; display: flex; justify-content: flex-end; align-items: center; gap: 3px; height: 16px; }
+        .pill { height: 26px; padding: 0 13px; border: 1px solid transparent; border-radius: 999px; background: var(--miku); color: var(--on-miku); font: 600 12px/24px var(--font); cursor: pointer; white-space: nowrap; }
+        .pill:hover { background: var(--miku-bright); }
+        .pill.s { background: transparent; border-color: var(--miku-line); color: var(--text); } .pill.s:hover { background: var(--miku-tint); }
+        .pill.l { padding: 0 2px; background: none; color: var(--soft); } .pill.l:hover { color: var(--text); }
+        .pill:disabled { background: transparent; border: 1px dashed var(--miku-line); color: var(--soft); opacity: 0.75; cursor: not-allowed; }
+        .more { height: 16px; padding: 0 6px; border: 0; border-radius: 999px; background: var(--miku-tint); color: var(--miku-bright); font: 700 11px/16px var(--font); } button.more { cursor: pointer; }
+        .x { position: relative; width: 18px; height: 16px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+        .x::after { content: ""; position: absolute; inset: -4px; } .x:hover { color: var(--text); background: var(--miku-tint); }
+        .isle:is(:hover, :focus-within) .x, .form .x { opacity: 1; }
+        @media (hover: none) { .x { opacity: 1; } }
+
+        /* What a request or a reply adds below. */
+        .rest { display: grid; gap: 8px; padding: 0 12px 11px; }
+        .cmd { max-height: 60px; overflow: hidden; padding: 5px 10px; border-radius: 9px; background: #0b1120; border: 1px solid var(--miku-line); font: 500 12px/16.5px ui-monospace, Consolas, monospace; color: #e6edf3; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .cmd.cut { -webkit-mask: linear-gradient(#000 60%, rgba(0, 0, 0, 0.3)); mask: linear-gradient(#000 60%, rgba(0, 0, 0, 0.3)); }
+        .cmd.full { max-height: 176px; overflow-y: auto; scrollbar-width: thin; }
+        .q { padding: 7px 10px; border-radius: 9px; background: var(--field); border: 1px solid var(--miku-line); font: 600 13px/17px var(--font); }
+        .note { display: flex; align-items: center; gap: 10px; font: 500 11px/15px var(--font); color: var(--soft); } .note .pill { flex: none; }
+        .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .acts .end { margin-left: auto; }
+        .form { display: flex; margin-top: 3px; gap: 6px; align-items: center; }
+        .say { flex: 1; min-width: 0; height: 28px; padding: 0 12px; border: 1px solid var(--miku-line); border-radius: 999px; background: var(--field); color: var(--text); font: 500 13px var(--font); outline: none; } .say::placeholder { color: var(--soft); }
+        .say:focus-visible { outline: 2px solid var(--miku-bright); outline-offset: 1px; }
+        /* The lyrics strip's progress line, here for the ten seconds. */
+        .left { position: absolute; left: 100px; right: 16px; bottom: 3px; height: 2px; border-radius: 2px; background: var(--miku-tint); } .left i { display: block; height: 100%; border-radius: inherit; background: var(--c); }
+        @media (prefers-reduced-motion: reduce) { :root:not(.force) :scope * { transition: none !important; animation: none !important; } }
+      }
+
+      /* ── Pita lirik ── */
+      @scope (#ribbon) {
+        .isl { position: relative; width: 372px; }
+        .ink {
+          background: linear-gradient(90deg, var(--miku) var(--sung, 0%), #fff var(--sung, 0%));
+          -webkit-background-clip: text; background-clip: text; color: transparent;
+          -webkit-box-decoration-break: slice; box-decoration-break: slice;
+        }
+        .panel { background: var(--skin-panel, #0b101c); border: 1px solid var(--miku-line); border-top: 0; }
+        .ctl { display: flex; align-items: center; gap: 2px; }
+        .ctl button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--skin-secondary, #8fa3b8); font-size: 13px; display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
+        .ctl button:hover { color: var(--skin-text, #fff); background: var(--miku-tint); }
+        .ctl .play { color: var(--miku); }
+        /* .on-hover comes with the pointer or the keyboard, .off-hover makes room for it. */
+        .on-hover { opacity: 0; pointer-events: none; transition: opacity 0.18s; }
+        .off-hover { transition: opacity 0.18s; }
+        .isl:is(:hover, :focus-within, .hov) .on-hover { opacity: 1; pointer-events: auto; }
+        .isl:is(:hover, :focus-within, .hov) .off-hover { opacity: 0; }
+        canvas { display: block; }
+
+        .c6 { --p: 0; height: calc(32px + 58px * var(--p)); border-radius: 0 0 calc(14px + 6px * var(--p)) calc(14px + 6px * var(--p)); overflow: hidden; transition: --p 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+        .c6.open { --p: 1; transition: --p 0.38s var(--spring); }
+        .c6 > .miku { z-index: 5; position: absolute; left: 0; top: 0; width: 94px; height: 90px; pointer-events: none; }
+        /* The words' own room starts right of her hair at every size she takes. */
+        .c6 > .win { position: absolute; left: calc(70px + 24px * var(--p)); right: 6px; top: calc(34px * var(--p)); height: 31px; overflow: hidden; opacity: calc(1 - 2.5 * var(--p)); -webkit-mask: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); mask: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); }
+        .c6 .track { position: absolute; left: 0; top: 0; white-space: nowrap; font: 700 15px/31px var(--font); will-change: transform; }
+        .c6 .track i { margin: 0 14px; font-style: normal; color: var(--miku-deep); }
+        .c6 > .isl { position: absolute; left: -1px; top: 0; opacity: calc(2.5 * var(--p) - 1.5); pointer-events: none; }
+        .c6.open > .isl { pointer-events: auto; }
+        .c6 .now { border-color: transparent; }
+        .c6 .ms-miku { display: none; }
+        .big .c6 { zoom: 1.7; }
+        @media (max-width: 700px) { .big .c6 { zoom: 1; } }
+        @media (prefers-reduced-motion: reduce) { :root:not(.force) .isl, :root:not(.force) .isl * { transition: none !important; } }
+      }
+
+      /* ── Ganti lirik ── */
+      @scope (#finder) {
+        .used { font: 600 11px/1 var(--font); color: var(--on-miku); background: var(--miku); border-radius: 999px; padding: 4px 9px; }
+        /* The transparent lyrics card on the desktop: a result tried in the window shows here at once. */
+        .words { height: 84px; display: grid; align-content: center; text-align: center; filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.8)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+        .words div { min-height: 1.4em; font: 500 14px/1.4 var(--font); color: #dbe0e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .words .cur { font-size: 19px; font-weight: 700; color: #fff; }
+        .ink { background: linear-gradient(90deg, var(--miku) var(--sung, 0%), #fff var(--sung, 0%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .again { display: block; margin: 40px auto; padding: 10px 18px; border: 1px solid var(--miku-line); border-radius: 8px; background: var(--skin-panel, #0b101c); color: var(--text); font: 600 13px var(--font); cursor: pointer; }
+
+        /* ── The window: the same frame for all five ── */
+        .win { container: win / inline-size; width: min(var(--w, 1040px), 100%); height: var(--h, 720px); margin: 10px auto 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--miku-line); border-radius: 12px; background: var(--skin-panel, #0b101c); color: var(--text); font-size: 13.5px; }
+        .title { flex: none; display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 8px 0 20px; font-weight: 600; font-size: 13px; }
+        .icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--soft); cursor: pointer; }
+        .icon:hover { background: var(--miku-tint); color: var(--text); }
+        .box { flex: none; display: flex; align-items: center; gap: 10px; height: 42px; margin: 2px 20px 0; padding: 0 8px 0 14px; border: 1px solid var(--hair); border-radius: 8px; background: var(--skin-field, #16232b); color: var(--soft); }
+        .box:focus-within { border-color: var(--miku); }
+        .box input { flex: 1; min-width: 0; height: 32px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 14px/32px var(--font); }
+        .box input::placeholder { color: var(--soft); }
+        .playing { flex: none; display: flex; align-items: center; gap: 14px; margin: 14px 20px 0; }
+        .playing .cover { --size: 64px; }
+        .playing .what { flex: 1; min-width: 0; }
+        .playing h3 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; }
+        .playing h3 span { margin-right: 10px; font-size: 12px; color: var(--miku-bright); }
+        .playing .facts { display: flex; flex-wrap: wrap; column-gap: 22px; }
+        .playing .facts span span { color: var(--soft); margin-right: 6px; }
+        .playing > canvas { flex: none; width: 62px; height: 60px; }
+        .stage { position: relative; flex: 1; min-height: 0; margin-top: 12px; }
+        .foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--hair); }
+        .foot button, .state button { height: 34px; padding: 0 18px; border: 1px solid var(--miku-line); border-radius: 8px; background: transparent; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
+        .foot button:hover, .state button:hover { background: var(--miku-tint); }
+        .foot .auto { margin-right: auto; border-color: transparent; padding: 0 8px; color: var(--miku-bright); }
+        .foot .yes { border-color: transparent; background: var(--miku); color: var(--on-miku); }
+        .foot .yes:hover { background: var(--miku-bright); }
+        .foot .yes:disabled { background: var(--miku-tint); color: var(--soft); cursor: default; }
+        .state { height: 100%; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 0 20px; color: var(--body); font-size: 14px; }
+        .state canvas { flex: none; width: 116px; height: 113px; }
+        .state button { display: block; margin-top: 10px; }
+
+        /* ── A result card and its facts ── */
+        .scroll { position: relative; height: 100%; overflow-y: auto; padding: 2px 20px 16px; scrollbar-width: thin; scrollbar-color: var(--miku-line) transparent; }
+        .card { min-width: 0; padding: 18px; border: 1px solid var(--hair); border-radius: 12px; background: var(--skin-field, #16232b); line-height: 1.5; overflow-wrap: anywhere; }
+        .card[role="option"] { cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+        .card[role="option"]:hover { border-color: var(--miku-line); }
+        .card[aria-selected="true"] { border-color: var(--miku); box-shadow: inset 0 0 0 1px var(--miku); background: linear-gradient(var(--miku-tint), var(--miku-tint)), var(--skin-field, #16232b); }
+        .card h3 { margin: 0; font-size: 15.5px; line-height: 1.4; font-weight: 600; color: var(--text); }
+        .field { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: 8px; padding: 2px 0; }
+        .field > span:first-child { color: var(--soft); }
+        .field .unknown { color: var(--soft); font-style: italic; }
+        .same, .far { display: inline-flex; align-items: center; gap: 4px; height: 20px; font-size: 12px; white-space: nowrap; }
+        .same { color: var(--miku-bright); } .far { color: var(--amber); }
+        .lyr { color: var(--body); }
+        .lyr p { margin: 0; }
+        .card .top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 12px; }
+        .card .top .used { display: inline-block; margin-top: 8px; }
+        .card .lyr { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+
+        /* A cover keeps its square whatever is in it: waiting, the picture, or Miku standing in. */
+        .cover { --size: 96px; position: relative; flex: none; width: var(--size); height: var(--size); border-radius: 8px; overflow: hidden; background: linear-gradient(150deg, var(--miku-line), var(--miku-tint)); box-shadow: inset 0 0 0 1px var(--hair); }
+        .cover > * { position: absolute; inset: 0; width: 100%; height: 100%; animation: arrive 0.25s var(--out); }
+        /* Dimmed and named, so she never passes for a real cover. */
+        .cover canvas { opacity: 0.4; }
+        .cover p { inset: auto 0 0; height: auto; margin: 0; padding: 3px 0; text-align: center; font-size: 11px; line-height: 1.3; color: var(--text); background: rgba(0, 0, 0, 0.55); }
+        .playing .cover p { display: none; }
+        .cover.wait::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%); animation: sweep 1.4s linear infinite; }
+
+        /* Only groups with results get a column; a lone group spreads its cards over the row. */
+        .groups { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 16px; align-content: start; align-items: start; }
+        .groups section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .groups section.alone { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+        .groups header { grid-column: 1 / -1; padding: 0 2px; color: var(--soft); font-size: 12px; }
+        .groups header b { display: block; font-size: 15px; color: var(--text); }
+        .groups .none { grid-column: 1 / -1; margin: 0; padding: 0 2px; color: var(--soft); }
+
+        @container win (max-width: 860px) {
+          .playing { margin-top: 10px; } .playing .cover { --size: 52px; }
+          .groups { gap: 12px; } .groups section { gap: 10px; }
+          .card { padding: 14px; } .card .cover { --size: 72px; } .cover p { display: none; } .card .top { gap: 12px; margin-bottom: 8px; }
+          .card h3 { font-size: 14px; }
+          .card .field { grid-template-columns: 46px minmax(0, 1fr) auto; padding: 0; } .card .lyr { margin-top: 8px; padding-top: 8px; } .card .lyr p:nth-child(3), .card .mark span { display: none; }
+        }
+        @container win (max-width: 620px) {
+          .groups, .groups section.alone { grid-template-columns: minmax(0, 1fr); }
+          .playing > canvas { display: none; }
+        }
+        @media (prefers-reduced-motion: reduce) { :root:not(.force) .cover > *, :root:not(.force) .cover.wait::after { animation: none; } :root:not(.force) .card { transition: none; } }
+      }
+    </style>
+
+    <!-- The proposal: what lyrics.css gains, under body.see-through only. -->
+    <style id="baru" media="not all">
+      /* Transparent: the sung words and nothing else. */
+      body.see-through #lyrics,
+      body.see-through #lyrics:hover { border-color: transparent; }
+      body.see-through #lyrics { padding: 6px 22px; }
+      body.see-through #song-art,
+      body.see-through #song-text { display: none; }
+
+      /* One outline drawn around the finished letters. On #rows, outside every
+         box that cuts long lines, so no shadow is ever cut into a rectangle. */
+      body.see-through #rows {
+        padding-top: 0;
+        filter:
+          drop-shadow(0 0 max(0.5px, 0.03em) rgba(0, 0, 0, 0.8))
+          drop-shadow(0 0 max(0.5px, 0.03em) rgba(0, 0, 0, 0.6))
+          drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+      }
+      body.see-through .row,
+      body.see-through .row .line,
+      body.see-through .note { text-shadow: none; }
+      /* Solid, not faded: a see-through letter would show its own outline inside. */
+      body.see-through .row.past,
+      body.see-through .row.next,
+      body.see-through .note { color: color-mix(in srgb, var(--lyrics-ink) 80%, #4a5a66); }
+      /* A long neighbour ends in an ellipsis: the row is a flex box, so its own never showed. */
+      body.see-through .row.past .line,
+      body.see-through .row.next .line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+      body.see-through .row.current .ink.sing {
+        background-image: linear-gradient(90deg, var(--skin-accent, #39c5bb) var(--sung), var(--lyrics-ink) var(--sung));
+        filter: none;
+      }
+
+      /* The handle: only under the pointer, in the margin the words never use. */
+      body.see-through #song,
+      body.see-through #song.empty { display: flex; inset: 0 2px 0 auto; }
+      body.see-through #song-grip {
+        padding: 5px 4px 5px 2px;
+        border-radius: 8px;
+        background: rgba(8, 9, 12, 0.72);
+        color: #e9f6f5;
+        text-shadow: none;
+        font-size: 12px;
+        line-height: 1;
+        opacity: 0;
+        transition: opacity 0.18s;
+      }
+      body.see-through #lyrics:hover #song-grip { opacity: 1; }
+
+      @media (prefers-reduced-motion: reduce) {
+        :root:not(.force) .row.current.enter .line { animation: none; }
+        :root:not(.force) #song-grip { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Desain yang sudah kamu setujui</h1>
+      <p class="lead">Pilih bagian lewat menu, lalu coba langsung. Pita, kartu, dan Ganti lirik memakai satu pemutar contoh, jadi lirik yang kamu ganti ikut berubah di semuanya. Lagu dan sampulnya karangan.</p>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Bagian"></div>
+      <div class="bar" id="bar"></div>
+
+      <section class="part" id="part-pita">
+        <p class="lead status"><b>Belum dipasang.</b> Arahkan kursor ke pita di tepi atas: pita membesar dan tombolnya muncul, lalu mengecil lagi saat kursor pergi. Miku ikut bergoyang selama lagunya diputar. Tekan Jeda, dia tenang lagi.</p>
+        <div class="bar" id="ribbon-bar"></div>
+        <div class="desk" id="ribbon"></div>
+      </section>
+
+      <section class="part" id="part-kartu">
+        <p class="lead status"><b>Belum dipasang.</b> Klik kanan liriknya untuk membuka menu, atau seret untuk memindahkan. Tombol di bawah sama dengan isi menunya.</p>
+        <div class="bar" id="card-bar"></div>
+        <div class="desk" id="card"></div>
+      </section>
+
+      <section class="part" id="part-ganti">
+        <p class="lead status"><b>Belum dipasang.</b> Klik satu kartu untuk mencobanya, lalu tekan Pakai. Setelah itu buka Pita atau Kartu lirik: liriknya sudah ikut berganti.</p>
+        <div class="bar" id="demo"></div>
+        <div class="bar" id="saved" role="status" hidden></div>
+        <div class="desk" id="finder"></div>
+      </section>
+
+      <section class="part" id="part-hilang">
+        <p class="lead status"><b>Sudah dibuat, tapi belum ada di aplikasi yang terpasang.</b> Baru ikut di versi berikutnya. Pilih apa yang sedang diputar dan lihat kapan kartunya muncul atau hilang.</p>
+        <div class="bar" id="auto-bar"></div>
+        <p class="lead" id="auto-why" role="status"></p>
+        <div class="desk" id="auto"></div>
+      </section>
+
+      <section class="part" id="part-kabar">
+        <p class="lead status"><b>Dipilih, belum dipasang.</b> Pulau di tepi atas melebar untuk memuat kabarnya, lalu mengecil lagi. Kabar hilang sendiri setelah 10 detik dan ditahan selama kursor di atasnya. Izin dan pertanyaan agen menunggu sampai kamu jawab.</p>
+        <p class="lead status">Pesan memakai animasi balon chat dan notifikasi aplikasi memakai animasi kartu “!”, keduanya animasi yang sudah ada di aplikasi.</p>
+        <div class="bar" id="notice-bar"></div>
+        <p class="lead" id="notice-why" role="status"></p>
+        <div class="desk" id="notices"></div>
+      </section>
+    </main>
+    <div id="menu" role="menu" hidden></div>
+    <script type="module">
+      import { autoAction, HIDE_AFTER_PAUSE_MS, HOLD_MAX_MS } from "/src/lyrics/state.ts";
+      import { CHIBI_H, CHIBI_W, chibiArms, drawChibi } from "/src/mochi/chibi.ts";
+      import { PING_TOP, drawDrop, drawPing } from "/src/mochi/ping.ts";
+      import { SKIN_THEMES, applySkin, skinProperties } from "/src/theme/skins.ts";
+      import { appIcon } from "/src/views/appicons.ts";
+      import { ICONS } from "/src/views/icons.ts";
+      import appCss from "/src/style.css?raw";
+      import deckShot from "../../docs/screenshots/img/deck-agents.webp?inline";
+      import cardCss from "/src/lyrics/lyrics.css?raw";
+
+      // The ribbon's hover strip, and the closed island wear the app's own rules, so they cannot go stale.
+      const lift = (a, b) => { const from = appCss.indexOf(a); return appCss.slice(from, appCss.indexOf(b, from)); };
+      document.head.append(Object.assign(document.createElement("style"), {
+        textContent: lift("#lyrics-pill {", "#island {").replaceAll("#lyrics-pill", ".now") + lift("#island-closed {", "#island-closed.note").replaceAll("#island-closed", ".closed") + lift("#island-closed.synth {", "@media").replaceAll("#island-closed", ".closed"),
+      }));
+
+      // ── The one sample player ──
+      const system = matchMedia("(prefers-reduced-motion: reduce)");
+      // This user has the Windows animations off and asked to see her move, so the page moves until told to follow Windows.
+      let force = true, variant = "classic", playing = true, clock = 0.9;
+      const still = { get matches() { return system.matches && !force; } };
+      const moves = () => playing && !still.matches;
+      const SPEED = 2; // a line lasts four seconds instead of eight, so a try does not take a minute
+
+      // ── A made-up song and the records a search would answer with ──
+      const song = { title: "Lagu Contoh", artist: "Miku Demo", album: "Album Contoh", duration: 64, auto: 1 }; // the automatic answer got another artist's song of the same name
+      const every = (seconds, ...lines) => lines.map((text, i) => [i * seconds, text]);
+      const RIGHT = ["hikari no tsubu ga odoru", "kimi no mado made todoke", "chiisana koe de utau yo", "ashita mo koko de matteru",
+        "yoru no iro ga kawaru toki", "futari no oto ga kasanaru", "te wo nobaseba sugu soko ni", "atarashii asa ga kuru"];
+      const RECORDS = [
+        { id: 1, title: "Lagu Contoh", artist: "Grup Lain", album: "Album Lain", duration: 67, timed: every(8, "ame no eki de matte ita", "kimi no kasa wa aoi mama", "tokei no hari ga tomaru yoru", "tegami wa mada todokanai", "tooi machi no akari dake", "boku no kage wo nobashiteku", "asa made aruite yukou", "mizutamari ni sora wo mite") },
+        { id: 2, title: "Lagu Contoh", artist: "Miku Demo", album: "Album Contoh", duration: 64, timed: every(8, ...RIGHT) },
+        { id: 3, title: "Lagu Contoh", artist: "Miku Demo", album: "Kumpulan Lagu Terbaik Miku Demo Edisi Ulang Tahun", duration: 65, plain: RIGHT },
+        { id: 4, title: "Lagu Contoh (Cover)", artist: "Penyanyi Contoh", album: "", duration: 70, timed: every(8, ...RIGHT) },
+        { id: 5, title: "Lagu Contoh (Live)", artist: "Miku Demo", album: "Konser Contoh", duration: 101, timed: every(12, "minna, genki?", ...RIGHT) },
+        { id: 7, title: "例の歌 〜とても長い題名のための見本〜 (Lagu Contoh)", artist: "みくデモ (Miku Demo) feat. 見本の歌い手・試しの合唱団", album: "見本曲集 第一巻", duration: 78, timed: every(8, "光の粒が踊る", "君の窓まで届け", "小さな声で歌うよ", "明日もここで待ってる", "夜の色が変わるとき、二人の音が重なって遠くまで響く", "新しい朝が来る") },
+        { id: 6, title: "Malam Digital", artist: "Miku Demo", album: "Album Contoh", duration: 72, timed: every(9, "denshi no umi wo oyogu", "zero to ichi no hoshi") },
+      ];
+      const linesOf = (r) => r.plain ?? r.timed.map(([, text]) => text);
+      const record = (id) => RECORDS.find((r) => r.id === id) ?? null;
+      let online = true, pool = () => true; // `pool` lets the page show answers with fewer groups
+      /** Stands in for LRCLIB's search plus NetEase's one best match: every word is in the record, or the record's bare title is in the question. The nearest length first. */
+      const search = (q) => new Promise((resolve, reject) => setTimeout(() => {
+        if (!online) return reject(new Error("offline"));
+        const words = q.toLowerCase().split(/\s+/);
+        const gap = (r) => Math.abs(r.duration - song.duration);
+        resolve(RECORDS.filter((r) => pool(r) && ( words.every((w) => `${r.title} ${r.artist}`.toLowerCase().includes(w)) || q.toLowerCase().includes(r.title.replace(/ \(.*/, "").toLowerCase()))).sort((a, b) => gap(a) - gap(b)));
+      }, 600));
+
+
+      /** The same lines as written, for the card's Romaji switch. */
+      const WRITTEN = {
+        "hikari no tsubu ga odoru": "光の粒が踊る", "kimi no mado made todoke": "君の窓まで届け", "chiisana koe de utau yo": "小さな声で歌うよ", "ashita mo koko de matteru": "明日もここで待ってる",
+        "yoru no iro ga kawaru toki": "夜の色が変わるとき", "futari no oto ga kasanaru": "二人の音が重なる", "te wo nobaseba sugu soko ni": "手を伸ばせばすぐそこに", "atarashii asa ga kuru": "新しい朝が来る",
+        "ame no eki de matte ita": "雨の駅で待っていた", "kimi no kasa wa aoi mama": "君の傘は青いまま", "tokei no hari ga tomaru yoru": "時計の針が止まる夜", "tegami wa mada todokanai": "手紙はまだ届かない",
+        "tooi machi no akari dake": "遠い街の灯りだけ", "boku no kage wo nobashiteku": "僕の影を伸ばしてく", "asa made aruite yukou": "朝まで歩いて行こう", "mizutamari ni sora wo mite": "水たまりに空を見て",
+        "minna, genki?": "みんな、元気？", "denshi no umi wo oyogu": "電子の海を泳ぐ", "zero to ichi no hoshi": "ゼロと一の星",
+      };
+      const READ = { ...Object.fromEntries(Object.entries(WRITTEN).map(([romaji, written]) => [written, romaji])), "夜の色が変わるとき、二人の音が重なって遠くまで響く": "yoru no iro ga kawaru toki, futari no oto ga kasanatte tooku made hibiku" };
+      const bothWays = (text) => [WRITTEN[text] ?? text, READ[text] ?? text];
+      /** What the user kept for this song (null: the automatic answer), and the record on screen: that one, or one being tried in the window. */
+      let choice = null;
+      const used = () => record(choice ?? song.auto);
+      let shown = used();
+      /** The line being sung in a record, and how far into it. Plain words have no times, so they stay on the first. */
+      function at(r) {
+        if (r.plain) return { i: 0, f: 0 };
+        const t = (clock * SPEED) % song.duration;
+        let i = 0;
+        while (i + 1 < r.timed.length && r.timed[i + 1][0] <= t) i++;
+        return { i, f: Math.min(1, ((t - r.timed[i][0]) / ((r.timed[i + 1]?.[0] ?? r.duration) - r.timed[i][0])) * 1.1) };
+      }
+
+      const el = (tag, cls = "", ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+      const svg = (inner, size) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`; return t.content.firstChild; };
+      const icon = (path, size = 11) => svg(`<path fill="currentColor" d="${path}"/>`, size);
+      const glass = (size) => svg('<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m15 15 5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>', size);
+      const press = (cls, label, act, ...face) => { const b = el("button", cls, ...(face.length ? face : [label])); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.onclick = act; return b; };
+      const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+      const group = (bar, label, options, act) => {
+        const all = options.map(([text, value], n) => {
+          const b = el("button", n ? "" : "on", text);
+          b.type = "button"; b.setAttribute("aria-pressed", !n);
+          b.onclick = () => { all.forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); act(value); };
+          return b;
+        });
+        document.getElementById(bar).append(label, ...all);
+        return all;
+      };
+
+      // ── Pita lirik ──
+      const plays = [];
+      const BUTTONS = {
+        prev: ["Sebelumnya", () => icon(ICONS.backward), () => { clock = Math.max(0, clock - 4); }],
+        play: ["Jeda", () => icon(ICONS.pause), () => setPlaying(!playing)],
+        next: ["Berikutnya", () => icon(ICONS.forward), () => { clock += 4; }],
+        detach: ["Lepas lirik", () => "⇱", () => {}],
+      };
+      function ctl(cls = "", keys = ["prev", "play", "next", "detach"]) {
+        return el("div", `ctl ${cls}`, ...keys.map((k) => {
+          const [label, face, act] = BUTTONS[k];
+          const b = el("button", k, face());
+          b.title = label; b.setAttribute("aria-label", label); b.onclick = act;
+          if (k === "play") plays.push(b);
+          return b;
+        }));
+      }
+
+      /** Paints her with design point (260, footY) at the canvas's bottom centre, k px per unit. */
+      function miku(c, k, footY = 484, o = {}) {
+        const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1, x = c.getContext("2d");
+        if (c.width !== Math.round(w * dpr)) c.width = Math.round(w * dpr);
+        if (c.height !== Math.round(h * dpr)) c.height = Math.round(h * dpr);
+        x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+        x.setTransform(k * dpr, 0, 0, k * dpr, (w / 2 - 260 * k) * dpr, (h - footY * k) * dpr);
+        drawChibi(x, playing ? "singing" : "idle", playing && !still.matches ? clock : 0, variant, { noShadow: true, ...o });
+      }
+      const pct = (f) => `${(Math.max(0, Math.min(1, f)) * 100).toFixed(1)}%`;
+      const pen = document.createElement("canvas").getContext("2d");
+      const widthOf = (text, font) => { pen.font = `${font} system-ui, "Segoe UI"`; return pen.measureText(text).width; };
+      const now = (root, lines, title) => {
+        root.className = "isl"; root.style.height = "90px";
+        const c = el("canvas", "ms-miku"), ink = el("span", "ms-ink"), cur = el("div", "ms-line current", ink), next = el("div", "ms-line next"), bar = el("i");
+        const song = el("div", "ms-song", title), buttons = ctl("ms-ctl");
+        root.append(el("div", "now", c, el("div", "ms-main", el("div", "ms-head", song, buttons), el("div", "ms-words", cur, next)), el("div", "ms-bar", bar)));
+        return ({ i, f }) => {
+          ink.textContent = lines[i]; next.textContent = lines[(i + 1) % lines.length];
+          cur.classList.toggle("long", widthOf(lines[i], "700 18px") > 258);
+          ink.style.setProperty("--sung", pct(f)); bar.style.width = pct((i + f) / lines.length);
+          miku(c, 80 / CHIBI_W, CHIBI_H);
+        };
+      };
+
+      /** The ribbon, and the usual strip while the pointer or the keyboard is on it. `fixed` pins one of the two. */
+      const BEAT = 2.4; // seconds from one side to the other and back
+      const pitaBiasa = (root, lines, title, fixed) => {
+        root.classList.add("c6", "panel");
+        const inks = lines.map((l) => el("span", "ink", l)), track = el("div", "track"), win = el("div", "win", track);
+        const c = el("canvas", "miku"), strip = el("div"), paintStrip = now(strip, lines, title);
+        inks.forEach((s) => track.append(s, el("i", "", "♪")));
+        win.setAttribute("aria-hidden", "true"); // the strip holds the same words
+        root.append(win, strip, c);
+        const show = (on) => root.classList.toggle("open", on);
+        if (fixed) {
+          root.inert = true;
+          show(fixed === "open");
+        } else {
+          // A pointer crossing the screen's edge opens nothing; one that slips off comes back in time.
+          let timer = 0, over = false, keys = false;
+          const settle = (wait) => { clearTimeout(timer); timer = setTimeout(() => show(over || keys), wait); };
+          root.addEventListener("pointerenter", () => { over = true; settle(120); });
+          root.addEventListener("pointerleave", () => { over = false; settle(250); });
+          // Tab opens it at once; a mouse click's focus must not hold it open.
+          root.addEventListener("focusin", (e) => { keys = e.target.matches(":focus-visible"); if (keys) settle(0); });
+          root.addEventListener("focusout", () => { keys = false; settle(250); });
+        }
+        let seen = null, groove = 0, then = null, mine = 0;
+        return (at) => {
+          paintStrip(at);
+          const { i, f } = at, width = win.clientWidth, edge = f * inks[i].offsetWidth;
+          inks.forEach((s, n) => s.style.setProperty("--sung", n < i ? "100%" : n > i ? "0%" : pct(f)));
+          let x;
+          if (still.matches) {
+            // Pages that stand still, each starting with the last words of the one before.
+            const page = width - 110;
+            x = 26 - inks[i].offsetLeft - Math.floor(Math.max(0, edge - 1) / page) * page;
+            seen = null;
+          } else {
+            const to = inks[i].offsetLeft + edge;
+            seen = seen === null || Math.abs(to - seen) > 420 ? to : seen + (to - seen) * 0.14;
+            x = 120 - seen;
+          }
+          track.style.transform = `translateX(${x}px)`;
+
+          // The same Miku in both: a bust in the ribbon, growing down to the strip's floor.
+          const p = Number(getComputedStyle(root).getPropertyValue("--p")), mix = (a, b) => a + (b - a) * p;
+          const z = (devicePixelRatio || 1) * (root.currentCSSZoom ?? 1), pen = c.getContext("2d");
+          const w = Math.round(94 * z), h = Math.round(90 * z), k = mix(0.1, 80 / CHIBI_W);
+          if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+          pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
+          pen.setTransform(k * z, 0, 0, k * z, (mix(34, 46) - 260 * k) * z, (mix(44.5, 83.4) - 480 * k) * z);
+          // Her own time, in real seconds: neither the sample's double speed nor a skip in the song may hurry her.
+          const t = performance.now() / 1000, dt = Math.min(0.1, t - (then ?? t));
+          then = t; mine += dt;
+          groove = still.matches ? 0 : groove + ((playing ? 1 : 0) - groove) * (1 - Math.exp(-dt / 0.4));
+          // Each part turns around its own joint. The body leans a little against the head; the tails hang from it, so
+          // they trail while it moves and swing on past when it stops, the right one later and less.
+          const beat = mine * Math.PI * 2 / BEAT, much = groove * mix(1, 0.5), turn = 14 * much * Math.sin(beat);
+          const joints = { body: -3 * much * Math.sin(beat - 0.4), head: turn, tails: [1 - turn + 12 * much * Math.cos(beat - 0.5), -1 - turn + 9 * much * Math.cos(beat - 1)] };
+          pen.translate(0, 16 * much * (1 - Math.cos(2 * beat)) / 2); // a small dip into each side, never up into the screen's edge
+          const pose = groove > 0.5 || (playing && still.matches) ? "singing" : "idle", rest = chibiArms("idle"), sing = chibiArms("singing");
+          drawChibi(pen, pose, still.matches ? 0 : mine, variant, { noShadow: true, joints, arms: still.matches ? undefined : rest.map((a, n) => a + (sing[n] - a) * groove) });
+        };
+      };
+
+
+      const ribbonDesk = document.getElementById("ribbon");
+      let ribbon = null;
+      function paintRibbon() {
+        // The words are laid out once per record: other words, another ribbon.
+        if (ribbon?.record !== shown) {
+          const root = el("div", "isl");
+          ribbonDesk.replaceChildren(root);
+          ribbon = { record: shown, paint: pitaBiasa(root, linesOf(shown), `${song.title} · ${song.artist}`) };
+          setPlaying(playing);
+        }
+        const { i, f } = at(shown);
+        ribbon.paint({ i, f: Math.min(1, f) });
+      }
+      group("ribbon-bar", "Ukuran", [["Asli", false], ["Diperbesar", true]], (v) => ribbonDesk.classList.toggle("big", v));
+
+      // ── Kartu lirik ──
+      const newCss = document.getElementById("baru").textContent;
+      /** What the user has set today: transparent on, Miku and the cover off, 500 px wide, 19 px words. */
+      const look = { transparent: true, romaji: true, miku: false, cover: false, locked: false, through: false, size: 19, opacity: 0.25 };
+      const cards = [];
+      /** One card: the page of lyrics.html in an iframe, drawn as src/lyrics/main.ts draws it. */
+      function card(stage, { set = {}, fixed = false } = {}) {
+        const frame = el("iframe");
+        frame.title = "Kartu lirik";
+        frame.tabIndex = -1;
+        frame.srcdoc = `<!doctype html><html><head><style>${cardCss}</style><style>${newCss}</style></head><body>
+          <div id="lyrics"><div id="song"><span id="song-art" class="has-art"><img alt="" draggable="false" src='${COVER}'></span>
+          <span id="song-text"><b id="song-title">Lagu Contoh</b><span id="song-artist">Miku Demo</span></span>
+          <span id="song-grip" aria-hidden="true">⋮⋮</span></div><canvas id="song-miku" aria-hidden="true"></canvas><div id="rows"></div></div></body></html>`;
+        stage.append(frame);
+        const c = { stage, frame, set, fixed, shown: "", x: null, y: null };
+        frame.addEventListener("load", () => {
+          c.doc = frame.contentDocument;
+          if (!fixed) wire(c);
+          cards.push(c);
+        });
+        return c;
+      }
+
+      function wire(c) {
+        const { doc, frame } = c;
+        let from = null;
+        doc.addEventListener("pointerdown", (e) => {
+          closeMenu();
+          if (e.button || look.locked) return;
+          from = [e.screenX - c.x, e.screenY - c.y];
+          doc.documentElement.setPointerCapture(e.pointerId);
+        });
+        doc.addEventListener("pointermove", (e) => {
+          if (!from) return;
+          c.x = e.screenX - from[0]; c.y = e.screenY - from[1];
+        });
+        for (const end of ["pointerup", "pointercancel"]) doc.addEventListener(end, () => { from = null; });
+        doc.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          const b = frame.getBoundingClientRect();
+          openMenu(b.left + e.clientX, b.top + e.clientY);
+        });
+      }
+
+      function paint(c) {
+        const o = { ...look, ...c.set }, { doc, frame } = c, lines = linesOf(shown).map(bothWays), root = doc.documentElement, body = doc.body;
+        const { i, f } = at(shown);
+        for (const [k, v] of Object.entries({ "--lyrics-size": `${o.size}px`, "--lyrics-opacity": o.opacity })) root.style.setProperty(k, v);
+        for (const [k, v] of Object.entries(skinProperties(SKIN_THEMES[variant]))) root.style.setProperty(k, v);
+        root.classList.toggle("force", force);
+        for (const [k, on] of Object.entries({ "see-through": o.transparent, "no-miku": !o.miku, "no-cover": !o.cover, locked: o.locked })) body.classList.toggle(k, on);
+        frame.style.pointerEvents = c.fixed || o.through ? "none" : "";
+
+        const rows = doc.getElementById("rows"), key = `${i}|${o.romaji}|${shown.id}`;
+        if (key !== c.shown) {
+          const read = (l) => (l ? (o.romaji && l[1]) || l[0] || l[1] : "♪ …");
+          // The lines around the sung one skip the instrumental breaks.
+          const near = (d) => { for (let n = i + d; n >= 0 && n < lines.length; n += d) if (lines[n]) return read(lines[n]); return ""; };
+          const row = (kind, text) => {
+            const r = doc.createElement("div");
+            r.className = `row ${kind}`;
+            if (text) {
+              const line = doc.createElement("span"), ink = doc.createElement("span");
+              line.className = "line"; ink.className = kind === "current" ? "ink sing" : "ink"; ink.textContent = text;
+              line.append(ink); r.append(line);
+            }
+            return r;
+          };
+          rows.replaceChildren(row("past", near(-1)), row("current", read(lines[i])), row("next", near(1)));
+          if (c.shown && c.shown.split("|")[0] !== String(i)) rows.children[1].classList.add("enter");
+          c.shown = key;
+        }
+        rows.querySelector(".sing").style.setProperty("--sung", lines[i] ? `${(Math.min(1, f) * 100).toFixed(1)}%` : "0%");
+
+        // main.ts fitWindow: the window is as tall as what the card holds.
+        const style = doc.defaultView.getComputedStyle(doc.getElementById("lyrics"));
+        const tall = Math.ceil(Math.max(90, rows.scrollHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), o.miku ? 66 : 0));
+        frame.style.width = "500px"; frame.style.height = `${tall}px`;
+        if (c.fixed || c.x === null) { c.x = (c.stage.clientWidth - 500) / 2; c.y = (c.stage.clientHeight - tall) / 2; }
+        frame.style.left = `${c.x}px`; frame.style.top = `${c.y}px`;
+
+        const m = doc.getElementById("song-miku"), z = (devicePixelRatio || 1);
+        if (o.miku) {
+          m.width = Math.round(58 * z); m.height = Math.round(58 * z);
+          const x = m.getContext("2d"), k = 58 / CHIBI_W * z;
+          x.setTransform(k, 0, 0, k, 0, m.height - CHIBI_H * k);
+          drawChibi(x, playing ? "singing" : "idle", moves() ? clock : 0, variant, { noShadow: true });
+        }
+      }
+
+      // ── The menu ──
+      const menu = document.getElementById("menu");
+      const closeMenu = () => { menu.hidden = true; };
+      function openMenu(x, y) {
+        const item = (label, key) => {
+          const tag = el("i", look[key] ? "on" : "", look[key] ? "on" : "off"), b = el("button", "", label, tag);
+          b.setAttribute("role", "menuitemcheckbox"); b.setAttribute("aria-checked", look[key]);
+          b.onclick = () => { look[key] = !look[key]; closeMenu(); syncToggles(); };
+          return b;
+        };
+        const slider = (label, key, min, max, step) => {
+          const input = Object.assign(document.createElement("input"), { type: "range", min, max, step });
+          input.value = look[key]; input.oninput = () => { look[key] = Number(input.value); };
+          return el("label", "", label, input);
+        };
+        menu.replaceChildren(item("Kunci posisi", "locked"), item("Tembus klik", "through"), el("hr"),
+          slider("Ukuran teks", "size", 10, 40, 1), slider("Opasitas", "opacity", 0, 1, 0.05), el("hr"),
+          item("Mode transparan", "transparent"), item("Romaji", "romaji"), item("Tampilkan Miku di card", "miku"), item("Tampilkan cover album", "cover"));
+        menu.hidden = false;
+        menu.style.left = `${Math.max(8, Math.min(x, innerWidth - 236)) + scrollX}px`;
+        menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + scrollY}px`;
+      }
+      document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target)) closeMenu(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+
+
+      const toggles = Object.entries({ transparent: "Mode transparan", romaji: "Romaji", miku: "Miku", cover: "Cover album", locked: "Kunci posisi", through: "Tembus klik" }).map(([key, label]) => {
+        const b = press("", label, () => { look[key] = !look[key]; syncToggles(); });
+        document.getElementById("card-bar").append(b);
+        return [key, b];
+      });
+      function syncToggles() { for (const [key, b] of toggles) { b.classList.toggle("on", look[key]); b.setAttribute("aria-pressed", look[key]); } }
+      syncToggles();
+
+      // ── Ganti lirik ──
+      const saved = document.getElementById("saved");
+      saved.append("Tersimpan untuk lagu ini.", press("", "Lihat di pita", () => go("pita")), press("", "Lihat di kartu", () => go("kartu")));
+      const plainName = (text) => text.normalize("NFKC").toLowerCase().trim();
+      /** A check or a "not equal" sign with its word; a small window keeps only the sign, a screen reader always gets the word. */
+      const mark = (same, text) => {
+        const m = el("span", `mark ${same ? "same" : "far"}`, svg(`<path d="${same ? "m5 12.5 4.5 4.5L19 7.5" : "M5 9h14M5 15h14M16 4 8 20"}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`, 12), el("span", "", text));
+        m.title = text; m.setAttribute("role", "img"); m.setAttribute("aria-label", text);
+        return m;
+      };
+      /** One labelled fact; `playing` is the same fact of the song on air, when the two can be compared. */
+      const field = (label, value, playing) => el("div", "field", el("span", "", label), value ? el("div", "", value) : el("div", "unknown", "Tidak ada data"),
+        ...(value && playing ? [mark(plainName(value) === plainName(playing), plainName(value) === plainName(playing) ? "Sama" : "Beda")] : []));
+      const facts = (r) => {
+        const gap = Math.round(r.duration - song.duration), near = Math.abs(gap) <= 3;
+        const length = field("Durasi", clockText(r.duration) + (gap ? ` (${gap > 0 ? "+" : "−"}${Math.abs(gap)} dtk)` : ""));
+        length.append(mark(near, near ? "Pas" : "Beda"));
+        return [field("Artis", r.artist, song.artist), field("Album", r.album, song.album), length];
+      };
+
+      const lyr = (r, n) => el("div", "lyr", ...linesOf(r).slice(0, n).map((text) => el("p", "", text)));
+      // ── Covers ──
+      /** Made-up art, one per album: the picture is worked out from the album's name, so the same album always looks the same. */
+      const ART = {
+        "Album Contoh": ["#0f4c5c", "#f6bd60", "#f7ede2", '<circle cx="50" cy="56" r="26" fill="B"/><path d="M0 70h100v30H0z" fill="A"/><path d="M0 74h100M0 81h100M0 88h100" stroke="C" stroke-width="1.6"/>'],
+        "Album Lain": ["#d62839", "#1d1a31", "#ffd6e0", '<path d="M0 100 100 0v100z" fill="B"/><path d="m18 78 60-60M30 90l60-60" stroke="C" stroke-width="5"/>'],
+        "Kumpulan Lagu Terbaik Miku Demo Edisi Ulang Tahun": ["#f4a259", "#5b2a86", "#fff3d6", '<g fill="B"><circle cx="26" cy="26" r="17"/><circle cx="74" cy="74" r="17"/></g><g fill="C"><circle cx="74" cy="26" r="17"/><circle cx="26" cy="74" r="17"/></g>'],
+        "見本曲集 第一巻": ["#e8e4f0", "#7a5ea8", "#c33c54", '<path d="M50 10 88 84H12z" fill="B"/><circle cx="50" cy="60" r="13" fill="C"/>'],
+      };
+      const COVER_WAIT = 900;
+      let covers = "found"; // or "wait" / "none", to look at each on its own
+      const seen = new Set(); // albums whose look-up has answered
+      const boxes = new Set(); // covers on screen
+      const picture = ([a, b, c, shapes]) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="${a}"/>${shapes.replace(/"([ABC])"/g, (_, k) => `"${{ A: a, B: b, C: c }[k]}"`)}</svg>`; return t.content.firstChild; };
+      function fill(box) {
+        const { album } = box, art = ART[album], waiting = album && (covers === "wait" || (covers === "found" && !seen.has(album)));
+        const look = waiting ? "wait" : art && covers === "found" ? "art" : "none";
+        if (box.look === look) return;
+        box.look = look; box.classList.toggle("wait", look === "wait");
+        const miku = el("canvas");
+        box.replaceChildren(...(look === "art" ? [picture(art)] : look === "none" ? [miku, el("p", "", "Tanpa sampul")] : []));
+        box.title = look === "none" ? "Sampul tidak ada" : "";
+        if (look === "none") box.miku = miku; else delete box.miku;
+      }
+      /** The album's name stands next to it, so a screen reader skips the picture. */
+      function cover(album) {
+        const box = el("div", "cover");
+        box.album = album; box.setAttribute("aria-hidden", "true"); boxes.add(box); fill(box);
+        if (album && !seen.has(album)) setTimeout(() => { seen.add(album); boxes.forEach(fill); }, COVER_WAIT + (Object.keys(ART).indexOf(album) + 1) * 250);
+        return box;
+      }
+      /** Miku's face, dimmed, for a song without a cover. */
+      function standIn(box) {
+        const c = box.miku, z = devicePixelRatio || 1, size = Math.round(c.clientWidth * z), key = `${variant}${size}`;
+        if (!size || c.dataset.key === key) return;
+        c.dataset.key = key; c.width = c.height = size;
+        const x = c.getContext("2d"), k = size / 340;
+        x.setTransform(k, 0, 0, k, size / 2 - 260 * k, size / 2 - 225 * k);
+        drawChibi(x, "idle", 0, variant, { noShadow: true });
+      }
+
+      const option = (r, ...kids) => {
+        const n = hits.indexOf(r), e = el("div", "card", ...kids);
+        e.id = `hit-${n}`; e.setAttribute("role", "option");
+        e.onclick = () => { pick(n); input.focus({ preventScroll: true }); };
+        e.ondblclick = () => { if (!yes.disabled) close(hits[n]); };
+        return e;
+      };
+      const listbox = (cls, ...kids) => { const e = el("div", cls, ...kids); e.id = "hits"; e.setAttribute("role", "listbox"); e.setAttribute("aria-label", "Hasil pencarian"); return e; };
+
+      // ── The groups ──
+      const near = (r) => Math.abs(r.duration - song.duration) <= 3.5;
+      const GROUPS = [
+        ["Cocok", "Artis sama, durasi pas", (r) => plainName(r.artist) === plainName(song.artist) && near(r)],
+        ["Versi lain", "Artis sama, durasi beda", (r) => plainName(r.artist) === plainName(song.artist) && !near(r)],
+        ["Artis lain", "Nama artisnya tidak sama", (r) => plainName(r.artist) !== plainName(song.artist)],
+      ];
+      function build() {
+        const full = GROUPS.map(([name, why, test]) => [name, why, hits.filter(test)]), kept = full.filter(([, , mine]) => mine.length), empty = full.filter(([, , mine]) => !mine.length);
+        const groups = listbox("scroll groups", ...kept.map(([name, why, mine]) => {
+          const s = el("section", kept.length === 1 ? "alone" : "", el("header", "", el("b", "", `${name} (${mine.length})`), why), ...mine.map((r) => {
+            const head = el("div", "", el("h3", "", r.title));
+            if (r.id === used().id) head.append(el("span", "used", "Dipakai"));
+            return option(r, el("div", "top", cover(r.album), head), ...facts(r), lyr(r, 3));
+          }));
+          s.setAttribute("role", "group"); s.setAttribute("aria-label", `${name}: ${why}`);
+          return s;
+        }));
+        groups.style.setProperty("--n", kept.length);
+        if (empty.length) groups.append(el("p", "none", `Tidak ada hasil di kelompok ${empty.map(([name]) => name).join(" dan ")}.`));
+        stage.replaceChildren(groups);
+      }
+
+      // ── The window ──
+      let hits = [], sel = -1, asked = 0, timer = 0;
+      const input = Object.assign(el("input"), { type: "text", placeholder: "Cari judul atau artis", spellcheck: false, autocomplete: "off" });
+      for (const [k, v] of Object.entries({ role: "combobox", "aria-label": "Cari judul atau artis", "aria-expanded": "true", "aria-controls": "hits" })) input.setAttribute(k, v);
+      const clear = press("icon", "Hapus tulisan", () => { input.value = ""; input.focus(); void ask(); }, icon(ICONS.xmark, 11));
+      const singer = el("canvas"), stage = el("div", "stage");
+      const playingBar = el("div", "playing", cover(song.album), el("div", "what", el("h3", "", el("span", "", "Sedang diputar"), song.title),
+        el("div", "facts", ...[["Artis", song.artist], ["Album", song.album], ["Durasi", clockText(song.duration)]].map(([k, v]) => el("span", "", el("span", "", k), v)))), singer);
+      const auto = press("auto", "Kembali ke otomatis", () => close("auto")), yes = press("yes", "Pakai", () => close(hits[sel]));
+      const win = el("div", "win", el("div", "title", "Ganti lirik", press("icon", "Tutup", () => close(null), icon(ICONS.xmark, 11))),
+        el("div", "box", glass(16), input, clear), playingBar, stage, el("div", "foot", auto, press("no", "Batal", () => close(null)), yes));
+      win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Ganti lirik");
+      const past = el("div"), ink = el("span", "ink"), next = el("div");
+      const again = press("again", "Buka Ganti lirik lagi", () => open()), desk = document.getElementById("finder");
+      desk.append(el("div", "words", past, el("div", "cur", ink), next), win, again);
+
+      function open() {
+        win.hidden = false; again.hidden = true; saved.hidden = true; auto.hidden = choice === null;
+        input.value = `${song.title} ${song.artist}`;
+        input.focus({ preventScroll: true }); input.select();
+        void ask();
+      }
+      function close(result) {
+        asked++; clearTimeout(timer);
+        if (result === "auto") choice = null; else if (result) choice = result.id;
+        shown = used(); win.hidden = true; again.hidden = false; again.focus({ preventScroll: true });
+        saved.hidden = !result;
+      }
+      const chibis = new Map(); // canvas → pose
+      const stateOf = (pose, text, ...more) => { const c = el("canvas"); chibis.set(c, pose); return el("div", "state", c, el("div", "", text, ...more)); };
+      const say = (...what) => { hits = []; sel = -1; const s = stateOf(...what); s.setAttribute("role", "status"); stage.replaceChildren(s); settle(); };
+      const offline = (act) => ["error", "Layanan lirik tidak bisa dihubungi atau sedang sibuk.", press("", "Coba lagi", act)];
+      function settle() {
+        yes.disabled = sel < 0 || hits[sel].id === used().id;
+        stage.querySelectorAll('[role="option"]').forEach((e) => e.setAttribute("aria-selected", e.id === `hit-${sel}`));
+        if (sel >= 0) input.setAttribute("aria-activedescendant", `hit-${sel}`); else input.removeAttribute("aria-activedescendant");
+      }
+      /** Scrolls the results only, never the page around the window. */
+      function reveal() {
+        const e = document.getElementById(`hit-${sel}`), box = e?.closest(".scroll");
+        if (!box) return;
+        const head = e.previousElementSibling?.tagName === "HEADER" ? e.parentElement : e; // the first card brings its group's name along
+        const a = { top: head.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom }, b = box.getBoundingClientRect();
+        if (a.top < b.top + 2) box.scrollTop += a.top - b.top - 2; else if (a.bottom > b.bottom - 8) box.scrollTop += Math.min(a.bottom - b.bottom + 8, a.top - b.top - 2);
+      }
+      function pick(n) { sel = n; shown = hits[n]; settle(); reveal(); }
+      const step = (by) => { if (hits.length) pick((sel + (sel < 0 && by < 0 ? 0 : by) + hits.length) % hits.length); };
+      async function ask() {
+        clearTimeout(timer);
+        const mine = ++asked, q = input.value.trim();
+        clear.hidden = !input.value; shown = used();
+        if (!q) return say("idle", "Tulis judul lagu atau nama artisnya.");
+        say("searching", "Mencari lirik…");
+        try {
+          const answer = await search(q);
+          if (mine !== asked) return;
+          if (!answer.length) return say("question", "Tidak ketemu. Coba judulnya saja, tanpa nama artis.");
+          hits = GROUPS.flatMap(([, , test]) => answer.filter(test)); sel = hits.findIndex((r) => r.id === used().id);
+          build(); settle(); reveal();
+        } catch {
+          if (mine === asked) say(...offline(() => { input.focus({ preventScroll: true }); void ask(); }));
+        }
+      }
+      input.oninput = () => { clear.hidden = !input.value; asked++; yes.disabled = true; clearTimeout(timer); timer = setTimeout(ask, 350); };
+      win.onkeydown = (e) => {
+        if (e.isComposing) return;
+        if (e.key === "Escape") { e.preventDefault(); close(null); }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); }
+        if (e.key === "Enter" && e.target === input && !yes.disabled) { e.preventDefault(); close(hits[sel]); }
+      };
+
+
+
+      // The song's own cover, the one the window shows, on both cards.
+      const art = picture(ART[song.album]);
+      art.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      const COVER = `data:image/svg+xml,${encodeURIComponent(art.outerHTML)}`;
+      card(document.getElementById("card"));
+
+      const sameArtist = (r) => plainName(r.artist) === plainName(song.artist);
+      group("demo", "Contoh hasil", [["Lengkap", () => true], ["Tanpa Versi lain", (r) => !sameArtist(r) || near(r)], ["Artis lain saja", (r) => !sameArtist(r)]], (v) => { pool = v; if (win.hidden) open(); else void ask(); });
+      group("demo", "Sampul", [["Datang menyusul", "found"], ["Masih dimuat", "wait"], ["Tidak ada", "none"]], (v) => { covers = v; if (v === "found") { seen.clear(); setTimeout(() => { Object.keys(ART).concat("Konser Contoh").forEach((a) => seen.add(a)); boxes.forEach(fill); }, COVER_WAIT); } boxes.forEach(fill); });
+      group("demo", "Jendela", [["1040 × 720", [1040, 720]], ["760 × 560", [760, 560]]], ([w, h]) => { win.style.setProperty("--w", `${w}px`); win.style.setProperty("--h", `${h}px`); reveal(); });
+      group("demo", "Internet", [["Nyala", true], ["Mati", false]], (v) => { online = v; if (!win.hidden) void ask(); });
+      function paintMiku(c, pose) {
+        const z = devicePixelRatio || 1, k = c.clientWidth / CHIBI_W;
+        if (!k) return;
+        c.width = Math.round(c.clientWidth * z); c.height = Math.round(c.clientHeight * z);
+        const x = c.getContext("2d");
+        x.setTransform(k * z, 0, 0, k * z, 0, c.height - CHIBI_H * k * z);
+        drawChibi(x, pose, playing && !still.matches ? performance.now() / 1000 : 0, variant, { noShadow: true });
+      }
+      const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+      function paintFinder() {
+        const { i, f } = at(shown), lines = linesOf(shown);
+        put(past, lines[i - 1] ?? ""); put(ink, lines[i]); put(next, lines[i + 1] ?? ""); ink.style.setProperty("--sung", `${f * 100}%`);
+        paintMiku(singer, playing ? "singing" : "idle");
+        for (const b of boxes) if (b.isConnected) { if (b.miku) standIn(b); } else boxes.delete(b);
+        for (const [c, pose] of chibis) if (c.isConnected) paintMiku(c, pose); else chibis.delete(c);
+      }
+
+      // ── Kartu hilang sendiri: the app's own rule (src/lyrics/state.ts) decides ──
+      const autoCard = card(document.getElementById("auto"), { fixed: true, set: { transparent: false, miku: true, cover: true, romaji: true, size: 19, opacity: 0.25 } });
+      const why = document.getElementById("auto-why");
+      let media = "found", up = false, waiting = null, hideAt = 0;
+      function decide() {
+        if (playing && media !== "video") waiting = null;
+        const act = autoAction({ enabled: true, up, waiting, playing, hasTrack: true, hasSong: media !== "video", words: media === "found" ? "found" : "none" });
+        if (act === "show") up = true;
+        if (act === "show" || act === "hide") waiting = null;
+        if (act === "hide") up = false;
+        if (act === "wait" || act === "hold") { waiting = act === "wait" ? "pause" : "takeover"; hideAt = performance.now() + (act === "wait" ? HIDE_AFTER_PAUSE_MS : HOLD_MAX_MS); }
+      }
+      function paintAuto(t) {
+        if (waiting && t >= hideAt) { waiting = null; up = false; }
+        autoCard.frame.style.visibility = up ? "" : "hidden";
+        put(why, waiting ? `Dijeda. Kartu hilang dalam ${Math.ceil((hideAt - t) / 1000)} detik, kecuali diputar lagi.`
+          : up ? "Lagunya diputar dan liriknya ketemu, jadi kartunya tampil."
+          : media === "video" ? "Yang diputar video biasa, bukan lagu, jadi kartunya tidak tampil."
+          : media === "none" ? "Lagu ini tidak punya lirik, jadi kartunya tidak tampil."
+          : "Lagunya dijeda lebih dari 10 detik, jadi kartunya hilang. Tekan Putar untuk memunculkannya lagi.");
+      }
+      group("auto-bar", "Yang diputar", [["Lagu berlirik", "found"], ["Lagu tanpa lirik", "none"], ["Video biasa", "video"]], (v) => { media = v; if (!playing) setPlaying(true); else decide(); });
+
+      // ── Pita Kabar: one island, every kind of news ──
+      const news = (() => {
+        const WIDTH = 364, STAY_MS = 10_000, GUARD_MS = 600, OPEN_MS = 380, SWAP_MS = 130, CLOSE_MS = 300;
+        const why = document.getElementById("notice-why"), desk = document.getElementById("notices");
+        const SHAPES = {
+          check: "M5 12.5 10 17.5 19.5 7", cross: "M6.5 6.5l11 11M17.5 6.5l-11 11", moon: "M19 14.5A8 8 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z", bang: "M12 4v10M12 19.5v.1",
+          calendar: "M5 6.5h14V20H5zM5 11h14M9 4v4M15 4v4", down: "M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14",
+          shield: "M12 3.5 19 6v6c0 4-3 7-7 8.5C8 19 5 16 5 12V6zM12 8.5v4M12 15.7v.1", ask: "M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .6-1.5 1.2-1.5 2.3M12 18.5v.1",
+        };
+        const mark = (name, size = 13) => { const i = svg(`<path d="${SHAPES[name]}" fill="none" stroke="currentColor" stroke-width="${name === "bang" ? 4 : 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`, size); i.classList.add(name); return i; };
+
+        let long = false, turn = 0;
+        const project = () => (long ? "perbaikan-halaman-keranjang-dan-pembayaran" : "toko-online");
+        const command = () => (long
+          ? "npm run build && npm test -- --reporter=dot && node scripts/buat-laporan.mjs --masuk ./hasil/tes --keluar ./laporan/keranjang.html --judul \"Laporan halaman keranjang\" && node scripts/kirim-laporan.mjs --berkas ./laporan/keranjang.html --tujuan ./arsip/2026/desember --timpa && rm -rf ./hasil/tes ./hasil/sementara"
+          : "npm run build && npm test");
+        const APPS = [["whatsapp", "#25d366", "WhatsApp"], ["discord", "#949cf7", "Discord"], ["line", "#06c755", "LINE"]];
+        // `play` is one of the app's own animations and takes the place of a pose.
+        const TYPES = {
+          done: { label: "Agen selesai", kind: "Selesai", icon: "check", c: "#5fd37a", pose: "happy", title: project, msg: () => "42 tes lolos", agents: "Halaman Agents terbuka, langsung ke proyek itu. Gambar contoh, klik untuk menutup." },
+          fail: { label: "Agen gagal", kind: "Gagal", icon: "cross", c: "#ff7fa6", pose: "error", title: project, msg: () => "Berhenti di npm test", agents: "Halaman Agents terbuka, supaya kelihatan berhenti di mana. Gambar contoh, klik untuk menutup." },
+          rest: { label: "Waktunya istirahat", kind: "Istirahat", icon: "moon", c: "#b9a5ff", pose: "yawn", title: () => "Istirahat dulu, yuk", msg: () => "Agen sudah kerja 50 menit", go: "Ditutup. Selamat istirahat." },
+          chat: { label: "Pesan baru", play: drawPing, title: () => (long ? "Grup Contoh Persiapan Acara Akhir Tahun" : "Teman Contoh"), msg: () => (long ? "Besok jadi kumpul jam tujuh? Kalau jadi, tolong bawa kabel panjang sama speaker kecil yang kemarin, soalnya punyaku masih dipinjam" : "Besok jadi kumpul jam 7?"), act: "Balas", go: "Percakapannya terbuka di aplikasinya." },
+          app: { label: "Notifikasi aplikasi", kind: "Notifikasi", icon: "bang", c: "var(--miku-bright)", play: drawDrop, plain: true, title: () => "Pemutar Contoh", msg: () => (long ? "Unduhan daftar putar selesai, 24 lagu siap diputar tanpa internet" : "Unduhan selesai") },
+          meet: { label: "Jadwal", kind: "Jadwal", icon: "calendar", c: "#7cc7ff", pose: "wave", title: () => (long ? "Rapat evaluasi halaman keranjang bersama tim desain" : "Rapat tim"), msg: () => "Mulai 5 menit lagi", act: "Gabung", go: "Halaman Calendar terbuka." },
+          news: { label: "Versi baru", kind: "Pembaruan", icon: "down", c: "var(--miku-bright)", pose: "proud", title: () => "Miku 9.9.9", msg: () => "Versi baru tersedia", act: "Perbarui", go: "Kartu pembaruan terbuka." },
+          allow: { label: "Izin agen", kind: "Butuh izin", flag: "Izin", icon: "shield", c: "#ffd36b", pose: "approval", title: project, msg: () => "Mau menjalankan perintah", must: true },
+          ask: { label: "Pertanyaan agen", kind: "Bertanya", flag: "Tanya", icon: "ask", c: "#7cc7ff", pose: "question", title: project, msg: () => "Butuh jawabanmu", must: true, q: () => (long ? "Halaman keranjang butuh tempat menyimpan data. Mau pakai yang mana untuk versi pertama?" : "Simpan data keranjang di mana?"), picks: () => (long ? ["PostgreSQL di server", "SQLite di komputer ini", "Berkas JSON", "Terserah kamu"] : ["PostgreSQL", "SQLite", "Berkas JSON"]) },
+        };
+        const item = (type) => { const app = type === "chat" ? APPS[turn++ % APPS.length] : null, t = TYPES[type]; return { t, type, app, kind: app ? app[2] : t.kind, c: app ? app[1] : t.c, title: t.title(), msg: t.msg() }; };
+
+        // ── Miku ──
+        const NO_FX = new Set(["ticks", "dots", "bang", "question", "sweat", "stars", "zzz", "hearts", "lines", "star", "winkStar", "tear", "vein", "notes"]);
+        /** `paint` draws in design units with (260, y0) at (x, y), k px a unit. Both axes keep one scale. */
+        function stage(c, k, x, y, y0, paint) {
+          const w = c.clientWidth, h = c.clientHeight, z = (devicePixelRatio || 1) * (c.currentCSSZoom ?? 1), W = Math.round(w * z), H = Math.round(h * z);
+          if (!W || !H) return;
+          if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+          const pen = c.getContext("2d");
+          pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, W, H);
+          pen.setTransform(k * z, 0, 0, k * z, (x - 260 * k) * z, (y - y0 * k) * z);
+          paint(pen, still.matches ? 0 : performance.now() / 1000);
+        }
+        /** A pose that sways at her joints, as in the lyrics ribbon. */
+        const swaying = (pose) => (pen, t) => {
+          const beat = (t * Math.PI * 2) / 2.8, much = still.matches ? 0 : 5, a = much * Math.sin(beat);
+          drawChibi(pen, pose, t, variant, { noShadow: true, skipFx: NO_FX, joints: { body: -0.25 * much * Math.sin(beat - 0.4), head: a, tails: [1 - a + 0.8 * much * Math.cos(beat - 0.5), -1 - a + 0.65 * much * Math.cos(beat - 1)] } });
+        };
+        function paintMiku(it) {
+          if (!it.t.play) return stage(miku, 0.196, 50, 6, 54, swaying(it.t.pose));
+          // drawPing and drawDrop leave PING_TOP over her head. A little further out than the bust, so the bubble by her
+          // ear and the card in her hands are both inside.
+          const since = still.matches ? 60 : (performance.now() - it.from) / 1000;
+          stage(miku, 0.16, 50, 1, PING_TOP - 22, (pen, t) => { if (since >= 0 || it.t.play === drawPing) it.t.play(pen, Math.max(0, since), t, variant); });
+        }
+
+        // ── The island ──
+        const face = el("canvas"), closed = el("div", "closed synth on", el("span", "eq", ...Array.from({ length: 7 }, () => el("i"))), el("span", "text", "Lagu Contoh"), el("span", "shelf", "4"));
+        const home = el("div", "home", closed, face), isle = el("div", "isle", home);
+        const deck = press("deck", "Tutup halaman Agents", () => { deck.remove(); put(why, "Kabarnya sudah dilihat."); }, "");
+        deck.style.background = `url("${deckShot}") -130px 0 / 760px auto`;
+        desk.append(isle);
+        let now = null, queue = [], waiting = [], held = false, born = 0, leaveAt = 0, timer = 0, quiet = 0, run = 0, last = ["app"];
+        let body = null, rest = null, tools = null, miku = null, line = null, typing = null, flag = null;
+
+        const say = (text) => { if (text) { put(why, text); quiet = performance.now() + 4000; } };
+        const hold = (on) => { held = on; if (body && !now?.t.must) { body.classList.toggle("read", on); fit(); } };
+        isle.onpointerenter = isle.onpointermove = () => { if (now && !held) hold(true); };
+        isle.onpointerleave = () => hold(false);
+
+        function play(...types) { last = types; run++; clearTimeout(timer); deck.remove(); quiet = 0; waiting = []; queue = types.map(item); next(); }
+        /** A request goes first; the news it pushes aside comes back with its own ten seconds, its animation already played. */
+        function arrive(type) {
+          const it = item(type);
+          if (now && it.t.must && !now.t.must) { queue.unshift(it, now); return next(); }
+          queue.push(it); now ? count() : next();
+        }
+        /** The next one takes the open island's place without it closing in between. */
+        function next() {
+          clearTimeout(timer);
+          const old = body, it = queue.shift();
+          now = body = line = typing = null; held = false;
+          if (old) { old.classList.add("off"); old.inert = true; setTimeout(() => old.remove(), it ? SWAP_MS : CLOSE_MS); }
+          if (it) timer = setTimeout(() => show(it), old ? SWAP_MS : 40); else shut();
+        }
+        function leave(text) { next(); say(text); }
+        function open(it) { if (it.t.agents) { queue = []; leave(it.t.agents); desk.append(deck); } else leave(it.t.go); }
+        /** Nanti: the island closes but keeps a labelled flag, which opens the request again. */
+        function later() { waiting.push(now); next(); say("Pulaunya mengecil, tandanya tetap ada sampai dijawab. Klik tanda itu untuk membukanya lagi."); }
+        function shut() {
+          isle.classList.remove("open"); flag?.remove(); flag = null;
+          let w = 160;
+          if (waiting.length) {
+            const t = waiting[0].t, n = waiting.length;
+            flag = press("flag", `${t.kind}, buka lagi`, () => { queue.unshift(waiting.shift()); next(); }, mark(t.icon, 12), n > 1 ? `${t.flag} +${n - 1}` : t.flag);
+            home.append(flag); w = 163 + flag.offsetWidth + 7;
+          }
+          isle.style.width = `${w}px`; isle.style.height = "24px";
+        }
+        function show(it) {
+          const t = it.t, wasOpen = isle.classList.contains("open");
+          now = it; born = performance.now(); leaveAt = born + STAY_MS;
+          it.from ??= born + (wasOpen ? SWAP_MS : OPEN_MS); // she drops in once the shape is there; not again when it is re-opened
+          const text = el("span", "", it.title), title = t.must || t.plain ? el("div", "title", text) : press("title", `${it.kind}. ${it.title}. ${it.msg}`, () => open(it), text);
+          miku = el("canvas", `miku${t.play ? " acts-out" : ""}`); tools = el("div", "tools"); rest = el("div", "rest"); rest.hidden = true;
+          const hd = el("div", "hd", miku, el("div", "kind", it.app ? appIcon(it.app[0], it.app[1]) : mark(t.icon), el("span", "", it.kind)), title, el("div", "msg", it.msg), tools);
+          if (t.act) hd.append(press("pill act", t.act, () => (it.type === "chat" ? reply(it) : leave(it.type === "meet" ? "Tautan rapatnya terbuka di browser." : "Unduhan versi baru dimulai."))));
+          body = el("div", `body off${t.must ? " must" : ""}`, hd, rest); body.setAttribute("role", t.must ? "group" : "status");
+          if (!t.must && !t.plain) { line = el("i"); body.append(el("div", "left", line)); }
+          isle.style.setProperty("--c", it.c); isle.append(body);
+          if (t.must) request(it);
+          count(); fit(); void body.offsetWidth; isle.classList.add("open"); body.classList.remove("off");
+        }
+        /** The shape takes the size its content has; the content never changes width. */
+        function fit() {
+          if (!body) return;
+          const hd = body.firstChild;
+          isle.style.width = `${WIDTH}px`; isle.style.height = `${body.offsetHeight + 1}px`; isle.style.setProperty("--floor", `${hd.offsetHeight}px`);
+        }
+        function count() {
+          if (!now) return;
+          const n = queue.length, t = now.t;
+          tools.replaceChildren(...(n ? [t.must || t.plain ? el("span", "more", `+${n}`) : press("more", `${n} kabar lagi, lanjut`, () => leave(""), `+${n}`)] : []),
+            ...(t.must || t.plain ? [] : [press("x", "Tutup", () => leave("Ditutup. Kabarnya tetap ada di halaman Notif."), mark("cross", 10))]));
+        }
+        /** Clicks count only after a moment: it may have opened under a busy cursor. */
+        const guard = (act) => () => { if (performance.now() - born >= GUARD_MS) act(); };
+
+        function reply(it) {
+          const input = Object.assign(el("input", "say"), { type: "text", placeholder: "Tulis balasan…" }), send = press("pill", "Kirim", () => leave("Balasan terkirim. Hanya terkirim kalau kamu menekan Kirim atau Enter."));
+          input.setAttribute("aria-label", `Balas ${it.title}`); send.disabled = true;
+          const act = body.querySelector(".act"), back = press("x", "Batal membalas", () => { rest.hidden = true; act.hidden = false; typing = null; fit(); act.focus({ preventScroll: true }); }, mark("cross", 10));
+          input.oninput = () => { send.disabled = !input.value.trim(); };
+          input.onkeydown = (e) => { if (e.isComposing) return; if (e.key === "Enter" && !send.disabled) send.click(); if (e.key === "Escape") back.click(); };
+          rest.replaceChildren(el("div", "form", input, send, back)); rest.hidden = false; act.hidden = true; typing = input; fit(); input.focus({ preventScroll: true });
+        }
+        function request(it) {
+          const b = (cls, label, act) => press(`pill ${cls}`, label, guard(act)), wait = b("l end", "Nanti", later);
+          rest.hidden = false;
+          if (it.type === "ask") {
+            rest.append(el("div", "q", it.t.q()), el("div", "acts", ...it.t.picks().map((p) => b("s", p, () => leave(`Jawabanmu terkirim: ${p}.`)))), el("div", "acts", b("l", "Jawab di terminal", () => leave("Terminal agennya terbuka.")), wait));
+            return;
+          }
+          const cmd = el("div", "cmd", it.command ??= command()), yes = b("", "Izinkan", () => leave("Diizinkan. Agen lanjut bekerja.")), always = b("s", "Selalu", () => say("Perintah seperti ini tidak ditanyakan lagi. Yang ini masih menunggu: tekan Izinkan."));
+          const note = el("div", "note", b("s", "Lihat semua", () => { cmd.classList.replace("cut", "full"); cmd.tabIndex = 0; note.hidden = true; yes.disabled = always.disabled = false; it.seen = true; cmd.focus({ preventScroll: true }); fit(); }), el("span", "", "Perintahnya terpotong. Buka semuanya dulu, baru Izinkan dan Selalu bisa ditekan."));
+          rest.append(cmd, note, el("div", "acts", yes, b("s", "Tolak", () => leave("Ditolak. Agen tidak menjalankan perintah itu.")), always, wait));
+          const over = cmd.scrollHeight > cmd.clientHeight + 1;
+          note.hidden = !over || !!it.seen; yes.disabled = always.disabled = over && !it.seen;
+          if (over) cmd.classList.add(it.seen ? "full" : "cut");
+        }
+
+        function paint(t) {
+          closed.classList.toggle("live", playing);
+          stage(face, 0.076, 11, 11, 205, swaying("idle"));
+          if (!now) return;
+          if (!now.t.must) {
+            if (held || (typing && (document.activeElement === typing || typing.value)) || body.querySelector(":focus-visible")) leaveAt = t + STAY_MS;
+            if (t >= leaveAt) return leave("Hilang sendiri. Bukan berarti dibaca: kabarnya tetap ada di halaman Notif.");
+            if (line) line.style.width = `${Math.min(100, ((leaveAt - t) / STAY_MS) * 100)}%`;
+          }
+          paintMiku(now);
+          if (t > quiet && t - born > 300) put(why, now.t.must ? "Menunggu jawabanmu, tidak hilang sendiri. Klik di luar tombol tidak menjawab apa pun."
+            : leaveAt - t > STAY_MS - 1 ? "Ditahan selama kursor di atasnya atau kamu sedang mengetik. Setelah itu 10 detiknya mulai lagi."
+            : `Hilang sendiri dalam ${Math.ceil((leaveAt - t) / 1000)} detik.${now.t.plain ? " Notifikasi biasa tidak punya tombol dan tidak membuka apa pun." : ""}${queue.length ? ` ${queue.length} kabar lagi menunggu giliran.` : ""}`);
+        }
+
+        const interrupt = () => { play("chat"); const mine = run; setTimeout(() => { if (mine === run) arrive("allow"); }, 1800); };
+        // Closes first, so the whole opening is seen again.
+        const again = () => { const mine = ++run; queue = []; waiting = []; next(); setTimeout(() => { if (mine === run) play(...last); }, 450); };
+        document.getElementById("notice-bar").append(...Object.entries(TYPES).map(([k, t]) => press("", t.label, () => play(k))), press("", "Dua sekaligus", () => play("done", "chat")), press("", "Izin menyela pesan", interrupt), press("", "Ulangi", again));
+        group("notice-bar", "Teks", [["Pendek", false], ["Panjang", true]], (v) => { long = v; play(...last); });
+        return { paint, play, idle: () => !now && !waiting.length && !deck.isConnected };
+      })();
+
+      // ── Page controls ──
+      const pause = press("", "Jeda", () => setPlaying(!playing)), pauseAuto = press("", "Jeda", () => setPlaying(!playing));
+      document.getElementById("bar").append(pause);
+      document.getElementById("auto-bar").append(pauseAuto);
+      function setPlaying(v) {
+        playing = v;
+        for (const b of [pause, pauseAuto]) { b.textContent = b.title = v ? "Jeda" : "Putar"; b.setAttribute("aria-label", b.title); }
+        for (const b of plays) {
+          b.replaceChildren(icon(v ? ICONS.pause : ICONS.play));
+          b.title = v ? "Jeda" : "Putar"; b.setAttribute("aria-label", b.title);
+        }
+        decide();
+      }
+      const wear = (v) => { variant = v; applySkin(v, undefined, false); };
+      group("bar", "Skin", [["Classic", "classic"], ["Snow", "snow"], ["Sakura", "sakura"]], wear);
+      group("bar", "Latar", [["Biasa", ""], ["Gelap", "#0e1116"], ["Terang", "#ffffff"], ["Ramai", "repeating-linear-gradient(115deg, #fff 0 26px, #ffd479 26px 60px, #f6719c 60px 92px, #14233c 92px 130px, #6fc3ff 130px 170px)"]],
+        (v) => { if (v) document.documentElement.style.setProperty("--wall", v); else document.documentElement.style.removeProperty("--wall"); });
+      group("bar", "Gerak", [["Selalu", true], ["Ikuti Windows", false]], (v) => { force = v; document.documentElement.classList.toggle("force", v); });
+      wear(variant);
+      decide();
+
+      // ── The menu between the parts ──
+      const PARTS = { pita: "Pita lirik", kartu: "Kartu lirik", ganti: "Ganti lirik", hilang: "Kartu hilang sendiri", kabar: "Pita Kabar" };
+      const PAINT = { pita: paintRibbon, kartu: () => cards.filter((c) => !c.fixed).forEach(paint), ganti: paintFinder, hilang: (t) => { paintAuto(t); cards.filter((c) => c.fixed).forEach(paint); }, kabar: news.paint };
+      const keys = Object.keys(PARTS), tabs = document.getElementById("tabs");
+      let part = "";
+      const tab = Object.fromEntries(keys.map((key) => {
+        const b = el("button", "", PARTS[key]), panel = document.getElementById(`part-${key}`);
+        b.type = "button"; b.id = `tab-${key}`; b.setAttribute("role", "tab"); b.setAttribute("aria-controls", panel.id);
+        panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", b.id);
+        b.onclick = () => go(key);
+        tabs.append(b);
+        return [key, b];
+      }));
+      tabs.onkeydown = (e) => {
+        const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (!by) return;
+        e.preventDefault();
+        const to = keys[(keys.indexOf(part) + by + keys.length) % keys.length];
+        go(to); tab[to].focus();
+      };
+      function go(key) {
+        if (key === part) return;
+        // Leaving the window without Pakai is a Batal: a result only being tried must not stay on the ribbon.
+        if (part === "ganti" && !win.hidden) close(null);
+        part = key; closeMenu();
+        for (const k of keys) {
+          document.getElementById(`part-${k}`).hidden = k !== key;
+          tab[k].setAttribute("aria-selected", k === key); tab[k].tabIndex = k === key ? 0 : -1;
+        }
+        pause.hidden = key === "hilang"; // that part has its own, next to what is playing
+        history.replaceState(null, "", `#${key}`);
+        if (key === "ganti") open();
+        if (key === "kabar" && news.idle()) news.play("app");
+      }
+      // A narrower browser must not leave a dragged card out of reach: back to the middle.
+      addEventListener("resize", () => cards.forEach((c) => { c.x = null; }));
+      go(keys.includes(location.hash.slice(1)) ? location.hash.slice(1) : "pita");
+
+      let last = performance.now();
+      function frame(t) {
+        if (playing) clock += Math.min(0.1, (t - last) / 1000);
+        last = t;
+        PAINT[part](t);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

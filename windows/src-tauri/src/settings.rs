@@ -70,6 +70,8 @@ pub struct Settings {
     /// Stored as it comes, like `mochi_outfit`: src/mochi/wardrobe.ts reads
     /// anything it doesn't know as "auto".
     pub miku_variant: String,
+    /// Miku herself keeps moving, even with Windows' animation effects off.
+    pub miku_moves: bool,
     /// A colour of the user's own for a pill's Mochi, by pill ID ("#RRGGBB"),
     /// picked in Settings → Active pills. Empty means the catalog's colours.
     /// Kept as it comes, like `mochi_outfit`: src/core/pill-colors.ts reads
@@ -103,6 +105,8 @@ pub struct Settings {
     /// Ask NetEase Cloud Music for word-timed lyrics first (the karaoke fills
     /// word by word). On by default; off, LRCLIB alone is asked.
     pub lyrics_netease: bool,
+    /// Change lyrics asks Apple for album covers.
+    pub finder_covers: bool,
     /// Under a romanised line, the words as they are written.
     pub lyrics_show_original: bool,
     /// The overlay card's see-through amount, 0…1.
@@ -215,6 +219,7 @@ impl Default for Settings {
             shortcuts: Default::default(),
             mochi_outfit: "auto".into(),
             miku_variant: "auto".into(),
+            miku_moves: true,
             pill_colors: BTreeMap::new(),
             language: String::new(),
             desktop_mochi: DesktopMochiPref::default(),
@@ -224,6 +229,7 @@ impl Default for Settings {
             lyrics_romanize: true,
             lyrics_videos: false,
             lyrics_netease: true,
+            finder_covers: true,
             lyrics_show_original: true,
             lyrics_opacity: 0.25,
             lyrics_font_size: 16.0,
@@ -656,6 +662,7 @@ mod tests {
   "shortcuts": { "openChat": { "keys": "Ctrl+Shift+K", "enabled": false } },
   "mochiOutfit": "witchHat",
   "mikuVariant": "sakura",
+  "mikuMoves": false,
   "pillColors": { "integration_claude": "#2DD4BF" },
   "language": "pt-BR",
   "desktopMochi": { "onDesktop": true, "spot": { "x": 1500.5, "y": -300.0, "space": "screen" } },
@@ -665,6 +672,7 @@ mod tests {
   "lyricsRomanize": true,
   "lyricsVideos": false,
   "lyricsNetease": false,
+  "finderCovers": false,
   "lyricsShowOriginal": true,
   "lyricsOpacity": 0.25,
   "lyricsFontSize": 16.0,
@@ -1093,6 +1101,7 @@ mod tests {
                 "shortcuts",
                 "mochiOutfit",
                 "mikuVariant",
+                "mikuMoves",
                 "pillColors",
                 "language",
                 "desktopMochi",
@@ -1102,6 +1111,7 @@ mod tests {
                 "lyricsRomanize",
                 "lyricsVideos",
                 "lyricsNetease",
+                "finderCovers",
                 "lyricsShowOriginal",
                 "lyricsOpacity",
                 "lyricsFontSize",

@@ -147,7 +147,7 @@ function showsAlert(pill: string, focused: boolean): boolean {
   if (State.pendingApproval) return false;
   if (focused) return true;
   if (!State.settings.alertsFromAllPills) return false;
-  if (State.mode === "expanded" && !["overview", "finished", "error", "empty"].includes(State.view)) {
+  if (State.mode === "expanded" && State.view !== "overview") {
     return false;
   }
   if (focusBeforeAlert == null) focusBeforeAlert = State.focusId;
@@ -586,7 +586,7 @@ function handleHook(island: Island, payload: HookPayload) {
       });
       Sound.notify("agent", agentVoice(validAgent));
       // A card waiting for an answer is never covered by another alert.
-      if (showsAlert(agentId, focused)) surface("finished", true);
+      if (showsAlert(agentId, focused)) island.agentDone(agentId, true);
       else State.setPillBadge(agentId, "finished");
       cancelStopTimer(agentId);
       stopTimers.set(
@@ -619,7 +619,7 @@ function handleHook(island: Island, payload: HookPayload) {
       supersedeStop();
       State.updateTask(agentId, "error");
       Sound.play("error");
-      if (showsAlert(agentId, focused)) surface("error", true);
+      if (showsAlert(agentId, focused)) island.agentDone(agentId, false);
       else State.setPillBadge(agentId, "error");
       break;
 

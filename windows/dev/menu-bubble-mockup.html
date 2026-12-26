@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Miku: menu bubble, sebelum dan sesudah</title>
+    <!-- One file, three uses. Plain: the page with the switches. ?view=before: the app's own window
+         (settings.html) on the sample answers of scripts/screenshots-mock.js. ?view=after: the same
+         window with the improved menu, drawn with the app's hero.ts, props.ts, hub.css and pages.
+         Dev-only: open /dev/menu-bubble-mockup.html. -->
+    <style id="shell-css">
+      :root { --teal: #39c5bb; --ink: #f2fbfa; --dim: #8fa3b8; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: #1b1b1f; color: #c9d3d8; font: 13px/1.5 system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+      main { max-width: 1140px; margin: 0 auto; padding: 20px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      h1 { font-size: 18px; margin: 0; color: var(--ink); }
+      p, ul { margin: 0; color: var(--dim); max-width: 780px; } ul { padding-left: 18px; } b { color: var(--ink); }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--dim); }
+      .bar span { margin-left: 10px; } .bar span:first-child { margin-left: 0; }
+      .bar button { font: inherit; color: var(--ink); background: #2a2f36; border: 1px solid #3a414a; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+      .bar button:hover, .bar button[aria-pressed="true"] { border-color: var(--teal); }
+      .bar button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+      .bar button:disabled { opacity: 0.45; cursor: default; }
+      .scroll { overflow-x: auto; }
+      iframe { display: block; margin: 0 auto; border: 0; border-radius: 10px; background: #071318; color-scheme: dark; }
+      iframe[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main id="shell">
+      <h1>Menu bubble Miku, dirapikan</h1>
+      <p>Menunya tetap yang lama: Miku di panggung, bubble melengkung di atasnya. Klik <b>Sebelum</b> buat lihat yang sekarang dipakai aplikasi.</p>
+      <ul>
+        <li>Delapan bubble, nggak ada yang tumpuk, tiap bubble punya barang dan pose sendiri.</li>
+        <li>Sorot satu bubble: Miku kecilnya bergerak, Miku besar ikut bergaya, kabar singkatnya muncul di bawah.</li>
+        <li>Buka satu bubble: menunya jadi satu baris, kolom Miku lebih ramping. <b>Esc</b> balik ke menu, <b>Ctrl K</b> cari pengaturan.</li>
+      </ul>
+      <div class="bar" id="bar"></div>
+      <div class="scroll" id="frames"></div>
+      <p>Datanya karangan. Tombol yang perlu aplikasi aslinya (rekam, pasang, pilih file) nggak jalan di sini.</p>
+    </main>
+
+    <script type="module">
+      const VIEW = window.__VIEW ?? new URLSearchParams(location.search).get("view") ?? "shell";
+
+      if (VIEW === "shell") {
+        const cfg = (window.__cfg = { variant: "classic", force: true, os: "windows" });
+        const S = { view: "after", size: "std" }, frames = {}, $ = (s) => document.querySelector(s);
+        const mount = (view) => {
+          frames[view]?.remove();
+          const f = document.createElement("iframe");
+          f.title = view === "after" ? "Menu sesudah dirapikan" : "Menu yang sekarang";
+          const packed = document.getElementById("doc-" + view);
+          if (packed) f.srcdoc = new TextDecoder().decode(Uint8Array.from(atob(packed.textContent.trim()), (c) => c.charCodeAt(0)));
+          else f.src = "?view=" + view;
+          frames[view] = f; $("#frames").append(f);
+        };
+        const OPT = [
+          ["Menu", () => S.view, (v) => (S.view = v), [["before", "Sebelum"], ["after", "Sesudah"]]],
+          ["Tampilan", () => cfg.variant, (v) => { cfg.variant = v; for (const f of Object.values(frames)) f.contentWindow.__skin?.(v); }, [["classic", "Klasik"], ["snow", "Snow"], ["sakura", "Sakura"]]],
+          ["Jendela", () => S.size, (v) => (S.size = v), [["std", "1100×720"], ["min", "820×560"]]],
+          ["Sistem", () => cfg.os, (v) => { cfg.os = v; mount("after"); }, [["windows", "Windows"], ["linux", "Linux"]], () => S.view === "before"],
+          ["Gerak", () => String(cfg.force), (v) => { cfg.force = v === "true"; for (const k of Object.keys(frames)) mount(k); }, [["true", "Selalu"], ["false", "Ikuti Windows"]]],
+        ];
+        const draw = () => {
+          if (!frames[S.view]) mount(S.view);
+          for (const [k, f] of Object.entries(frames)) { f.hidden = k !== S.view; f.width = S.size === "std" ? 1100 : 820; f.height = S.size === "std" ? 720 : 560; }
+          const had = document.activeElement?.dataset?.o;
+          $("#bar").innerHTML = OPT.map(([n, get, , o, off], i) => `<span>${n}</span>` + o.map(([v, l]) => `<button data-o="${i}:${v}" aria-pressed="${get() === v}"${off?.() ? " disabled" : ""}>${l}</button>`).join("")).join("");
+          if (had) $(`[data-o="${had}"]`)?.focus();
+        };
+        $("#bar").addEventListener("click", (e) => { const o = e.target.dataset.o; if (!o) return; const [i, v] = o.split(":"); OPT[i][2](v); draw(); });
+        draw();
+      } else {
+        // ── Inside the window ──
+        const cfg = window.parent.__cfg ?? { variant: "classic", force: true, os: "windows" };
+        document.getElementById("shell")?.remove(); document.getElementById("shell-css")?.remove();
+        window.__variant = cfg.variant;
+        if (cfg.force) {
+          const real = window.matchMedia.bind(window);
+          window.matchMedia = (q) => (q.includes("reduced-motion") ? { matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : real(q));
+          const free = () => { for (const s of document.styleSheets) for (const r of s.cssRules) if (r.media?.mediaText.includes("reduced-motion")) r.media.mediaText = "not all"; };
+          for (const ms of [0, 400, 1500, 4000]) setTimeout(free, ms);
+        }
+        if (!window.__answers) (0, eval)((await import("/scripts/screenshots-mock.js?raw")).default);
+        document.body.className = "settings-window hub-window"; document.body.style.cssText = "background:#000;color:#f5f6f8;margin:0";
+        const root = document.getElementById("hub") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "hub" }));
+
+        if (VIEW === "before") {
+          await import("/src/settings/main.ts");
+          const { State } = await import("/src/core/state.ts"), { applySkin } = await import("/src/theme/skins.ts");
+          window.__skin = (v) => { State.settings.mikuVariant = v; applySkin(v, undefined, false); };
+        }
+
+        if (VIEW === "after") {
+          await import("/src/settings/settings.css"); await import("/src/hub/hub.css");
+          const { State } = await import("/src/core/state.ts"), { Bridge, onEvent } = await import("/src/core/bridge.ts"), { FlowBridge } = await import("/src/core/flow.ts");
+          const { setLanguage, t, onLanguageChange } = await import("/src/i18n/i18n.ts"), { applySkin } = await import("/src/theme/skins.ts"), { watchSkin } = await import("/src/theme/sync.ts");
+          const { reducedMotion } = await import("/src/core/anim.ts"), { drawChibi } = await import("/src/mochi/chibi.ts"), { drawProp } = await import("/src/hub/props.ts");
+          const { THEMES, backdrop, liveMochi, shownVariant, stageWeather } = await import("/src/hub/hero.ts"), { updatePill } = await import("/src/hub/update-pill.ts");
+          const { FLOW_PAGE_RENDERERS } = await import("/src/hub/pages.ts"), { h, clear } = await import("/src/views/dom.ts"), ui = await import("/src/hub/ui.ts");
+          const { row, card, label, divider, toggle, select, segmented, button, iconButton, keycap, icon, number, shortCount } = ui;
+
+          document.head.append(h("style", { text: `
+            body.hub-window { --col: clamp(170px, 21vw, 232px); }
+            /* The arc: placed by layout(), so the discs live on the window and not on her stage. */
+            .mb-arc { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+            .mb { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); padding: 0; border: 0; background: none; border-radius: 50%; pointer-events: auto; cursor: pointer; color: var(--hub-text); transition: opacity 0.22s ease, visibility 0s; }
+            .mb-in { position: absolute; inset: 0; display: block; border-radius: 50%; transition: transform 0.28s cubic-bezier(0.3, 1.2, 0.4, 1); }
+            .mb-bob { position: absolute; inset: 0; display: block; border-radius: 50%; animation: mb-bob 5.5s ease-in-out infinite; }
+            @keyframes mb-bob { 50% { translate: 0 -5px; } }
+            .mb-disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 42% 30%, rgba(var(--skin-accent-rgb, 57, 197, 187), 0.26), rgba(7, 18, 22, 0.92) 68%); box-shadow: inset 0 0 0 1.5px rgba(var(--skin-accent-rgb, 57, 197, 187), 0.42); transition: box-shadow 0.2s ease; }
+            .mb canvas { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; pointer-events: none; }
+            .mb-name { position: absolute; left: 50%; top: calc(100% + 7px); translate: -50% 0; padding: 2px 10px; border-radius: 999px; background: rgba(6, 14, 17, 0.88); font: 600 12.5px/18px var(--font); white-space: nowrap; transition: background 0.2s ease, color 0.2s ease; }
+            .mb:hover .mb-in, .mb:focus-visible .mb-in { transform: scale(1.07); }
+            .mb:hover .mb-bob, .mb:focus-visible .mb-bob { animation-play-state: paused; }
+            .mb:focus-visible { outline: none; }
+            .mb:hover .mb-disc, .mb:focus-visible .mb-disc { box-shadow: inset 0 0 0 2.5px var(--hub-accent-bright); }
+            .mb:hover .mb-name, .mb:focus-visible .mb-name { background: var(--hub-accent); color: var(--hub-on-accent); }
+            .mb-arc.enter .mb-in { animation: mb-enter 0.42s cubic-bezier(0.3, 1.2, 0.4, 1) backwards; animation-delay: var(--at); }
+            @keyframes mb-enter { from { opacity: 0; transform: translateY(26px) scale(0.72); } }
+            body.hub-open .mb { opacity: 0; visibility: hidden; transition: opacity 0.18s ease, visibility 0s linear 0.18s; }
+
+            body.hub-window .hub-menu-stage { --size: min(72vh, 620px); top: calc(100% - var(--size) - 4.5vh); transition: left 0.5s var(--mv), top 0.5s var(--mv), width 0.5s var(--mv), height 0.5s var(--mv); --mv: cubic-bezier(0.22, 1, 0.36, 1); }
+            body.hub-open .hub-menu-stage { --size: calc(var(--col) * 1.24); left: calc(var(--col) / 2 - var(--size) / 2 + 4px); top: calc(50% - var(--size) * 0.62); }
+            .mb-line { position: absolute; z-index: 2; left: 0; right: 0; bottom: 3.6vh; text-align: center; font: 500 13.5px/20px var(--font); color: var(--hub-secondary); pointer-events: none; transition: opacity 0.2s ease; }
+            .mb-line b { color: var(--hub-text); font-weight: 600; }
+            body.hub-open .mb-line { opacity: 0; }
+            .mb-foot { position: absolute; z-index: 1; left: 0; width: var(--col); top: calc(50% + var(--col) * 0.5); padding: 0 12px; text-align: center; font: 500 12px/17px var(--font); color: var(--hub-secondary); opacity: 0; transition: opacity 0.25s ease; }
+            body.hub-open .mb-foot { opacity: 1; }
+            body.hub-open .hub-update { opacity: 0; visibility: hidden; }
+
+            body.hub-window .hub-panel { position: absolute; z-index: 3; inset: 14px 14px 14px var(--col); margin: 0; border: 1px solid var(--hub-line); border-radius: 18px; background: rgba(8, 16, 20, 0.94); box-shadow: none; backdrop-filter: none; transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s; }
+            body.hub-window:not(.hub-open) .hub-panel { opacity: 0; visibility: hidden; transform: translateX(48px); transition: opacity 0.2s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.2s; }
+            body.hub-open .hub-panel::before { display: none; }
+            .mb-top { display: flex; align-items: center; gap: 14px; flex: none; padding: 12px 20px; border-bottom: 1px solid var(--hub-line); }
+            .mb-top .hub-menu-back { flex: none; height: 36px; background: none; }
+            .mb-nav { display: flex; gap: 2px; margin: 0 auto; }
+            .mb-nav button { position: relative; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; display: grid; place-items: center; }
+            .mb-nav canvas { width: 28px; height: 28px; opacity: 0.72; transition: opacity 0.15s ease; }
+            .mb-nav button:hover canvas, .mb-nav button[aria-current] canvas, .mb-nav button:focus-visible canvas { opacity: 1; }
+            .mb-nav button:hover { background: rgba(255, 255, 255, 0.06); }
+            .mb-nav button[aria-current] { background: var(--hub-accent-soft); box-shadow: inset 0 0 0 1.5px var(--hub-accent); }
+            .mb-nav button::after { content: attr(aria-label); position: absolute; z-index: 9; top: calc(100% + 6px); left: 50%; translate: -50% 0; padding: 3px 9px; border-radius: 6px; background: #17262c; color: var(--hub-text); font: 500 12px var(--font); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
+            .mb-nav button:hover::after, .mb-nav button:focus-visible::after { opacity: 1; }
+            .mb-top .hub-topbar-search { margin: 0; width: 208px; flex: none; }
+            .mb-top .hub-search { height: 36px; box-sizing: border-box; }
+            .mb-top .hub-search-row[aria-selected="true"] { background: var(--hub-accent-soft); }
+            .mb-head { display: flex; align-items: flex-start; gap: 16px; }
+            .mb-head > div { flex: 1; min-width: 0; } .mb-head h1 { margin: 0; font: 700 22px/28px var(--font); letter-spacing: 0; outline: none; } .mb-head p { margin: 2px 0 0; color: var(--hub-secondary); font-size: 13px; }
+            body.hub-open .hub-scroll { padding: 22px 28px 32px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
+            body.hub-open .hub-page { max-width: 820px; margin: 0 auto; gap: 16px; }
+            body.hub-open .hub-card { background: var(--hub-card); border-radius: 12px; box-shadow: none; padding: 14px 16px; } body.hub-open .hub-card:hover { border-color: var(--hub-line); }
+            .hub-page .hub-label, .hub-page .hub-group { font: 600 13.5px var(--font); letter-spacing: 0; text-transform: none; color: var(--hub-text); padding: 6px 0 0; }
+            .hub-page .hub-card .hub-label, .hub-page .hub-card .hub-group { padding: 0; }
+            body.hub-open .hub-tabs { margin-top: -4px; } body.hub-open .hub-tab { font-size: 13px; } .hub-window .hub-tab:focus-visible { outline-offset: -3px; }
+            .hub-page .hub-skin-preview-card { display: none; } .hub-page .hub-wardrobe { grid-template-columns: minmax(0, 1fr); } .hub-page .hub-skin .sub { font-family: var(--font); }
+            .hub-page .card { background: var(--hub-card); border: 1px solid var(--hub-line); border-radius: 12px; } .hub-page .hub-list-row { padding-block: 9px; }
+            .mb-sum { font: 500 13.5px var(--font); font-variant-numeric: tabular-nums; }
+            .hub-window button:focus-visible, .hub-window select:focus-visible, .hub-window input:focus-visible { outline: 2px solid var(--hub-accent-bright); outline-offset: 2px; } .hub-window .hub-search-input:focus-visible { outline: none; }
+            .hub-window .mb:focus-visible { outline: none; }
+            .mb-set { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 28px; align-items: start; }
+            .mb-set nav { position: sticky; top: 0; display: grid; gap: 1px; } .mb-set nav button { padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: var(--hub-secondary); font: 500 13px/18px var(--font); text-align: start; cursor: pointer; } .mb-set nav button:hover { color: var(--hub-text); background: rgba(255, 255, 255, 0.04); } .mb-set nav button[aria-current] { color: var(--hub-accent-bright); background: var(--hub-accent-soft); }
+            .mb-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+            .mb-rg { display: flex; align-items: center; gap: 8px; } .mb-rg input { width: 124px; accent-color: var(--hub-accent); } .mb-rg output { width: 48px; text-align: end; font-size: 12px; color: var(--hub-secondary); font-variant-numeric: tabular-nums; }
+            .hub-page .hub-select { max-width: 200px; } .hub-page .hub-row .hub-input { width: 180px; min-width: 0; }
+            .mb-hist { display: flex; align-items: center; gap: 12px; } .mb-hist .hub-label { flex: 1; } .mb-hist input { width: 200px; }
+            .mb-day { font: 500 12.5px var(--font); color: var(--hub-secondary); padding-top: 4px; }
+            .mb-say { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; } .mb-say p { margin: 0; font-size: 13.5px; } .mb-say small { grid-row: 2; font-size: 12px; color: var(--hub-secondary); } .mb-say .tools { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 6px; }
+            .mb-say button.hub-icon { background: none; } .mb-say button.hub-icon:hover { background: rgba(255, 255, 255, 0.08); }
+            .mb-toast { position: absolute; z-index: 20; left: 50%; bottom: 26px; translate: -50% 0; padding: 7px 14px; border-radius: 8px; background: #17262c; color: var(--hub-text); font: 500 12.5px var(--font); }
+            .mb-flash { animation: mb-flash 1.6s ease; } @keyframes mb-flash { 0%, 55% { background: var(--hub-accent-soft); box-shadow: 0 0 0 8px var(--hub-accent-soft); border-radius: 2px; } }
+            @media (max-width: 960px) {
+              .mb-top { gap: 8px; padding: 10px 14px; } .mb-top .hub-menu-back span { display: none; } .mb-top .hub-menu-back { width: 36px; padding: 0; justify-content: center; } .mb-nav button { width: 40px; height: 40px; } .mb-top .hub-topbar-search { width: 168px; }
+              body.hub-open .hub-scroll { padding: 18px 20px 26px; } .mb-set { grid-template-columns: 132px minmax(0, 1fr); gap: 16px; } .mb-rg input { width: 90px; } .hub-page .hub-select { max-width: 160px; }
+              .mb-name { font-size: 12px; padding: 1px 8px; top: calc(100% + 5px); }
+            }
+            @media (prefers-reduced-motion: reduce) { .mb-bob, .mb-arc.enter .mb-in, .mb-flash, body.hub-open .hub-page { animation: none; } .mb, .mb-in, .hub-menu-stage, body.hub-window .hub-panel, body.hub-window:not(.hub-open) .hub-panel, .mb-line, .mb-foot { transition: none !important; } }
+          ` }));
+
+          const boot = await Bridge.boot();
+          State.settings = { ...State.settings, ...boot.settings, mikuVariant: cfg.variant };
+          setLanguage("id"); watchSkin(); applySkin(cfg.variant, undefined, false);
+
+          // ── The two props the app lacks: same 100 × 100 box, same ink, as props.ts ──
+          const INK = "#2B3440", fill = (x, d, f, s = INK, w = 3) => { const p = new Path2D(d); if (f) { x.fillStyle = f; x.fill(p); } if (s) { x.strokeStyle = s; x.lineWidth = w; x.lineCap = x.lineJoin = "round"; x.stroke(p); } };
+          const disc = (x, cx, cy, r, f) => { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = f; x.fill(); x.strokeStyle = INK; x.lineWidth = 3; x.stroke(); };
+          const NEW = {
+            clock(x) {
+              fill(x, "M28 82 L20 94 M72 82 L80 94", null, INK, 7); fill(x, "M50 16 V8", null, INK, 6);
+              disc(x, 24, 24, 14, "#E12885"); disc(x, 76, 24, 14, "#E12885"); disc(x, 50, 55, 36, "#39C5BB"); disc(x, 50, 55, 27, "#F5F8FA");
+              fill(x, "M50 38 V55 L62 63", null, INK, 6);
+            },
+            terminal(x) {
+              fill(x, "M12 12 H88 Q92 12 92 17 V70 H8 V17 Q8 12 12 12 Z", "#B9C2CC"); fill(x, "M16 20 H84 V63 H16 Z", "#101B20", INK, 2);
+              fill(x, "M2 70 H98 L92 84 H8 Z", "#E3E8EC"); fill(x, "M27 32 L38 41 L27 50", null, "#6FEDE3", 6); fill(x, "M46 51 H64", null, "#FF7DB8", 6);
+            },
+          };
+          const prop = (x, name) => (NEW[name] ? NEW[name](x) : drawProp(x, name));
+
+          // ── The sections ──
+          const [stats, notes, facts, agents, mail, history0] = await Promise.all([FlowBridge.stats(), FlowBridge.notes(), Bridge.memoryRemembered(), Bridge.agentHooksList(), window.__TAURI_INTERNALS__.invoke("mail_triage"), FlowBridge.history()]);
+          const next = State.settings.routines.filter((r) => r.enabled && r.trigger.kind === "schedule").map((r) => r.trigger.at)[0];
+          const skinName = () => ({ classic: "Klasik", snow: "Snow", sakura: "Sakura" })[shownVariant()];
+          const open = notes.notes.flatMap((n) => n.todos).filter((x) => !x.done).length;
+          const P = [
+            { id: "dictation", name: () => t("Dictation"), pose: "singing", prop: "mic", say: () => `${number(stats.daily.at(-1)[1])} kata hari ini`, tabs: [["dictation", "Dikte"], ["words", "Kata"], ["styles", "Gaya"], ["voice", "OK Miku"], ["stats", "Statistik"]] },
+            { id: "notes", name: () => t("Notetaker"), pose: "happy", prop: "notepad", say: () => `${notes.notes.length} rapat, ${open} hal belum dikerjakan` },
+            { id: "remember", name: () => t("Remember"), pose: "love", prop: "book", say: () => `${facts.length} hal disimpan` },
+            { id: "routines", name: () => t("Routines"), pose: "yawn", prop: "clock", say: () => `berikutnya jam ${next.replace(":", ".")}` },
+            { id: "agents", name: () => t("Agents"), pose: "working", prop: "terminal", say: () => `${agents.filter((a) => a.installed).length + 1} terhubung`, tabs: [["agents", "Agen & izin"], ["pills", "Tab aktif"]] },
+            { id: "mail", name: () => t("Mail"), pose: "surprised", prop: "letter", say: () => `${mail.today.sorted} dipilah hari ini`, tabs: [["mailOverview", t("Overview")], ["mailRules", t("Rules")], ["mailBanned", t("Banned words")], ["mailVIP", t("VIP")]] },
+            { id: "wardrobe", name: () => t("Wardrobe"), pose: "wink", prop: "dress", say: () => `sekarang pakai ${skinName()}` },
+            { id: "settings", name: () => t("Settings"), pose: "thinking", prop: "gear", say: () => "pulau, suara, lirik, akun, dan lainnya" },
+          ].filter((p) => cfg.os !== "linux" || p.id !== "mail");
+
+          // ── Settings as data ──
+          const sw = (on) => ({ k: "sw", v: on }), sel = (...o) => ({ k: "sel", o, v: o[0] }), seg = (...o) => ({ k: "seg", o, v: o[0] });
+          const btn = (l) => ({ k: "btn", l }), rg = (v, lo, hi, u) => ({ k: "rg", v, lo, hi, u }), key = (l) => ({ k: "key", l }), txt = (p) => ({ k: "txt", p, v: "" });
+          const SOUNDS = ["Bawaan Miku", "Tanpa suara", "Pilih file…"];
+          const G = (t, a, ...rows) => ({ t, a, rows });
+          const SET = {
+            umum: ["Umum", "Bahasa Indonesia", "Nyala otomatis, bahasa, versi baru.", [
+              G("Mulai", "general.startup", ["Jalankan saat komputer nyala", "", sw(true)], ["Buka jendela ini saat Miku dibuka", "Nggak berlaku kalau Miku nyala bareng komputer.", sw(true)]),
+              G("Bahasa", "general.language", ["Bahasa", "", sel("Ikuti sistem", "Bahasa Indonesia", "English", "日本語", "Deutsch")]),
+              G("Pembaruan", "general.update", ["Kabari kalau ada versi baru", "", sw(true)], ["Miku sudah versi terbaru", "", btn("Periksa sekarang")])]],
+            pulau: ["Pulau", "Tutup otomatis 8 detik", "Kapan pulau terbuka dan apa yang kelihatan.", [
+              G("Buka dan tutup", "general.behavior", ["Buka saat kursor di atasnya", "Klik di dalamnya supaya tetap terbuka.", sw(true)], ["Buka untuk kabar semua tab", "Muncul sebentar, lalu balik ke tab yang tadi.", sw(true)], ["Tutup otomatis", "Dihitung sejak kursor pergi.", rg(8, 2, 30, " dtk")]),
+              G("Yang kelihatan", "general.display", ["Saat tertutup, tampilkan", "", sel("Miku", "Jam", "Tanggal dan jam", "Claude", "Musik", "Yang paling dekat", "Kosong", "Sembunyi")], ["Jam di pulau", "", sw(true)], ["Pulau ada di layar", "", sel("Layar utama", "Layar 2")], ["Dock", "Aplikasi yang kamu sematkan, di bawah layar.", sw(false)])]],
+            kabar: ["Suara & notifikasi", "Suara nyala, 60%", "Bunyi Miku dan kabar dari aplikasi lain.", [
+              G("Suara Miku", "general.sound", ["Suara", "", sw(true)], ["Volume", "", rg(60, 0, 100, "%")], ["Suara buatanmu", "Taruh file bernama sama di folder ini.", btn("Buka folder")], ["Baca ulang folder suara", "", btn("Muat ulang")]),
+              G("Notifikasi PC", "general.behavior", ["Tampilkan di pulau", "Dibaca di komputer ini saja.", sw(true)], ["Romaji di bawah pesan Jepang dan Korea", "", sw(false)]),
+              G("Suara per aplikasi", "general.notifysounds", ...["LINE", "WhatsApp", "Discord", "Agen", "Aplikasi lain"].map((n) => [n, "", sel(...SOUNDS)]))]],
+            lirik: ["Lirik", "Di pulau", "Lirik yang jalan bareng lagu.", [
+              G("Lirik", "general.lyrics", ["Tampilkan lirik", "", sw(true)], ["Tempat", "", seg("Di pulau", "Kartu mengambang")], ["Tampilkan juga untuk video", "", sw(false)], ["Karaoke per kata dari NetEase", "Layanan tidak resmi. Mati berarti pakai LRCLIB saja.", sw(true)]),
+              G("Huruf Latin", "general.lyrics", ["Romaji untuk lagu Jepang", "", sw(true)], ["Huruf Latin untuk lagu Korea", "", sw(true)]),
+              G("Kartu mengambang", "general.lyrics", ["Kunci posisi", "", sw(false)], ["Klik tembus ke belakang", "", sw(false)], ["Opasitas", "", rg(85, 20, 100, "%")], ["Ukuran teks", "", rg(18, 12, 32, " px")], ["Lebar", "", rg(420, 280, 800, " px")], ["Tinggi", "", rg(140, 80, 320, " px")], ["Warna", "", sel("Ikuti tampilan Miku", "Pilih sendiri")])]],
+            suara: ["Dikte & mikrofon", "Tahan Ctrl kanan", "Tombol, mikrofon, dan ringkasan rapat.", [
+              G("Tombol", "flow.keys", ["Dikte di mana saja", "", sw(true)], ["Tahan untuk dikte", "", sel("Ctrl kanan", "Alt kanan", "Shift kanan", "Ctrl kiri", "Alt kiri", "Shift kiri", "Kombinasi sendiri…")], ["Posisi pil", "", sel("Bawah", "Bawah kiri", "Bawah kanan", "Kiri", "Kanan")], ["Tanpa tangan", "Ketuk dua kali, bicara, ketuk sekali untuk menempel.", key("Ctrl kanan ×2")], ["Tempel lagi dikte terakhir", "", btn("Tempel lagi")], ["Batalkan dikte", "", key("Esc")]),
+              G("Mikrofon", "flow.microphone", ["Mikrofon", "Dipakai untuk dikte dan rapat.", sel("Bawaan sistem", "Headset USB")], ["Bisukan komputer saat bicara", "", sw(true)]),
+              G("Pengenalan suara", "flow.recognition", ["Parakeet, di komputermu", "Tanpa internet, 25 bahasa.", btn("Terpasang")]),
+              G("Ringkasan rapat", "flow.summary", ["Tulis ringkasan dengan", "Transkripnya dikirim, rekamannya tidak.", sel("Claude (kuncimu)", "Tanpa ringkasan")])]],
+            akun: ["AI & akun", "Claude", "Siapa yang menjawab, dan kunci yang dipakai.", [
+              G("AI Miku", "chat.model", ["Yang menjawab Rutinitas", "Dipakai aksi “Tanya Miku”.", sel("Claude", "Google AI", "OpenAI", "OpenRouter", "Ollama", "LM Studio")], ["Model", "Juga cadangan untuk OK Miku.", sel("Bawaan", "Lebih cepat", "Lebih pintar")]),
+              G("Claude", "chat.anthropic", ["Kunci API", "Dipakai OK Miku, ringkasan rapat, dan Gaya.", btn("Ganti kunci")]),
+              G("Langganan AI", "chat.subscriptions", ["Claude", "Lewat alat terminal resminya.", sw(true)], ["Gemini", "", sw(false)], ["ChatGPT", "", sw(false)], ["Cursor", "", sw(false)], ["Copilot", "", sw(false)], ["ZCode", "", sw(false)]),
+              G("Kunci lain", "chat.others", ["Google AI", "", btn("Tambah kunci")], ["OpenAI", "", btn("Tambah kunci")], ["OpenRouter", "", btn("Tambah kunci")]),
+              G("Model di komputermu", "chat.local", ["Ollama", "", btn("Hubungkan")], ["LM Studio", "", btn("Hubungkan")], ["Server lain", "", btn("Hubungkan")]),
+              G("Gmail", "general.gmail", ["Alamat Gmail", "Cuma dibaca, pakai sandi aplikasi.", txt("nama@contoh.com")], ["Sandi aplikasi", "Disimpan di Windows Credential Manager.", btn("Isi sandi")])]],
+            pintasan: ["Pintasan", "7 pintasan", "Tombol cepat dari mana saja.", [
+              G("Dari mana saja", "shortcuts.global", ...[["Buka atau tutup pulau", "Ctrl Alt N"], ["Ke yang butuh jawaban", "Ctrl Alt A"], ["Lompat ke terminal", "Ctrl Alt T"], ["Tab berikutnya", "Ctrl Alt →"], ["Tab sebelumnya", "Ctrl Alt ←"], ["Bisukan Miku", "Ctrl Alt S"], ["Miku ke desktop", "Ctrl Alt D"]].map(([n, k]) => [n, "", key(k)]))]],
+            privasi: ["Privasi & data", "Semua tersimpan di sini", "Apa yang disimpan. Semuanya di komputer ini.", [
+              G("Riwayat dikte", "flow.privacy", ["Simpan riwayat", "", sw(true)], ["Hapus semua riwayat dikte", "", btn("Hapus…")]),
+              G("Yang boleh Miku ingat", "general.memory", ...["Kalender", "Google Calendar", "Notifikasi", "Email", "Gmail", "Agen"].map((n) => [n, "", sw(true)]), ["Susun ulang ingatan", "", btn("Susun ulang")], ["Hapus ingatan", "", btn("Hapus…")])]],
+          };
+          const ROWS = {
+            agents: [G("Terhubung", "agents.claude", ["Claude Code", "Terpasang, izin bisa dijawab dari pulau.", btn("Copot…")]), G("Agen lain", "agents.others", ["Codex", "Terpasang", btn("Copot…")], ["Cursor", "Terpasang", btn("Copot…")], ["Gemini CLI", "Belum dipasang", btn("Pasang…")], ["GitHub Copilot", "Belum dipasang", btn("Pasang…")]), G("Izin per alat", "agents.approvals", ["Bash", "", seg("Tanya dulu", "Selalu boleh")], ["Edit", "", seg("Tanya dulu", "Selalu boleh")], ["Alat lain", "", seg("Tanya dulu", "Selalu boleh")]), G("Pemakaian paket", "agents.plan", ["Tampilkan di pulau", "Batas 5 jam dan mingguan Claude.", sw(true)], ["Tampilkan di pulau ringkas", "", sw(false)], ["Paket Codex di pulau", "", sw(false)])],
+            pills: [G("Tab di pulau", "pills.main", ["Alat utama", "", sel("Claude Code", "Codex", "Cursor")], ["GitHub", "Token tersimpan.", sw(true)], ["Cal.com", "Kunci tersimpan.", sw(true)], ["Musik", "", sw(true)], ["Notion", "Butuh kunci.", sw(false)], ["Vercel", "Butuh kunci.", sw(false)]), G("WhatsApp", "integrations.whatsapp", ["WhatsApp di pulau", "", btn("Pasang…")], ["Bisukan grup", "Kecuali kalau kamu disebut.", sw(true)], ["Tandai dibaca saat dibuka", "", sw(false)], ["Obrolan yang diabaikan", "", btn("Atur")])],
+          };
+          const SETS = Object.keys(SET), kept = {};
+          const LEAD = { agents: "Agen yang tampil di pulau, dan apa yang boleh mereka lakukan.", pills: "Tab yang tampil di pulau, sekalian kuncinya." };
+          const groupsOf = (id) => (SET[id] ? SET[id][3] : ROWS[id]);
+          const control = (id, c, name) => {
+            const v = kept[id] ?? c.v, keep = (x) => (kept[id] = x); let el;
+            if (c.k === "sw") el = toggle(v, keep);
+            else if (c.k === "sel") el = select(c.o.map((o) => [o, o]), v, keep);
+            else if (c.k === "seg") { el = segmented(c.o.map((o) => [o, o]), v, keep); el.setAttribute("role", "group"); }
+            else if (c.k === "key") return keycap(c.l);
+            else if (c.k === "btn") return button(c.l, () => toast("Di mockup tombol ini cuma contoh."), "", true);
+            else if (c.k === "txt") { el = h("input", { class: "hub-input", placeholder: c.p, value: v }); el.addEventListener("input", () => keep(el.value)); }
+            else { const out = h("output", { text: v + c.u }), r = h("input", { type: "range", min: c.lo, max: c.hi, "aria-label": name }); r.value = v; r.addEventListener("input", () => { keep(r.value); out.textContent = r.value + c.u; }); return h("div", { class: "mb-rg" }, r, out); }
+            el.setAttribute("aria-label", name); return el;
+          };
+          const drawRows = (box, id) => groupsOf(id).forEach((g, gi) => {
+            const c = card(...g.rows.flatMap(([l, d, x], ri) => { const k = `${id}/${gi}/${ri}`, r = row(l, d || null, control(k, x, l)); r.dataset.row = k; return ri ? [divider(), r] : [r]; }));
+            c.dataset.anchor = g.a; box.append(label(g.t), c);
+          });
+
+          // ── Pages ──
+          let status = await FlowBridge.status(), shown = P[0], tab = null, set = SETS[0], leave, turn = 0;
+          const head = (title, sub, actions = []) => h("div", { class: "mb-head" }, h("div", {}, h("h1", { text: title, tabindex: "-1" }), sub ? h("p", { text: sub }) : null), ...actions);
+          const ctx = {
+            get status() { return status; }, navigate: (id) => void go(id), refresh: async () => status,
+            setPrefs: async (change) => { const prefs = { ...status.prefs }; change(prefs); status = { ...status, prefs }; },
+            hero: (_id, title, sub, actions = []) => head(title, sub, actions),
+            set onLeave(f) { leave = f; }, get onLeave() { return leave; },
+          };
+          let entries = [...history0];
+          function dictation(page) {
+            let q = ""; const list = h("div", { class: "mb-body" }), find = h("input", { class: "hub-input", type: "search", placeholder: t("Search dictations"), "aria-label": t("Search dictations") });
+            const day = (ms) => { const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 864e5); return n === 0 ? t("Today") : n === 1 ? t("Yesterday") : new Date(ms).toLocaleDateString("id", { weekday: "long", day: "numeric", month: "long" }); };
+            const draw = () => {
+              clear(list); let last = "", box = null; const hits = entries.filter((e) => e.text.toLowerCase().includes(q));
+              if (!hits.length) list.append(h("div", { class: "hub-note", text: q ? t("No dictation matches.") : "Belum ada dikte. Tahan Ctrl kanan di aplikasi apa pun, lalu bicara." }));
+              for (const e of hits) {
+                if (day(e.date) !== last) { last = day(e.date); box = card(); list.append(h("div", { class: "mb-day", text: last }), box); } else box.append(divider());
+                box.append(h("div", { class: "mb-say" }, h("p", { text: e.text }), h("small", { text: `${new Date(e.date).toLocaleTimeString("id", { hour: "2-digit", minute: "2-digit" })}, ${e.app}` }), h("div", { class: "tools" }, iconButton("copy", t("Copy"), () => toast("Disalin (contoh).")), iconButton("trash", t("Delete"), () => { entries = entries.filter((x) => x !== e); draw(); find.focus(); }))));
+              }
+            };
+            find.addEventListener("input", () => { q = find.value.trim().toLowerCase(); draw(); });
+            page.append(head("Dikte", "Tahan Ctrl kanan di mana saja, bicara, lepas: langsung ditempel.", [button("Atur tombol", () => go("settings", "suara"), "", true)]), tabsOf(shown),
+              h("div", { class: "hub-note", text: `${shortCount(stats.all.words)} kata sejauh ini, ${number(stats.all.wordsPerMinute)} kata per menit, ${stats.streak} hari berturut-turut.` }),
+              h("div", { class: "mb-hist" }, label(t("History")), find), list);
+            draw();
+          }
+          // The same numbers as the Notetaker's statistics today, as plain rows, next to the dictations they count.
+          let period = "week";
+          function statistics(page) {
+            const box = h("div", { class: "mb-body" }), line = (l, v) => { const r = row(l, null, h("span", { class: "mb-sum", text: v })); return r; }, list = (rows) => card(...rows.flatMap((r, i) => (i ? [divider(), r] : [r])));
+            const draw = () => { const s = stats[period]; clear(box); box.append(list([line("Kata didikte", number(s.words)), line("Waktu yang dihemat", `${number(s.minutesSaved)} menit`), line("Kecepatan", `${number(s.wordsPerMinute)} kata per menit`), line("Jumlah dikte", number(s.dictations))]),
+              label("Kata per hari, tujuh hari terakhir"), list(stats.daily.slice(-7).reverse().map(([d, n]) => line(new Date(d + "T00:00").toLocaleDateString("id", { weekday: "long", day: "numeric", month: "long" }), number(n)))), label("Aplikasi yang paling sering"), list(Object.entries(stats.apps).map(([a, n]) => line(a, `${number(n)} kata`)))); };
+            box.dataset.anchor = "flow.insights";
+            page.append(head("Statistik", "Yang kamu dikte, secepat apa, dan di mana."), tabsOf(shown), h("div", {}, segmented([["week", t("Week")], ["month", t("Month")], ["all", t("All")]], period, (v) => { period = v; draw(); })), box); draw();
+          }
+          function tabsOf(p) {
+            if (!p.tabs) return null; const el = h("div", { class: "hub-tabs" });
+            for (const [id, name] of p.tabs) { const b = h("button", { class: id === tab ? "hub-tab on" : "hub-tab", text: name, onclick: () => go(id, null, true) }); if (id === tab) b.setAttribute("aria-current", "page"); el.append(b); }
+            return el;
+          }
+          async function render(rowId, focus) {
+            const mine = ++turn; leave?.(); leave = undefined;
+            const page = h("div", { class: "hub-page" }); clear(scroll); scroll.append(page); scroll.scrollTop = 0;
+            for (const b of nav.children) b.dataset.id === shown.id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current");
+            const id = tab ?? shown.id;
+            if (id === "dictation") dictation(page); else if (id === "stats") statistics(page);
+            else if (id === "settings") {
+              const box = h("div", { class: "mb-body" }), side = h("nav", { "aria-label": "Bagian pengaturan" }, ...SETS.map((s) => { const b = h("button", { text: SET[s][0], onclick: () => go("settings", s, true) }); if (s === set) b.setAttribute("aria-current", "page"); return b; }));
+              page.append(head(t("Settings"), null), h("div", { class: "mb-set" }, side, box)); drawRows(box, set);
+            } else if (ROWS[id]) { page.append(head(shown.tabs.find((x) => x[0] === id)[1], LEAD[id]), tabsOf(shown)); drawRows(page, id); }
+            else {
+              if (shown.id === "mail") page.append(head(t("Mail"), "Miku memilah kotak masuk Outlook-mu."), tabsOf(shown));
+              const box = shown.id === "mail" ? h("div", { class: "mb-body" }) : page; if (box !== page) page.append(box);
+              await FLOW_PAGE_RENDERERS[id](box, ctx, { bandless: shown.id === "mail" });
+              if (mine !== turn) return;
+              if (shown.tabs && box === page) { if (!page.querySelector(".mb-head")) page.prepend(head(shown.tabs.find((x) => x[0] === id)[1], null)); page.querySelector(".mb-head").after(tabsOf(shown)); }
+              // Moved to Dikte, where the numbers belong.
+              if (id === "notes") { page.querySelector('[data-anchor="flow.insights"]')?.remove(); page.querySelector(".hub-block-head")?.remove(); }
+              if (id === "mailOverview") page.querySelector(".mail-stats")?.replaceWith(h("div", { class: "hub-note", text: `Hari ini ${mail.today.sorted} email dipilah: ${mail.today.junk} ke Sampah, ${mail.today.important} ditandai penting.` }));
+              if (id === "wardrobe") page.querySelectorAll(".hub-skin").forEach((b, i) => { if (i) { b.querySelector(".label").textContent = ["Klasik", "Snow", "Sakura"][i - 1]; b.querySelector(".sub").textContent = ["Toska, warna aslinya", "Biru salju", "Merah muda"][i - 1]; } });
+              // Words that still point at the removed search and chat.
+              for (const n of page.querySelectorAll(".hub-note")) if (n.textContent === t("Facts you asked Miku to keep. Search and Ask Miku find them.")) n.textContent = "Fakta yang kamu minta Miku simpan. Rutinitas memakainya saat bertanya ke Miku.";
+            }
+            // The app's switches carry no name of their own; they take their row's title.
+            for (const b of page.querySelectorAll(".switch:not([aria-label])")) b.setAttribute("aria-label", b.closest(".hub-row, .hub-list-row, .hub-card")?.querySelector(".title, b, .grow")?.textContent || "Nyala");
+            for (const b of page.querySelectorAll(".switch")) b.setAttribute("aria-pressed", String(b.classList.contains("on")));
+            if (rowId) { const r = page.querySelector(`[data-row="${rowId}"]`); r?.scrollIntoView({ block: "center" }); r?.classList.add("mb-flash"); (r?.querySelector("button, select, input") ?? page.querySelector("h1"))?.focus({ preventScroll: true }); }
+            else if (focus) (page.querySelector(".hub-tab.on, .mb-set nav [aria-current]") ?? page.querySelector("h1"))?.focus({ preventScroll: true });
+            else page.querySelector("h1")?.focus({ preventScroll: true });
+          }
+          async function go(id, part, keepFocus, rowId) {
+            const p = P.find((x) => x.id === id || x.tabs?.some(([k]) => k === id)) ?? (id === "settingsView" ? P.at(-1) : P[0]);
+            shown = p; tab = p.tabs ? (p.tabs.find(([k]) => k === id) ?? p.tabs[0])[0] : null; if (part) set = part;
+            document.body.classList.add("hub-open"); arc.inert = true; panel.inert = false; clearTimeout(poseTimer); engine.setHeldPose(p.pose);
+            await render(rowId, keepFocus);
+          }
+          function close() { document.body.classList.remove("hub-open"); arc.classList.remove("enter"); arc.inert = false; panel.inert = true; engine.setHeldPose(null); say(null); bubbles.find((b) => b.p === shown).el.focus({ preventScroll: true }); }
+
+          // ── The window ──
+          const bg1 = h("canvas", { class: "hub-menu-bg" }), bg2 = h("canvas", { class: "hub-menu-bg" }), big = h("canvas", { class: "hub-menu-miku", "aria-hidden": "true" });
+          const arc = h("nav", { class: "mb-arc enter", "aria-label": "Menu" }), line = h("div", { class: "mb-line" }), scroll = h("div", { class: "hub-scroll" }), nav = h("nav", { class: "mb-nav", "aria-label": "Menu" });
+          const back = h("button", { class: "hub-menu-back", "aria-label": t("Back"), onclick: close }, icon("back"), h("span", { text: t("Back") }));
+          const q = h("input", { class: "hub-search-input", type: "text", placeholder: t("Search settings"), "aria-label": t("Search settings"), spellcheck: "false", role: "combobox", "aria-expanded": "false", "aria-controls": "hits" }), results = h("div", { class: "hub-search-results", id: "hits", role: "listbox" }), sbox = h("div", { class: "hub-search" }, icon("search"), q);
+          sbox.querySelector("svg").classList.add("hub-search-icon"); results.style.display = "none";
+          const panel = h("main", { class: "hub-panel" }, h("div", { class: "mb-top" }, back, nav, h("div", { class: "hub-topbar-search" }, sbox, results)), scroll); panel.inert = true;
+          root.append(h("div", { class: "hub-menu-backdrop", "aria-hidden": "true" }, bg1, bg2), h("div", { class: "hub-menu" }, h("div", { class: "hub-menu-stage" }, big)), arc, line, h("div", { class: "mb-foot", text: "Siap, tahan Ctrl kanan untuk dikte" }), panel, updatePill(boot.version));
+          backdrop(bg1, THEMES.home.color, document.body, 0); stageWeather(bg2); const engine = liveMochi(big);
+          let toastTimer; function toast(s) { root.querySelector(".mb-toast")?.remove(); clearTimeout(toastTimer); const el = h("div", { class: "mb-toast", role: "status", text: s }); root.append(el); toastTimer = setTimeout(() => el.remove(), 2000); }
+
+          // The line under her feet: the state at rest, one bubble's news while it is pointed at.
+          const say = (p) => line.replaceChildren(...(p ? [h("b", { text: p.name() }), ` · ${p.say()}`] : ["Siap, tahan Ctrl kanan untuk dikte"]));
+          let poseTimer; const point = (p) => { clearTimeout(poseTimer); say(p); poseTimer = setTimeout(() => { if (!document.body.classList.contains("hub-open")) engine.setHeldPose(p ? p.pose : null); }, p ? 90 : 220); };
+          const bubbles = P.map((p) => {
+            const cv = h("canvas", {}), name = h("span", { class: "mb-name", text: p.name() }), el = h("button", { class: "mb", onclick: () => go(p.id) }, h("span", { class: "mb-in" }, h("span", { class: "mb-bob" }, h("span", { class: "mb-disc" }), cv, name)));
+            el.setAttribute("aria-description", p.say());
+            el.addEventListener("pointerenter", () => point(p)); el.addEventListener("pointerleave", () => point(null)); el.addEventListener("blur", () => point(null));
+            // Her eyes follow the keyboard too: the focused bubble stands in for the pointer.
+            el.addEventListener("focus", () => { if (!el.matches(":focus-visible")) return; point(p); const r = el.getBoundingClientRect(); window.dispatchEvent(new PointerEvent("pointermove", { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); });
+            arc.append(el); return { p, el, cv, name, x: cv.getContext("2d"), drawn: "", since: 0 };
+          });
+          arc.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const i = bubbles.findIndex((b) => b.el === document.activeElement); bubbles[(i + d + bubbles.length) % bubbles.length].el.focus(); });
+
+          /** Discs at equal steps along an ellipse over her head, sized by the window. */
+          function layout() {
+            const W = innerWidth, H = innerHeight, n = bubbles.length, D = Math.round(Math.max(80, Math.min(W * 0.0995, H * 0.156, 132)));
+            const rx = Math.min(W * 0.425, 640), cy = H * 0.615, ry = cy - (D / 2 + H * 0.075), at = (k) => { const a = Math.PI * (1.0 + k); return [W / 2 + Math.cos(a) * rx, cy + Math.sin(a) * ry]; };
+            const pts = Array.from({ length: 401 }, (_, k) => at(k / 400)), len = [0]; for (let k = 1; k < 401; k++) len.push(len[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+            arc.style.setProperty("--d", D + "px");
+            bubbles.forEach((b, i) => { const p = pts[len.findIndex((l) => l >= (len[400] * i) / (n - 1) - 1e-6)]; b.el.style.left = p[0] - D / 2 + "px"; b.el.style.top = p[1] - D / 2 + "px"; b.el.style.setProperty("--at", 0.12 + Math.abs(i - (n - 1) / 2) * 0.07 + "s"); b.el.querySelector(".mb-bob").style.animationDelay = `${-i * 0.69}s`; b.drawn = ""; });
+          }
+          layout(); addEventListener("resize", layout);
+          setTimeout(() => arc.classList.remove("enter"), 1100);
+
+          /** One bubble: Miku cropped by the disc, her prop in front, leaning out over its edge. */
+          // At this size a note or a heart cut by the rim reads as dirt: the face and the prop do the talking.
+          const FX = new Set(["bang", "dots", "hearts", "lines", "notes", "question", "star", "stars", "sweat", "tear", "ticks", "vein", "winkStar", "zzz"]), SCALE = { mic: 1.18, dress: 1.1, gear: 1.05 };
+          function mini(b, ms) {
+            const moving = !reducedMotion() && b.el.matches(":hover, :focus-visible"), v = shownVariant(), css = b.cv.clientWidth, r = Math.max(2, devicePixelRatio);
+            if (!css || (!moving && b.drawn === v)) return; if (moving && !b.since) b.since = ms; if (!moving) b.since = 0;
+            const w = Math.round(css * r), x = b.x; if (b.cv.width !== w) b.cv.width = b.cv.height = w; b.drawn = moving ? "" : v; const D = w / 1.24, o = 0.12 * D, s = (ms - b.since) / 1000;
+            x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, w); x.save(); x.beginPath(); x.arc(o + D / 2, o + D / 2, D / 2 - 2 * r, 0, 7); x.clip();
+            x.translate(o + D * 0.42, o); x.scale(D / 455, D / 455); x.translate(-260, 2); drawChibi(x, b.p.pose, moving ? 0.6 + s : 0.6, v, { noShadow: true, skipFx: FX }); x.restore();
+            const ps = D * 0.55 * (SCALE[b.p.prop] ?? 1), tilt = b.p.prop === "mic" ? 0.3 : -0.08; x.save(); x.translate(o + D * 0.82, o + D * 0.73); x.rotate(moving ? tilt + 0.16 * Math.sin(s * 6) : tilt); x.scale(ps / 100, ps / 100); x.translate(-50, -50); x.shadowColor = "rgba(0,0,0,0.5)"; x.shadowBlur = 5 * r; x.shadowOffsetY = 1.5 * r; prop(x, b.p.prop); x.restore();
+          }
+          const frame = (ms) => { if (!document.body.classList.contains("hub-open")) for (const b of bubbles) mini(b, ms); requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+
+          // The page's menu: the same props, one row.
+          for (const p of P) { const c = h("canvas", {}); c.width = c.height = 84; const x = c.getContext("2d"); x.scale(0.84, 0.84); prop(x, p.prop); const b = h("button", { "aria-label": p.name(), onclick: () => go(p.id) }, c); b.dataset.id = p.id; nav.append(b); }
+
+          // ── Search ──
+          const INDEX = [...SETS.flatMap((s) => SET[s][3].flatMap((g, gi) => g.rows.map(([l, d, c], ri) => ({ l, s: `${t("Settings")} › ${SET[s][0]}`, w: [d, g.t, ...(c.o ?? []), c.l ?? ""].join(" "), run: () => go("settings", s, false, `${s}/${gi}/${ri}`) })))),
+            ...P.filter((p) => p.tabs && p.id === "agents").flatMap((p) => p.tabs).flatMap(([id, name]) => ROWS[id].flatMap((g, gi) => g.rows.map(([l, d], ri) => ({ l, s: `${t("Agents")} › ${name}`, w: `${d} ${g.t}`, run: () => go(id, null, false, `${id}/${gi}/${ri}`) })))),
+            ...P.flatMap((p) => (p.tabs ?? [[p.id, p.name()]]).map(([id, name]) => ({ l: name, s: p.tabs ? p.name() : "Halaman", w: { words: "kamus cuplikan ejaan", voice: "suara elevenlabs jawaban", styles: "rapikan claude", wardrobe: "tampilan aksesori kostum", notes: "rapat ringkasan transkrip", stats: "kata per menit waktu dihemat", remember: "ingatan catatan", routines: "jadwal otomatis" }[id] ?? "", run: () => go(id) })))];
+          let hits = [], pick = 0;
+          function search() {
+            const w = q.value.toLowerCase().split(/\s+/).filter(Boolean), score = (e) => (e.l.toLowerCase().startsWith(w[0]) ? 0 : e.l.toLowerCase().includes(w[0]) ? 1 : 2);
+            hits = w.length ? INDEX.filter((e) => w.every((x) => `${e.l} ${e.s} ${e.w}`.toLowerCase().includes(x))).sort((a, b) => score(a) - score(b)).slice(0, 7) : []; pick = Math.max(0, Math.min(pick, hits.length - 1));
+            results.style.display = w.length ? "" : "none"; q.setAttribute("aria-expanded", String(!!w.length)); clear(results);
+            hits.forEach((e, i) => { const r = h("button", { class: "hub-search-row", id: "hit" + i, role: "option", tabindex: "-1", onclick: () => take(i) }, h("div", { class: "hub-search-row-text" }, h("div", { class: "hub-search-row-title", text: e.l }), h("div", { class: "hub-search-row-subtitle", text: e.s }))); r.setAttribute("aria-selected", String(i === pick)); results.append(r); });
+            if (w.length && !hits.length) results.append(h("div", { class: "hub-search-empty", text: `${t("No setting found")}. Coba kata lain, misalnya “lirik”.` }));
+            hits.length ? q.setAttribute("aria-activedescendant", "hit" + pick) : q.removeAttribute("aria-activedescendant");
+          }
+          const done = () => { q.value = ""; pick = 0; search(); }, take = (i) => { const e = hits[i]; done(); e?.run(); };
+          q.addEventListener("input", () => { pick = 0; search(); });
+          q.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (hits.length) { pick = (pick + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; search(); } } else if (e.key === "Enter") take(pick); else if (e.key === "Escape" && q.value) { e.stopPropagation(); done(); } });
+          document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".hub-topbar-search") && q.value) done(); });
+          addEventListener("keydown", (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (document.body.classList.contains("hub-open")) q.focus(); else void go("settings").then(() => q.focus()); }
+            else if (e.key === "Escape" && document.body.classList.contains("hub-open") && !e.defaultPrevented) close();
+          });
+
+          say(null);
+          window.__skin = (v) => { State.settings.mikuVariant = v; applySkin(v, undefined, false); };
+          // For the checks: every language's own names in the bubbles.
+          window.__labels = (lang) => { setLanguage(lang); for (const b of bubbles) b.name.textContent = b.p.name(); };
+          window.__ready = true;
+        }
+      }
+    </script>
+  </body>
+</html>

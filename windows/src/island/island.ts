@@ -8,19 +8,19 @@ import {
 } from "../core/closed";
 import {
   COMPACT_W, EXPANDED_CORNER, EXPANDED_W, NOTCH_W, PANEL_H, PANEL_W,
-  ROUNDED_CORNER, STAGE_CORNER, VIEW_LAYOUTS, botGlowColor, botGlowOpacity, botPosition, chatPromptHeight,
+  ROUNDED_CORNER, STAGE_CORNER, STAGE_H, STRIP_CORNER, VIEW_LAYOUTS, botGlowColor, botGlowOpacity, botPosition,
   islandSize,
   QUESTION_PICKER_H,
   type BotEmoteName, type IslandMode, type IslandViewName,
 } from "../core/layout";
 import { Sound } from "../core/sound";
-import { State, type Ritual } from "../core/state";
+import { State, mikuStill, type Ritual } from "../core/state";
 import { withMode } from "../core/approval-modes";
 import * as Soon from "../core/soon";
-import { SPOTIFY_ID, Spotify, currentArtwork, formatTime, islandDances, desktopDances, spotifyPosition, type SpotifyState } from "../core/spotify";
-import { CHIBI_H, CHIBI_W, drawChibi } from "../mochi/chibi";
-import { cachedSong, fetchSong, knownMissing } from "../lyrics/fetch";
-import { instrumentalAt, lineIndexAt, nextSungLine, previousSungLine, sungFraction, type Song } from "../lyrics/lrc";
+import { SPOTIFY_ID, Spotify, islandDances, desktopDances, spotifyPosition, type SpotifyState } from "../core/spotify";
+import { chibiArms, drawChibi } from "../mochi/chibi";
+import { applyChoice, cachedSong, fetchSong, hasChoice, knownMissing, type LyricsChoice } from "../lyrics/fetch";
+import { instrumentalAt, lineIndexAt, nextSungLine, sungFraction, type Song } from "../lyrics/lrc";
 import { ensureJapaneseTokenizer, japaneseReady, languageOfLines, romanizeMixed } from "../lyrics/romanize";
 import { looksLikeSong } from "../lyrics/song";
 import { holdStillUp, pauseGrace, takeoverState } from "../lyrics/state";
@@ -42,10 +42,10 @@ import { buildHeader, buildViews, type ViewActions, type ViewHost } from "../vie
 import { h, svg } from "../views/dom";
 import { ICONS } from "../views/icons";
 import { IslandStateMachine } from "./fsm";
-import { HANG_H, NOTICE_W, Notices } from "./notices";
+import { NOTICE_W, Notices } from "./notices";
+import { RIBBON_CLOSE, RIBBON_IN_MS, RIBBON_OPEN, RIBBON_OUT_MS, mikuPlace, mikuSway, stripOpen, stripProgress } from "./ribbon";
 import type { WhatsNewRelease } from "../whats-new/whats-new";
 import { openDeckOn } from "../views/deck";
-import { openHandoff, watchHandoff } from "../core/handoff";
 import { refreshHookPills } from "./integrations";
 import { restoreAlertFocus } from "./hooks";
 import { DesktopLink } from "./desktop";
@@ -73,6 +73,8 @@ const SYNTH_BOT_X = 16;
 const SYNTH_HEAD = 32 + 4 - 2 * CLOSED_PAD;
 const SYNTH_EXTRA = SYNTH_HEAD + 33 + 7;
 /** How often the stage re-reads the sung line and its clock, in ms (Miku has her own frame loop). */
+/** Room for one row of the sung line (style.css #lyrics-pill .ms-main), less a few px of slack. */
+const STAGE_LINE_W = 258;
 const LYRICS_TICK_MS = 200;
 
 /** How long after a words-less answer the same track may be asked again, in ms.
@@ -134,7 +136,7 @@ export class Island {
   private closedLife: number | null = null;
   /** The size the window was last folded to, so a new one is only sent on a change. */
   private collapsedTo = { w: 0, h: 0 };
-  /** The notice card and Miku under the capsule (island/notices.ts). */
+  /** The news ribbon and the waiting request's flag (island/notices.ts). */
   private notices!: Notices;
   private countdown!: HTMLElement;
   private countdownKey = "";
@@ -236,6 +238,10 @@ export class Island {
   private collapsed = false;
   private collapseTimer: number | null = null;
   private wasInIsland = false;
+  /** The pointer, settled, on the lyrics ribbon; and whether the strip is open. */
+  private ribbonPointer = false;
+  private ribbonOpen = false;
+  private ribbonTimer: number | null = null;
   /** A reply is being typed in a card (WhatsApp): the island stays open. */
   private holdingOpen = false;
   /** Last shape handed to Rust for the click-through test. */
@@ -247,13 +253,8 @@ export class Island {
   private lastLoveTime = 0;
   private botHoverStart = { x: 0, y: 0 };
 
-  /** Whether the open island holds the keyboard for a text view. */
-  private keyboardHeld = false;
-
-  /** The launch greeting ended, or the island came out of hidden — two of the
-   *  moments the Monday recap may open (see src/recap/recap.ts). */
+  /** The launch greeting ended: What's New and the briefing may show. */
   onGreetingDone: (() => void) | null = null;
-  onWake: (() => void) | null = null;
 
   /** Where a press on Mochi started: moving past DRAG_THRESHOLD drags him out. */
   private botPress: { x: number; y: number } | null = null;
@@ -267,7 +268,6 @@ export class Island {
     this.root = root;
     this.desktop = new DesktopLink({
       reveal: () => this.reveal(),
-      wardrobeFromDesktop: () => this.wardrobeFromDesktop(),
     });
     this.build();
     this.wireFsm();
@@ -285,6 +285,7 @@ export class Island {
       this.syncLyricsPill(Spotify.state).catch(() => undefined);
       this.ensureRunning();
     });
+    void onEvent<LyricsChoice>("lyrics-choice", (choice) => this.onLyricsChoice(choice));
   }
 
   /** The request has its answer: the card goes and the session carries on. */
@@ -423,18 +424,6 @@ export class Island {
         void Bridge.saveSettings(State.settings);
         State.notify();
       },
-      setVolume: (v) => {
-        State.settings.soundVolume = v;
-        Sound.setVolume(v);
-        void Bridge.saveSettings(State.settings);
-        State.notify();
-      },
-      setAutoClose: (s) => {
-        State.settings.autoCloseInterval = s;
-        this.fsm.homeToPetitDelay = s;
-        void Bridge.saveSettings(State.settings);
-        State.notify();
-      },
       openSettingsWindow: () => void Bridge.openSettingsWindow(),
       toggleSlide: (id) => {
         State.toggleIntegration(id);
@@ -442,36 +431,9 @@ export class Island {
         Sound.play("blip");
       },
       blip: () => Sound.play("blip"),
-      chooseOutfit: (selection) => {
-        if (parseOutfit(State.settings.mochiOutfit) === selection) return;
-        State.settings.mochiOutfit = selection;
-        void Bridge.saveSettings(State.settings);
-        Sound.play("pop");
-        this.engine.triggerEmote("proud");
-        State.notify();
-      },
-      previewOutfit: (outfit) => {
-        State.wardrobePreview = outfit;
-        State.notify();
-      },
-      chooseVariant: (selection) => {
-        if (parseVariant(State.settings.mikuVariant) === selection) return;
-        State.settings.mikuVariant = selection;
-        void Bridge.saveSettings(State.settings);
-        Sound.play("pop");
-        this.engine.triggerEmote("proud");
-        State.notify();
-      },
-      previewVariant: (variant) => {
-        State.variantPreview = variant;
-        // The window and the pill try the skin on too, without keeping it.
-        void Bridge.emitSkinPreview(variant);
-        State.notify();
-      },
       keyboard: (on) => {
-        // The chat view manages the keyboard on its own.
         if (on) void Bridge.focusWindow(true);
-        else if (State.view !== "prompt" && State.mode === "expanded") void Bridge.focusWindow(false);
+        else if (State.mode === "expanded") void Bridge.focusWindow(false);
       },
       holdOpen: (on) => {
         if (this.holdingOpen === on) return;
@@ -531,7 +493,7 @@ export class Island {
     );
 
     this.header = buildHeader(actions);
-    this.views = buildViews(actions, () => this.animateGeometry(false));
+    this.views = buildViews(actions);
     this.viewsEl = h("div", { id: "views" });
     for (const v of this.views.values()) this.viewsEl.append(v.el);
     this.contentEl = h("div", { id: "content" }, this.header.el, this.viewsEl);
@@ -578,29 +540,15 @@ export class Island {
         this.setView("overview");
       },
       relayout: () => {
+        this.syncRibbon();
         if (State.mode === "hidden") this.sendCollapsedSize(true);
         this.pushIslandRect(true);
         this.applyGeometry();
       },
       request: actions,
     });
-    this.root.append(this.wakeStrip, this.islandEl, this.notices.hangEl, this.notices.noticeEl);
+    this.root.append(this.wakeStrip, this.islandEl, this.notices.noticeEl, this.notices.flagEl);
     this.bodyEl.append(this.lyricsPill);
-    // The hub's Notetaker (or any other window) hands something over: the
-    // island opens its Hand-off sheet on that context.
-    void onEvent<{ kind?: string; title?: string; detail?: string }>("open-handoff", (payload) => {
-      if (!payload || typeof payload.title !== "string" || !payload.title.trim()) return;
-      const kind = payload.kind;
-      openHandoff({
-        kind: kind === "note" || kind === "mail" || kind === "memory" || kind === "event" ? kind : "task",
-        title: payload.title,
-        detail: typeof payload.detail === "string" ? payload.detail : undefined,
-      });
-      this.setView("handoff");
-    });
-    // A hand-off ends: the card offers its log, folder and result. The engine
-    // also writes the session to Memory, once.
-    watchHandoff((session) => this.notices?.handoffDone(session));
     this.applyGeometry();
   }
 
@@ -639,7 +587,6 @@ export class Island {
       }
       if (from === "miku" && (to === "petit" || to === "hidden")) this.landGreeting();
       State.notify();
-      if (from === "hidden") this.onWake?.();
     };
   }
 
@@ -795,37 +742,6 @@ export class Island {
     this.silentReveal = false;
   }
 
-  /** Right-click on Mochi: wardrobe open ↔ back to the usual view. */
-  toggleWardrobe() {
-    if (State.paused || State.mode === "hidden") return;
-    // The greeting draws a Miku of its own.
-    if (State.mode === "expanded" && State.view === "greeting") return;
-    if (State.mode === "expanded" && State.view === "wardrobe") this.setView(State.defaultView());
-    else this.setView("wardrobe");
-  }
-
-  /**
-   * Right-click on the desktop Mochi (macOS openWardrobeFromDesktop): opens the
-   * wardrobe from any state, or goes back if it is already open.
-   */
-  wardrobeFromDesktop() {
-    this.wardrobeAnywhere();
-  }
-
-  /**
-   * The wardrobe from any state — compact or hidden island included — or back
-   * to the usual view if it is already open. The desktop Mochi's right-click
-   * and the wardrobe shortcut (`open-wardrobe`) both land here.
-   */
-  wardrobeAnywhere() {
-    if (State.mode === "expanded" && State.view === "wardrobe") {
-      this.setView(State.defaultView());
-      return;
-    }
-    if (State.paused) return;
-    this.alert("wardrobe");
-  }
-
   /** An alert stopped waiting for an answer: let the island auto-close again. */
   dropPin() {
     this.fsm.pinned = false;
@@ -862,7 +778,7 @@ export class Island {
    *  It gives it back when it closes, or when the chat is left. */
   takeKeyboard() {
     void Bridge.focusWindow(true);
-    // A command bar or chat already on screen takes its field back too: the
+    // A view with a field already on screen takes it back too: the
     // view may not have changed since the last time it was opened.
     const view = this.views.get(State.view);
     if (view?.focus) window.setTimeout(() => view.focus?.(), 120);
@@ -989,12 +905,38 @@ export class Island {
       return { w: this.closedW, h: CLOSED_H, r: 10 };
     }
     const lyrics = this.lyricsActive();
-    let { w, h } = islandSize(State.mode, State.view, State.chatHistory.length, lyrics);
+    let { w, h } = islandSize(State.mode, State.view, lyrics, this.ribbonOpen);
     if (State.mode === "expanded" && State.view === "question" && State.pendingApproval?.questions) {
       h = QUESTION_PICKER_H;
     }
-    const r = State.mode === "expanded" ? EXPANDED_CORNER : lyrics ? STAGE_CORNER : ROUNDED_CORNER;
+    const r = State.mode === "expanded" ? EXPANDED_CORNER : lyrics ? (this.ribbonOpen ? STAGE_CORNER : STRIP_CORNER) : ROUNDED_CORNER;
     return { w, h, r };
+  }
+
+  /** The pointer came onto or left the island: the ribbon follows after a beat. */
+  private ribbonHover(inside: boolean) {
+    if (this.ribbonTimer != null) window.clearTimeout(this.ribbonTimer);
+    this.ribbonTimer = window.setTimeout(() => {
+      this.ribbonTimer = null;
+      this.ribbonPointer = inside;
+      this.syncRibbon();
+    }, inside ? RIBBON_IN_MS : RIBBON_OUT_MS);
+  }
+
+  /** Opens or closes the strip on its own curves; news on the island keeps it shut. */
+  private syncRibbon() {
+    const open = stripOpen(this.ribbonPointer, this.notices?.noticeOn === true);
+    if (open === this.ribbonOpen) return;
+    this.ribbonOpen = open;
+    if (!this.lyricsActive()) return;
+    const { w, h, r } = this.targetSize();
+    this.sizeTarget = { w, h, r };
+    const { ms, ease } = open ? RIBBON_OPEN : RIBBON_CLOSE;
+    const now = performance.now();
+    this.width.curveTowards(w, ms, now, ease);
+    this.height.curveTowards(h, ms, now, ease);
+    this.radius.curveTowards(r, ms, now, ease);
+    this.ensureRunning();
   }
 
   private animateGeometry(shrinking: boolean) {
@@ -1056,9 +998,15 @@ export class Island {
     // These follow the island as it resizes, so they belong here rather than in
     // the state-driven DOM sync.
     this.clockEl.style.height = `${t.h}px`;
+    // The song's ribbon is as tall as the shell at every frame of its way.
+    const p = stripProgress(hh);
+    this.lyricsPill.style.height = `${hh}px`;
+    this.lyricsPill.style.borderRadius = `0 0 ${r}px ${r}px`;
+    this.lyricsPill.style.setProperty("--p", p.toFixed(3));
+    this.lyricsPill.classList.toggle("open", p > 0.6);
     this.greetingCanvas.style.left = `${(w - EXPANDED_W) / 2}px`;
 
-    this.notices?.place(hh);
+    this.notices?.place(w, hh);
     this.pushIslandRect();
   }
 
@@ -1085,15 +1033,13 @@ export class Island {
       rw = Math.max(rw, NOTICE_W);
       rx = (viewportW - rw) / 2;
       rh = Math.max(rh, this.notices.noticeH);
-    } else if (this.notices?.hangOn) {
-      // Miku is centred and her sign reaches right: the box is the union of
-      // the capsule and what actually hangs — not a band as wide as the
-      // sign's mirror, whose empty half would take the mouse over whatever
-      // sits beside a closed island.
+    } else if (this.notices?.flagOn) {
+      // The flag sticks out to the right only: no mirrored band on the left.
       const half = viewportW / 2;
-      rx = Math.min(rx, half - 46);
-      rw = Math.max(rx + rw, half + this.notices.hangWidth() / 2) - rx;
-      rh = hh + HANG_H;
+      const right = Math.max(rx + rw, half + w / 2 + this.notices.flagReach);
+      rx = Math.min(rx, half - 8);
+      rw = right - rx;
+      rh = Math.max(rh, CLOSED_H);
     }
     return { x: rx, y: 0, w: rw, h: rh };
   }
@@ -1182,7 +1128,7 @@ export class Island {
   /** Whether the words belong on screen, asked before the island is woken for
    *  them: a hidden island is not "compact", so the usual gate cannot be used. */
   wantsLyricsPill(): boolean {
-    if (!this.lyricsInIsland() || !this.lyricsShown() || !this.lyricsSong.timed.length) return false;
+    if (!this.lyricsInIsland() || !this.lyricsShown() || !this.sheet().length) return false;
     if (this.lyricsFeedHold) {
       return holdStillUp(this.lyricsFeedSince, Date.now());
     }
@@ -1195,10 +1141,16 @@ export class Island {
     return Spotify.state.playing || this.lyricsPausedAt == null;
   }
 
+  /** The lines the pill follows: timed ones, or the plain ones the user chose. */
+  private sheet() {
+    const { timed, plain } = this.lyricsSong;
+    return timed.length ? timed : plain.map((text) => ({ at: 0, text }));
+  }
+
   private lyricsActive(): boolean {
     const s = Spotify.state;
     if (State.mode !== "compact" || !this.lyricsInIsland() || !this.lyricsShown()) return false;
-    if (!this.lyricsSong.timed.length) return false;
+    if (!this.sheet().length) return false;
     // Something other than the song owns the session: the words stay up, frozen
     // on the line they reached. That is a grace period for a glance at another
     // tab, not a freeze: past HOLD_MAX_MS the user is watching something else,
@@ -1241,6 +1193,20 @@ export class Island {
       && State.settings.lyricsPlacement !== "floating";
   }
 
+  /** Change lyrics is trying words on, keeping them or giving them up. */
+  private onLyricsChoice(choice: LyricsChoice) {
+    applyChoice(choice);
+    const played = this.lyricsPlayed;
+    this.lyricsKey = "";
+    this.lyricsShownKey = "";
+    this.trackKey = "";
+    this.lyricsRetryKey = "";
+    void this.syncLyricsPill(Spotify.state);
+    // A paused song keeps wearing its words while another pair is tried on.
+    this.lyricsPlayed ||= played;
+    this.ensureRunning();
+  }
+
   /** Fetches the words once per track and keeps the pill's three lines current. */
   private async syncLyricsPill(s: SpotifyState) {
     // State can notify before build() has made the pill (the constructor
@@ -1265,7 +1231,7 @@ export class Island {
     // the song loses its turn here: the next report for it is not a pause of
     // something that was just playing, it is a tab that was left paused, and a
     // paused tab has no words (see lyricsActive).
-    if (!looksLikeSong(track, State.settings.lyricsVideos, !knownMissing(track))) {
+    if (!hasChoice(track) && !looksLikeSong(track, State.settings.lyricsVideos, !knownMissing(track))) {
       const next = takeoverState(this.lyricsPlayed, s.playing, this.lyricsFeedSince, Date.now());
       this.lyricsFeedHold = next.hold;
       this.lyricsFeedSince = next.since;
@@ -1292,7 +1258,6 @@ export class Island {
     this.lyricsTitle = track.title;
     this.lyricsArtist = track.artist;
     // A new song: the last one's cover must not stay up while this one's loads.
-    this.lyricsArt = null;
     const mine = ++this.lyricsGeneration;
     const cached = cachedSong(track);
     if (!cached && this.lyricsLoading) {
@@ -1308,7 +1273,6 @@ export class Island {
       this.lyricsRomanized.clear();
       this.lyricsTitle = "";
       this.lyricsArtist = "";
-      this.lyricsArt = null;
       this.lyricsPlayed = false;
       this.refreshLyricsPill();
       return;
@@ -1335,7 +1299,9 @@ export class Island {
     if (mine !== this.lyricsGeneration) return;
     this.lyricsSong = words ?? { timed: [], plain: [] };
     this.lyricsRomanized.clear();
-    if (!this.lyricsSong.timed.length) {
+    // The strip follows timed words only, except plain ones the user chose.
+    if (!hasChoice(track)) this.lyricsSong = { timed: this.lyricsSong.timed, plain: [] };
+    if (!this.lyricsSong.timed.length && !this.lyricsSong.plain.length) {
       // No words. A song LRCLIB has none for is settled (the page remembers the
       // miss); a busy answer is not, and clears the key so a later report asks
       // again — otherwise one 503 during a song would leave the pill blank
@@ -1351,7 +1317,7 @@ export class Island {
     this.lyricsRetryAt = 0;
     // A Japanese song's kanji need the dictionary; until it lands the lines
     // show as written, then the pill redraws itself.
-    const lines = this.lyricsSong.timed.map((l) => l.text);
+    const lines = this.sheet().map((l) => l.text);
     if (languageOfLines(lines) === "japanese" && !japaneseReady()) {
       const ready = await ensureJapaneseTokenizer();
       if (mine !== this.lyricsGeneration) return;
@@ -1380,52 +1346,40 @@ export class Island {
   /** The title the words belong to, kept across a feed app's takeover. */
   private lyricsTitle = "";
   private lyricsArtist = "";
-  /** The cover the words belong to, kept like the title while a feed app holds the session. */
-  private lyricsArt: string | null = null;
   private lyricsPausedAt: number | null = null;
   private lyricsEls: {
-    art: HTMLElement; artImg: HTMLImageElement; title: HTMLElement; artist: HTMLElement; album: HTMLElement;
-    src: HTMLElement; miku: HTMLCanvasElement; past: HTMLElement; current: HTMLElement; next: HTMLElement;
+    song: HTMLElement; miku: HTMLCanvasElement; current: HTMLElement; next: HTMLElement;
     /** The sung line's words, inline so the wipe runs along a wrapped line's rows in turn. */
     ink: HTMLElement;
-    elapsed: HTMLElement; total: HTMLElement; bar: HTMLElement; play: HTMLElement;
+    bar: HTMLElement; play: HTMLElement;
+    /** The ribbon at rest: every sung line on one running track. */
+    win: HTMLElement; track: HTMLElement;
   } | null = null;
-  private stageStart = performance.now();
+  /** The track's lines, with their place in the song; rebuilt when the words change. */
+  private trackLines: { at: number; ink: HTMLElement }[] = [];
+  private trackKey = "";
+  private trackSeen: number | null = null;
+  /** Her sway: how much of it is in (0 paused … 1 singing) and her own clock. */
+  private groove = 0;
+  private sway = 0;
+  private swayAt: number | null = null;
 
   /**
-   * The song's stage (docs/mockups/notch-music.png): the cover with title,
-   * artist and album, Miku singing under three spotlights on an LED floor, the
-   * words, the song's clock and its buttons, and the way out to the floating card.
+   * The song's strip: a small Miku singing, the song's name with its buttons,
+   * the sung line and the next one, and the song's clock as a hairline. Kept
+   * short on purpose: it stays on screen for the whole song.
    */
   private buildLyricsPill() {
     if (this.lyricsEls) return this.lyricsEls;
-    const artImg = h("img", { alt: "", draggable: "false" }) as HTMLImageElement;
-    const art = h("div", { class: "ms-art" }, artImg);
-    const title = h("div", { class: "ms-title" });
-    const artist = h("div", { class: "ms-artist" });
-    const album = h("div", { class: "ms-album" });
-    const src = h("span", { class: "ms-src" });
-    const head = h("div", { class: "ms-head" },
-      art,
-      h("div", { class: "ms-text" }, title, artist, album),
-      src,
-    );
     const miku = h("canvas", { class: "ms-miku" }) as HTMLCanvasElement;
-    const stage = h("div", { class: "ms-stage" },
-      h("div", { class: "ms-beam left" }), h("div", { class: "ms-beam right" }), h("div", { class: "ms-beam mid" }),
-      miku,
-    );
-    const past = h("div", { class: "ms-line past" });
+    const song = h("div", { class: "ms-song" });
     const ink = h("span", { class: "ms-ink" });
     const current = h("div", { class: "ms-line current" }, ink);
     const next = h("div", { class: "ms-line next" });
-    const elapsed = h("span");
-    const total = h("span");
     const bar = h("i");
-    const prog = h("div", { class: "ms-prog" }, elapsed, h("div", { class: "ms-bar" }, bar), total);
     // Buttons act on the player; none of their presses may open the island's card.
     const button = (cls: string, label: string, onClick: () => void, ...kids: (Node | string)[]) => {
-      const b = h("button", { class: cls, title: label }, ...kids);
+      const b = h("button", { class: cls, title: label, "aria-label": label }, ...kids);
       b.addEventListener("mousedown", (e) => e.stopPropagation());
       b.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1441,17 +1395,24 @@ export class Island {
       void Bridge.spotifyControl("playPause");
     });
     const ctl = h("div", { class: "ms-ctl" },
-      h("div", { class: "ms-nav" },
-        button("ms-skip", t("Previous"), () => void Bridge.spotifyControl("previous"), svg(ICONS.backward, 14)),
-        play,
-        button("ms-skip", t("Next"), () => void Bridge.spotifyControl("next"), svg(ICONS.forward, 14)),
-      ),
+      button("ms-find", t("Change lyrics"), () => void Bridge.finderOpen(), svg(ICONS.magnifier, 11)),
+      button("ms-skip", t("Previous"), () => void Bridge.spotifyControl("previous"), svg(ICONS.backward, 11)),
+      play,
+      button("ms-skip", t("Next"), () => void Bridge.spotifyControl("next"), svg(ICONS.forward, 11)),
       // The way out to the floating card, where a right-click alone was before.
-      button("ms-detach", t("Detach from top"), () => void Bridge.lyricsSetPlacement("floating"), `⇱ ${t("Detach lyrics")}`),
+      button("ms-detach", t("Detach from top"), () => void Bridge.lyricsSetPlacement("floating"), "⇱"),
     );
-    this.lyricsPill.replaceChildren(head, stage, h("div", { class: "ms-floor" }),
-      h("div", { class: "ms-lyr" }, past, current, next), prog, ctl);
-    this.lyricsEls = { art, artImg, title, artist, album, src, miku, past, current, next, ink, elapsed, total, bar, play };
+    const track = h("div", { class: "ms-track" });
+    // The strip holds the same words: the running line is decoration to a reader.
+    const win = h("div", { class: "ms-win", "aria-hidden": "true" }, track);
+    this.lyricsPill.replaceChildren(
+      win,
+      h("div", { class: "ms-strip" },
+        h("div", { class: "ms-main" }, h("div", { class: "ms-head" }, song, ctl), h("div", { class: "ms-words" }, current, next)),
+        h("div", { class: "ms-bar" }, bar)),
+      miku);
+    this.trackKey = "";
+    this.lyricsEls = { song, miku, current, next, ink, bar, play, win, track };
     return this.lyricsEls;
   }
 
@@ -1461,18 +1422,14 @@ export class Island {
     if (!els) return;
     const d = s.track?.duration ?? 0;
     const pos = Math.min(d, spotifyPosition(s, Date.now()));
-    // The clock moves once a second: four ticks of five write the same values.
-    const elapsed = formatTime(pos);
-    if (els.elapsed.textContent !== elapsed) els.elapsed.textContent = elapsed;
-    const total = d > 0 ? formatTime(d) : "";
-    if (els.total.textContent !== total) els.total.textContent = total;
     const barW = d > 0 ? `${(pos / d) * 100}%` : "0%";
     if (els.bar.style.width !== barW) els.bar.style.width = barW;
     const icon = s.playing ? "pause" : "play";
     if (els.play.dataset.icon !== icon) {
       els.play.dataset.icon = icon;
-      els.play.replaceChildren(svg(s.playing ? ICONS.pause : ICONS.play, 13));
+      els.play.replaceChildren(svg(s.playing ? ICONS.pause : ICONS.play, 11));
       els.play.title = s.playing ? t("Pause") : t("Play");
+      els.play.setAttribute("aria-label", els.play.title);
     }
   }
 
@@ -1482,6 +1439,7 @@ export class Island {
     this.stageRaf = null;
     if (this.lyricsPill.hidden || !this.lyricsEls) return;
     this.paintStageMiku(Spotify.state);
+    this.paintTrack(Spotify.state);
     this.stageRaf = requestAnimationFrame(this.stageLoop);
   };
 
@@ -1498,14 +1456,77 @@ export class Island {
     if (c.height !== Math.round(hh * dpr)) c.height = Math.round(hh * dpr);
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.clearRect(0, 0, c.width, c.height);
-    const k = Math.min(c.width / CHIBI_W, c.height / CHIBI_H);
-    x.setTransform(k, 0, 0, k, (c.width - CHIBI_W * k) / 2, c.height - CHIBI_H * k);
+    // Her own time, in real seconds: a skip in the song may not hurry her.
+    const still = mikuStill();
+    const now = performance.now() / 1000;
+    const dt = Math.min(0.1, now - (this.swayAt ?? now));
+    this.swayAt = now;
+    this.sway += dt;
+    this.groove = still ? 0 : this.groove + ((s.playing ? 1 : 0) - this.groove) * (1 - Math.exp(-dt / 0.4));
+    const p = stripProgress(this.height.value);
+    const place = mikuPlace(p);
+    x.setTransform(place.k * dpr, 0, 0, place.k * dpr, place.x * dpr, place.y * dpr);
+    const { joints, dip } = mikuSway(this.sway, this.groove, p);
+    x.translate(0, dip);
     const variant = resolveVariantNow(parseVariant(State.settings.mikuVariant));
-    drawChibi(x, s.playing ? "singing" : "idle", s.playing ? (performance.now() - this.stageStart) / 1000 : 0, variant, { noShadow: true });
+    const pose = this.groove > 0.5 ? "singing" : "idle";
+    const rest = chibiArms("idle");
+    const sing = chibiArms("singing");
+    const arms = rest.map((a, i) => a + (sing[i] - a) * this.groove) as [number, number, number, number];
+    drawChibi(x, pose, still ? 0 : this.sway, variant, { noShadow: true, ...(still ? {} : { joints, arms }) });
+  }
+
+  /** The ribbon's running line: the words already sung are filled, and the
+   *  point being sung is kept a third of the way in. */
+  private paintTrack(s: SpotifyState) {
+    const els = this.lyricsEls;
+    const still = !this.lyricsSong.timed.length;
+    const lines = this.sheet();
+    if (!els || !lines.length || this.height.value >= STAGE_H) return;
+    const romanize = State.settings.lyricsRomanize !== false;
+    const key = `${this.lyricsKey}|${this.lyricsLanguage}|${romanize}|${(State.settings.lyricsRomajiLangs ?? []).join(",")}`;
+    if (key !== this.trackKey) {
+      this.trackKey = key;
+      this.trackSeen = null;
+      this.trackLines = [];
+      const parts: HTMLElement[] = [];
+      for (let at = 0; at < lines.length; at++) {
+        const text = lines[at].text && romanize ? romanizeMixed(lines[at].text, this.lyricsLanguage, State.settings.lyricsRomajiLangs) : lines[at].text;
+        if (!text.trim()) continue;
+        const ink = h("span", { class: "ms-ink", text });
+        this.trackLines.push({ at, ink });
+        parts.push(ink, h("i", { text: "♪" }));
+      }
+      els.track.replaceChildren(...parts);
+    }
+    const pos = this.lyricsFeedHold ? this.lyricsLastAt : Math.max(0, spotifyPosition(s, Date.now()));
+    const index = still ? 0 : Math.max(0, lineIndexAt(lines, pos));
+    let current = 0;
+    while (current + 1 < this.trackLines.length && this.trackLines[current + 1].at <= index) current++;
+    const line = this.trackLines[current];
+    if (!line) return;
+    // Past a line that has no words of its own (an interlude), the last one is done.
+    const done = still ? 0 : line.at < index ? 1 : sungFraction(lines, index, pos, s.track?.duration ?? 0);
+    this.trackLines.forEach((l, n) => l.ink.style.setProperty("--sung", n < current ? "100%" : n > current ? "0%" : `${(done * 100).toFixed(1)}%`));
+    const width = els.win.clientWidth;
+    const edge = done * line.ink.offsetWidth;
+    let x: number;
+    if (mikuStill()) {
+      // Pages that stand still, each starting with the last words of the one before.
+      const page = Math.max(60, width - 110);
+      x = 26 - line.ink.offsetLeft - Math.floor(Math.max(0, edge - 1) / page) * page;
+    } else {
+      const to = line.ink.offsetLeft + edge;
+      this.trackSeen = this.trackSeen === null || Math.abs(to - this.trackSeen) > 420 ? to : this.trackSeen + (to - this.trackSeen) * 0.14;
+      x = 120 - this.trackSeen;
+    }
+    els.track.style.transform = `translateX(${x}px)`;
   }
 
   private drawLyricsPill(s: SpotifyState) {
-    const lines = this.lyricsSong.timed;
+    // Plain words have no times: they stay on the first line.
+    const still = !this.lyricsSong.timed.length;
+    const lines = this.sheet();
     if (!lines.length) return;
     this.buildLyricsPill();
     this.paintStage(s);
@@ -1514,13 +1535,13 @@ export class Island {
     // scroll these words to a place they never reached.
     const at = this.lyricsFeedHold ? this.lyricsLastAt : Math.max(0, spotifyPosition(s, Date.now()));
     if (!this.lyricsFeedHold) this.lyricsLastAt = at;
-    const index = Math.max(0, lineIndexAt(lines, at));
+    const index = still ? 0 : Math.max(0, lineIndexAt(lines, at));
     // Music alone — a long intro, an interlude — is not words to sing.
-    const interlude = instrumentalAt(lines, index, at, s.track?.duration ?? 0);
+    const interlude = !still && instrumentalAt(lines, index, at, s.track?.duration ?? 0);
     // The karaoke wipe and the user's text colour, as on the floating card.
     const ink = State.settings.lyricsTextColor;
     if (/^#[0-9a-fA-F]{6}$/.test(ink ?? "")) this.lyricsPill.style.setProperty("--lyrics-ink", ink);
-    const wipe = `${(sungFraction(lines, index, at, s.track?.duration ?? 0) * 100).toFixed(1)}%`;
+    const wipe = still ? "0%" : `${(sungFraction(lines, index, at, s.track?.duration ?? 0) * 100).toFixed(1)}%`;
     // The stage wears the song's own title, never the name of whatever took the
     // session over: a feed app's title belongs to the feed, not to these words.
     // An empty name stays empty rather than borrowing the live track's: a page
@@ -1528,12 +1549,9 @@ export class Island {
     // another song's words, which reads as if the words were the video's own.
     const title = this.lyricsTitle;
     const artist = this.lyricsArtist;
-    const album = this.lyricsFeedHold ? "" : (s.track?.album ?? "");
-    if (!this.lyricsFeedHold) this.lyricsArt = currentArtwork(s) ?? this.lyricsArt;
-    const art = this.lyricsArt;
     // The same line (most of the song): nothing to redraw, nothing to romanize.
     const romanizeOn = State.settings.lyricsRomanize !== false;
-    const key = `${this.lyricsKey}|${this.lyricsLanguage}|${index}|${interlude ? "♪" : ""}|${title}|${album}|${romanizeOn}|${(State.settings.lyricsRomajiLangs ?? []).join(",")}|${art ? art.length : 0}`;
+    const key = `${this.lyricsKey}|${this.lyricsLanguage}|${index}|${interlude ? "♪" : ""}|${title}|${artist}|${romanizeOn}|${(State.settings.lyricsRomajiLangs ?? []).join(",")}`;
     if (key === this.lyricsShownKey && this.lyricsEls) {
       // The wipe runs only while a voice does; an interlude's note does not sing.
       if (!interlude) this.lyricsEls.ink.style.setProperty("--sung", wipe);
@@ -1542,10 +1560,7 @@ export class Island {
     this.lyricsShownKey = key;
 
     const els = this.buildLyricsPill();
-    // The neighbours skip the instrumental gaps LRCLIB stamps: a verse's first
-    // line would otherwise have an empty line above it, and a gap would leave
-    // the whole stage wordless.
-    const before = previousSungLine(lines, index);
+    // The next line skips the instrumental gaps LRCLIB stamps.
     const after = nextSungLine(lines, index);
     const read = (i: number) => {
       if (i < 0 || i >= lines.length) return "";
@@ -1557,25 +1572,18 @@ export class Island {
       }
       return text;
     };
-    els.title.textContent = title;
-    els.artist.textContent = artist;
-    els.album.textContent = album;
-    // Spotify by name; any other player (a browser tab, YouTube Music…) as "now playing".
-    // (Windows builds every track id as spotify:…, so only the source says who plays it.)
-    const fromSpotify = /spotify/i.test(s.track?.source ?? "");
-    els.src.textContent = fromSpotify ? "SPOTIFY" : t("Now playing").toUpperCase();
-    els.src.classList.toggle("spotify", fromSpotify);
-    els.art.classList.toggle("has-art", !!art);
-    if (art) {
-      if (els.artImg.getAttribute("src") !== art) els.artImg.setAttribute("src", art);
-    } else {
-      els.artImg.removeAttribute("src");
-    }
-    els.past.textContent = read(before);
+    els.song.textContent = [title, artist].filter(Boolean).join(" · ");
     // An interlude is music alone: a note in place of words no one is singing,
     // and none of the wipe across it.
     els.ink.textContent = interlude ? "♪ …" : read(index);
     els.ink.style.setProperty("--sung", interlude ? "0%" : wipe);
+    // A short line is sung large; one that would wrap at that size takes two smaller rows.
+    // Measured on a canvas: the pill may still be hidden or mid-resize here.
+    const pen = ctx2d(els.miku);
+    if (pen) {
+      pen.font = `700 18px ${getComputedStyle(this.lyricsPill).fontFamily}`;
+      els.current.classList.toggle("long", pen.measureText(els.ink.textContent).width > STAGE_LINE_W);
+    }
     els.next.textContent = read(after);
   }
 
@@ -1589,6 +1597,10 @@ export class Island {
     // mid-song. The pointer leaving is not a stop.
     this.fsm.setHeldOpen(active);
     if (active) {
+      if (!was) {
+        this.ribbonPointer = this.wasInIsland;
+        this.ribbonOpen = stripOpen(this.wasInIsland, this.notices?.noticeOn === true);
+      }
       this.drawLyricsPill(Spotify.state);
       this.startLyricsTicker();
     } else {
@@ -1609,7 +1621,6 @@ export class Island {
     this.lyricsFeedSince = null;
     this.lyricsTitle = "";
     this.lyricsArtist = "";
-    this.lyricsArt = null;
     this.lyricsPausedAt = null;
     this.lyricsPlayed = false;
     this.lyricsLastAt = 0;
@@ -1699,9 +1710,9 @@ export class Island {
   /** Tells Rust the folded window's size: the closed island's, or none (the strip). */
   private sendCollapsedSize(force = false) {
     let size = this.closedShows ? { w: this.closedW, h: CLOSED_H } : { w: 0, h: 0 };
-    // The notice card, or Miku hanging under the capsule, need their room too.
+    // The news ribbon, or the flag beside the island, need their room too.
     if (this.notices?.noticeOn) size = { w: Math.max(size.w, NOTICE_W + 20), h: Math.max(size.h, this.notices.noticeH + 12) };
-    else if (this.notices?.hangOn) size = { w: Math.max(size.w, this.notices.hangWidth()), h: Math.max(size.h, CLOSED_H) + HANG_H };
+    else if (this.notices?.flagOn) size = { w: size.w + 2 * this.notices.flagReach, h: Math.max(size.h, CLOSED_H) };
     if (!force && size.w === this.collapsedTo.w && size.h === this.collapsedTo.h) return;
     this.collapsedTo = size;
     if (size.w > 0) void Bridge.setCollapsed(true, size.w, size.h);
@@ -1809,12 +1820,6 @@ export class Island {
       if (e.button === 0 && this.isBotHit(e.clientX, e.clientY)) {
         this.botPress = { x: e.clientX, y: e.clientY };
       }
-      // Right-click on Mochi opens the wardrobe, and closes it again.
-      if (e.button === 2 && this.isBotHit(e.clientX, e.clientY)) {
-        this.cancelBotHover();
-        this.toggleWardrobe();
-        return;
-      }
       if (State.mode !== "expanded") {
         this.fsm.click();
         return;
@@ -1827,7 +1832,7 @@ export class Island {
 
     // No browser menu in the island: Back and Refresh have no page to go to,
     // Save as and Print would file a widget away. Only text fields keep it —
-    // copy and paste live there — and the chat rows grow their own small menu.
+    // copy and paste live there — and the WhatsApp rows grow their own menu.
     // Document-wide, because the window is bigger than the island while a
     // notice card or the hanging sign is up: a right-click on the empty part
     // of it must not reach WebView2's own menu either.
@@ -1922,18 +1927,16 @@ export class Island {
     this.ensureRunning();
   }
 
-  /**
-   * A small ritual worth saying — a break, a milestone. It waits for a quiet
-   * island: nothing interrupts an approval, and nothing shoves a chat aside.
-   * When it does show, she is proud of it.
-   */
+  /** A small ritual worth saying — a break, a milestone. Its card waits for a
+   *  quiet moment (notices.sync): never over an approval or the open island. */
   ritual(r: Ritual) {
     State.ritual = r;
-    if (State.pendingApproval) return;
-    if (State.mode === "expanded" && State.view !== "overview" && State.view !== State.defaultView()) return;
-    this.engine.triggerEmote(r.kind === "break" ? "yawn" : "proud", 2);
-    if (r.kind === "break") Sound.play("break");
-    this.alert("ritual");
+    this.notices.sync();
+  }
+
+  /** An agent's turn ended, well or not: its card comes down from the notch. */
+  agentDone(id: string, ok: boolean) {
+    this.notices.agentDone(id, ok);
   }
 
   /** Cursor in window-logical coordinates. */
@@ -1961,8 +1964,10 @@ export class Island {
       if (this.fsm.state === "miku") this.greeting.hover();
       this.fsm.mouseEntered();
       this.notices.pointer(true);
+      this.ribbonHover(true);
     }
     if (!inIsland && wasIn) {
+      this.ribbonHover(false);
       this.fsm.mouseLeft();
       this.notices.pointer(false);
     }
@@ -2249,14 +2254,11 @@ export class Island {
       }
     }
     // Only the main Mochi is dressed — the one of the main tool's pill (Settings →
-    // Active pills): a focused integration pill shows its own colours, unless
-    // the wardrobe is open (BotCanvasView.showOutfit, macOS).
-    // In the wardrobe the hovered outfit swaps in at once, without the drop-in.
-    const inWardrobe = State.mode === "expanded" && State.view === "wardrobe";
+    // Active pills): a focused integration pill shows its own colours.
     const mainFocused = State.focusId == null || State.focusId === State.mainPillId;
-    const showOutfit = mainFocused || State.mode !== "expanded" || inWardrobe;
-    const outfit = State.wardrobePreview ?? this.seasons.get(parseOutfit(State.settings.mochiOutfit));
-    this.engine.setOutfit(showOutfit ? outfit : "none", !inWardrobe);
+    const showOutfit = mainFocused || State.mode !== "expanded";
+    const outfit = this.seasons.get(parseOutfit(State.settings.mochiOutfit));
+    this.engine.setOutfit(showOutfit ? outfit : "none", true);
     // Which Miku: the wardrobe's choice, or the season's. Asked every frame, so
     // picking one in the wardrobe shows at once.
     this.engine.setVariant(State.variantPreview
@@ -2343,9 +2345,6 @@ export class Island {
     // Leaving the greeting, however it ends, lets its sound fade out.
     if (this.greetingShown && !greetingActive) this.greeting.leave();
     this.greetingShown = greetingActive;
-    // A wardrobe try-on never outlives the wardrobe.
-    if (State.wardrobePreview && !(expanded && State.view === "wardrobe")) State.wardrobePreview = null;
-
     // The deck has its own bar on top; the island's header steps aside for it.
     this.islandEl.dataset.view = State.view;
     this.header.sync();
@@ -2353,21 +2352,6 @@ export class Island {
       const on = name === State.view;
       view.el.classList.toggle("on", on);
       if (on) view.sync();
-    }
-
-    // The chat and the memory command bar are the views with a text field, so
-    // they are the only time the island is allowed to take keyboard focus.
-    // The check is on what is on screen now, not on the view changing: coming
-    // back to the same command bar (Esc, then Ctrl+Alt+K) takes it again.
-    const takesKeyboard = (v: IslandViewName) => v === "prompt" || v === "memory";
-    const wantsKeyboard = State.mode === "expanded" && takesKeyboard(State.view);
-    if (wantsKeyboard !== this.keyboardHeld) {
-      this.keyboardHeld = wantsKeyboard;
-      void Bridge.focusWindow(wantsKeyboard);
-      if (wantsKeyboard) {
-        const view = State.view;
-        window.setTimeout(() => this.views.get(view)?.focus?.(), 120);
-      }
     }
 
     // Compact Claude plan indicator
@@ -2445,9 +2429,5 @@ export class Island {
 
   get panelSize() {
     return { w: PANEL_W, h: PANEL_H };
-  }
-
-  get chatHeight() {
-    return chatPromptHeight(State.chatHistory.length);
   }
 }

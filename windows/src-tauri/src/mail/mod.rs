@@ -14,12 +14,9 @@
 // Miku never deletes a message.
 
 pub mod outlook;
-pub mod pdf;
-pub mod plan;
 pub mod store;
 pub mod triage;
 
-use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
@@ -29,8 +26,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
 use outlook::{Message, RunError};
-use plan::{Plan, Step};
-use store::{JournalEntry, SentEntry, Store};
+use store::{JournalEntry, Store};
 use triage::{Action, Facts, Filter, Query, Reason, Settings};
 
 pub const PILL: &str = "integration_mail";
@@ -38,10 +34,6 @@ const OUTLOOK_EXE: &str = "OUTLOOK.EXE";
 const TIMEOUT: Duration = Duration::from_secs(40);
 const KEEP: usize = 12;
 const MAX_SHOWN: usize = 60;
-
-/// Set around a chat turn sent with the Mail switch on: chat::system_prompt adds the
-/// mail instructions while it is.
-pub static MAIL_TURN: AtomicBool = AtomicBool::new(false);
 
 static BUSY: AtomicBool = AtomicBool::new(false);
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -60,11 +52,6 @@ struct Runtime {
     /// The card's list and unread count, as last read.
     last: Vec<Message>,
     last_unread: i64,
-    /// The messages of the last list sent to the AI, by their number.
-    numbered: HashMap<usize, Message>,
-    accounts: Vec<(String, String)>,
-    plans: HashMap<String, PlanRun>,
-    cancelled: HashSet<String>,
 }
 
 fn rt() -> MutexGuard<'static, Runtime> {
@@ -75,10 +62,6 @@ fn rt() -> MutexGuard<'static, Runtime> {
             shown: KEEP,
             last: Vec::new(),
             last_unread: 0,
-            numbered: HashMap::new(),
-            accounts: Vec::new(),
-            plans: HashMap::new(),
-            cancelled: HashSet::new(),
         })
     })
     .lock()
@@ -146,7 +129,6 @@ fn emit_card(app: &AppHandle, running: bool) {
 // ── Polling ──────────────────────────────────────────────────────────────────
 
 pub fn start(app: AppHandle) {
-    let _ = std::fs::remove_dir_all(work_dir());
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(8)).await;
         let mut ticker = tokio::time::interval(Duration::from_secs(60));
@@ -386,7 +368,6 @@ pub async fn mail_act(app: AppHandle, message: Message, kind: String) -> Result<
 pub struct TriageView {
     settings: Settings,
     journal: Vec<JournalEntry>,
-    sent: Vec<SentEntry>,
     today: Value,
     windows: bool,
     outlook_open: bool,
@@ -404,7 +385,6 @@ pub fn mail_triage() -> TriageView {
     TriageView {
         settings: r.store.settings.clone(),
         journal: r.store.journal.iter().take(100).cloned().collect(),
-        sent: r.store.sent.iter().take(50).cloned().collect(),
         today: json!({
             "sorted": today.len(),
             "junk": today.iter().filter(|e| e.action == Action::Junk).count(),
@@ -440,442 +420,3 @@ pub async fn mail_undo(app: AppHandle, id: String) -> Result<(), String> {
 
 // ── The chat's Mail switch ───────────────────────────────────────────────────
 
-/// The user's request with the latest messages under it, for the AI.
-pub async fn decorate(query: &str) -> String {
-    if !cfg!(windows) {
-        return format!("{query}\n\n<mail>Outlook is only reached on Windows: say so.</mail>");
-    }
-    if !outlook_open() {
-        return format!("{query}\n\n<mail>Outlook is closed: ask the user to open the classic Outlook, then to ask again.</mail>");
-    }
-    if let Ok(v) = outlook::run(outlook::accounts_script(), TIMEOUT).await {
-        let accounts: Vec<(String, String)> = v["accounts"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|x| (x["name"].as_str().unwrap_or("").to_string(), x["address"].as_str().unwrap_or("").to_string()))
-                    .collect()
-            })
-            .unwrap_or_default();
-        rt().accounts = accounts;
-    }
-    let mut list = match outlook::run(outlook::list_script(20), TIMEOUT).await {
-        Ok(v) => serde_json::from_value::<outlook::Listing>(v).unwrap_or_default().messages,
-        Err(e) => return format!("{query}\n\n<mail>Miku could not read Outlook ({e}).</mail>"),
-    };
-    list.sort_by(|a, b| b.date.cmp(&a.date));
-    list.truncate(40);
-    rt().numbered = list.iter().enumerate().map(|(i, m)| (i + 1, m.clone())).collect();
-    let senders: Vec<String> = list.iter().map(sender_of).collect();
-    let subjects: Vec<String> = list.iter().map(|m| m.subject.clone()).collect();
-    let named: HashSet<usize> = plan::mentioned(query, &senders, &subjects, 3).into_iter().collect();
-    let mut lines = Vec::new();
-    for (i, m) in list.iter().enumerate() {
-        let mut line = plan::Line {
-            number: i + 1,
-            sender: senders[i].clone(),
-            subject: m.subject.clone(),
-            date: m.local.clone(),
-            unread: m.unread,
-            account: m.account.clone(),
-            attachments: Vec::new(),
-            text: None,
-        };
-        // The messages the request names get their text; the newest ones their attachments.
-        if named.contains(&i) || i < 8 {
-            if let Some(d) = detail(m, if named.contains(&i) { 3000 } else { 300 }).await {
-                line.attachments = d.attachments;
-                line.text = Some(d.text);
-            }
-        }
-        lines.push(line);
-    }
-    let accounts = rt().accounts.clone();
-    format!("{query}{}", plan::snapshot(&lines, &accounts))
-}
-
-/// One mail a plan will send.
-#[derive(Serialize, Clone, PartialEq, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PreparedMail {
-    to: Vec<String>,
-    cc: Vec<String>,
-    subject: String,
-    body: String,
-    /// Paths on this computer.
-    attachments: Vec<String>,
-    /// Why it can't be sent ("noPage", "badAddress"): shown in red, skipped.
-    problem: Option<&'static str>,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum Phase {
-    Preparing,
-    Ready,
-    Countdown { seconds: u32 },
-    Running { done: usize, total: usize },
-    Done { ok: usize, failed: usize },
-    Cancelled,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct SortStep {
-    action: Action,
-    messages: Vec<Message>,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PlanNote {
-    /// "missing" (a message number not in the list), "noPdf", "fileMissing".
-    kind: &'static str,
-    value: String,
-}
-
-#[derive(Serialize, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct PlanRun {
-    phase: Phase,
-    summary: String,
-    sorts: Vec<SortStep>,
-    replies: Vec<(Message, String)>,
-    saves: Vec<(Message, String)>,
-    mails: Vec<PreparedMail>,
-    notes: Vec<PlanNote>,
-    test_sent_to: Option<String>,
-    my_address: Option<String>,
-    step_count: usize,
-}
-
-impl PlanRun {
-    fn new(summary: String) -> PlanRun {
-        PlanRun {
-            phase: Phase::Preparing,
-            summary,
-            sorts: Vec::new(),
-            replies: Vec::new(),
-            saves: Vec::new(),
-            mails: Vec::new(),
-            notes: Vec::new(),
-            test_sent_to: None,
-            my_address: None,
-            step_count: 0,
-        }
-    }
-
-    fn count(&self) -> usize {
-        self.sorts.iter().map(|s| s.messages.len()).sum::<usize>()
-            + self.replies.len()
-            + self.saves.len()
-            + self.mails.iter().filter(|m| m.problem.is_none()).count()
-    }
-}
-
-fn emit_plan(app: &AppHandle, id: &str) {
-    let run = rt().plans.get(id).cloned();
-    if let Some(run) = run {
-        let _ = app.emit_to(crate::island::WINDOW_LABEL, "mail-plan", json!({ "id": id, "run": run }));
-    }
-}
-
-fn set_phase(app: &AppHandle, id: &str, phase: Phase) {
-    if let Some(run) = rt().plans.get_mut(id) {
-        run.phase = phase;
-    }
-    emit_plan(app, id);
-}
-
-fn work_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join("miku-mail-plans")
-}
-
-/// The card of a chat answer holding a plan: prepared once, then its state.
-#[tauri::command]
-pub async fn mail_plan_show(app: AppHandle, id: String, text: String) -> Result<PlanRun, String> {
-    if let Some(run) = rt().plans.get(&id).cloned() {
-        return Ok(run);
-    }
-    let (_, plan, error) = plan::extract(&text);
-    let plan = plan.ok_or(error.unwrap_or_else(|| "no plan".into()))?;
-    let run = PlanRun::new(plan.summary.clone());
-    rt().plans.insert(id.clone(), run.clone());
-    let app2 = app.clone();
-    let id2 = id.clone();
-    tauri::async_runtime::spawn(async move {
-        let mut run = prepare(plan).await;
-        run.phase = Phase::Ready;
-        run.step_count = run.count();
-        run.my_address = rt().accounts.iter().map(|a| a.1.clone()).find(|a| !a.is_empty());
-        rt().plans.insert(id2.clone(), run);
-        emit_plan(&app2, &id2);
-    });
-    Ok(run)
-}
-
-async fn save_attachments(m: &Message, only: Option<&str>) -> Vec<String> {
-    let dir = work_dir().join(new_id());
-    let folder = dir.to_string_lossy().to_string();
-    match outlook::run(outlook::save_attachments_script(&m.entry_id, &m.store_id, &folder, only), TIMEOUT).await {
-        Ok(v) => v["saved"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_str).map(|n| dir.join(n).to_string_lossy().to_string()).collect())
-            .unwrap_or_default(),
-        Err(_) => Vec::new(),
-    }
-}
-
-fn expand(path: &str) -> String {
-    match path.strip_prefix('~') {
-        Some(rest) => format!("{}{}", crate::platform::home_dir().to_string_lossy(), rest),
-        None => path.to_string(),
-    }
-}
-
-async fn prepare(plan: Plan) -> PlanRun {
-    let mut run = PlanRun::new(plan.summary.clone());
-    let numbered = rt().numbered.clone();
-    let message = |n: usize, run: &mut PlanRun| -> Option<Message> {
-        let m = numbered.get(&n).cloned();
-        if m.is_none() {
-            run.notes.push(PlanNote { kind: "missing", value: n.to_string() });
-        }
-        m
-    };
-    for step in plan.steps {
-        match step {
-            Step::Sort(action, numbers) => {
-                let messages: Vec<Message> = numbers.into_iter().filter_map(|n| message(n, &mut run)).collect();
-                if !messages.is_empty() {
-                    run.sorts.push(SortStep { action, messages });
-                }
-            }
-            Step::Reply(n, body) => {
-                if let Some(m) = message(n, &mut run) {
-                    run.replies.push((m, body));
-                }
-            }
-            Step::SaveAttachments(n, folder) => {
-                if let Some(m) = message(n, &mut run) {
-                    run.saves.push((m, expand(&folder)));
-                }
-            }
-            Step::Send(out) => {
-                let mut files = Vec::new();
-                if let Some(m) = out.attachments_from.and_then(|n| message(n, &mut run)) {
-                    files.extend(save_attachments(&m, None).await);
-                }
-                for f in &out.files {
-                    let p = expand(f);
-                    if std::path::Path::new(&p).is_file() {
-                        files.push(p);
-                    } else {
-                        run.notes.push(PlanNote { kind: "fileMissing", value: f.clone() });
-                    }
-                }
-                let bad = out.to.iter().chain(&out.cc).any(|a| !plan::valid_address(a));
-                run.mails.push(PreparedMail {
-                    to: out.to,
-                    cc: out.cc,
-                    subject: out.subject,
-                    body: out.body,
-                    attachments: files,
-                    problem: bad.then_some("badAddress"),
-                });
-            }
-            Step::Merge(merge) => {
-                let source = merge.from_message.and_then(|n| message(n, &mut run));
-                prepare_merge(merge, source, &mut run).await;
-            }
-        }
-    }
-    run
-}
-
-async fn prepare_merge(merge: plan::Merge, source: Option<Message>, run: &mut PlanRun) {
-    // The PDF: a file on this computer, or one of a message's attachments.
-    let mut pdf: Option<String> = None;
-    if let Some(file) = &merge.file {
-        let p = expand(file);
-        if std::path::Path::new(&p).is_file() {
-            pdf = Some(p);
-        } else {
-            run.notes.push(PlanNote { kind: "fileMissing", value: file.clone() });
-        }
-    } else if let Some(m) = &source {
-        let mut name = merge.attachment.clone();
-        if name.is_none() {
-            name = detail(m, 1).await.and_then(|d| d.attachments.into_iter().find(|a| a.to_lowercase().ends_with(".pdf")));
-        }
-        if let Some(name) = name {
-            pdf = save_attachments(m, Some(&name)).await.into_iter().next();
-        }
-        if pdf.is_none() {
-            run.notes.push(PlanNote { kind: "noPdf", value: String::new() });
-        }
-    }
-    let mut pages = pdf::Pages { files: Vec::new(), texts: Vec::new() };
-    if let (Some(path), true) = (&pdf, merge.split_pages) {
-        let path = std::path::PathBuf::from(path);
-        let dir = work_dir().join(new_id());
-        match tauri::async_runtime::spawn_blocking(move || pdf::split(&path, &dir)).await {
-            Ok(Ok(p)) => pages = p,
-            _ => run.notes.push(PlanNote { kind: "noPdf", value: String::new() }),
-        }
-    }
-    let assignments = if merge.split_pages {
-        plan::assign(&pages.texts, &merge.recipients, merge.match_by_key)
-    } else {
-        merge.recipients.iter().map(|r| plan::Assignment { recipient: r.clone(), page: None, ambiguous: false }).collect()
-    };
-    let base = pdf
-        .as_deref()
-        .and_then(|p| std::path::Path::new(p).file_name())
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "Plan.pdf".into());
-    for a in assignments {
-        let mut files = Vec::new();
-        let mut problem = None;
-        if merge.split_pages {
-            match a.page.and_then(|p| pages.files.get(p).map(|f| (p, f))) {
-                Some((p, file)) => {
-                    // The recipient gets "Plans - Bordeaux.pdf", not "p3.pdf".
-                    let named = file.with_file_name(plan::page_file_name(&base, &a.recipient.key, p));
-                    let _ = std::fs::copy(file, &named);
-                    files.push(named.to_string_lossy().to_string());
-                }
-                None => problem = Some("noPage"),
-            }
-        } else if let Some(p) = &pdf {
-            files.push(p.clone());
-        }
-        if !plan::valid_address(&a.recipient.email) {
-            problem = Some("badAddress");
-        }
-        run.mails.push(PreparedMail {
-            to: vec![a.recipient.email.clone()],
-            cc: Vec::new(),
-            subject: plan::fill(&merge.subject, &a.recipient),
-            body: plan::fill(&merge.body, &a.recipient),
-            attachments: files,
-            problem,
-        });
-    }
-}
-
-/// Sends the plan's first mail to the user's own address, "[Test]" in front.
-#[tauri::command]
-pub async fn mail_plan_test(app: AppHandle, id: String) -> Result<(), String> {
-    let (first, me) = {
-        let r = rt();
-        let run = r.plans.get(&id).ok_or("no plan")?;
-        let first = run.mails.iter().find(|m| m.problem.is_none()).cloned().ok_or("no mail")?;
-        (first, run.my_address.clone().ok_or("no address")?)
-    };
-    let script = outlook::send_script(&[me.clone()], &[], &format!("[Test] {}", first.subject), &first.body, &first.attachments);
-    outlook::run(script, TIMEOUT).await.map_err(|e| e.to_string())?;
-    if let Some(run) = rt().plans.get_mut(&id) {
-        run.test_sent_to = Some(me);
-    }
-    emit_plan(&app, &id);
-    Ok(())
-}
-
-/// Run: 5 seconds to change one's mind, then every step in order.
-#[tauri::command]
-pub async fn mail_plan_start(app: AppHandle, id: String) -> Result<(), String> {
-    let run = {
-        let mut r = rt();
-        r.cancelled.remove(&id);
-        r.plans.get(&id).cloned().ok_or("no plan")?
-    };
-    if !matches!(run.phase, Phase::Ready | Phase::Cancelled) {
-        return Ok(());
-    }
-    tauri::async_runtime::spawn(async move {
-        for s in (1..=5).rev() {
-            if rt().cancelled.contains(&id) {
-                set_phase(&app, &id, Phase::Cancelled);
-                return;
-            }
-            set_phase(&app, &id, Phase::Countdown { seconds: s });
-            tokio::time::sleep(Duration::from_secs(1)).await;
-        }
-        if rt().cancelled.contains(&id) {
-            set_phase(&app, &id, Phase::Cancelled);
-            return;
-        }
-        execute(&app, &id, run).await;
-    });
-    Ok(())
-}
-
-#[tauri::command]
-pub fn mail_plan_cancel(app: AppHandle, id: String) {
-    let countdown = {
-        let mut r = rt();
-        r.cancelled.insert(id.clone());
-        matches!(r.plans.get(&id).map(|p| &p.phase), Some(Phase::Countdown { .. }))
-    };
-    if countdown {
-        set_phase(&app, &id, Phase::Cancelled);
-    }
-}
-
-async fn execute(app: &AppHandle, id: &str, run: PlanRun) {
-    let total = run.count();
-    let (mut ok, mut failed) = (0, 0);
-    let step = |success: bool, ok: &mut usize, failed: &mut usize| {
-        if success { *ok += 1 } else { *failed += 1 }
-        set_phase(app, id, Phase::Running { done: *ok + *failed, total });
-    };
-    set_phase(app, id, Phase::Running { done: 0, total });
-    let stopped = || rt().cancelled.contains(id);
-    for s in &run.sorts {
-        for m in &s.messages {
-            if stopped() {
-                break;
-            }
-            step(perform(&s.action, m, Reason::Manual).await.is_ok(), &mut ok, &mut failed);
-        }
-    }
-    for (m, body) in &run.replies {
-        let r = outlook::run(outlook::open_script(&m.entry_id, &m.store_id, Some(body)), TIMEOUT).await;
-        step(r.is_ok(), &mut ok, &mut failed);
-    }
-    for (m, folder) in &run.saves {
-        let r = outlook::run(outlook::save_attachments_script(&m.entry_id, &m.store_id, folder, None), TIMEOUT).await;
-        step(r.is_ok(), &mut ok, &mut failed);
-    }
-    let mails: Vec<&PreparedMail> = run.mails.iter().filter(|m| m.problem.is_none()).collect();
-    for (i, mail) in mails.iter().enumerate() {
-        if stopped() {
-            break;
-        }
-        let script = outlook::send_script(&mail.to, &mail.cc, &mail.subject, &mail.body, &mail.attachments);
-        let sent = outlook::run(script, TIMEOUT).await.is_ok();
-        if sent {
-            rt().store.record_sent(SentEntry {
-                id: new_id(),
-                date: now_ms(),
-                to: mail.to.clone(),
-                subject: mail.subject.clone(),
-                attachments: mail
-                    .attachments
-                    .iter()
-                    .filter_map(|p| std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().to_string()))
-                    .collect(),
-            });
-        }
-        step(sent, &mut ok, &mut failed);
-        // A pause between mails: the provider sees a person, not a burst.
-        if i + 1 < mails.len() {
-            tokio::time::sleep(Duration::from_millis(1200)).await;
-        }
-    }
-    set_phase(app, id, Phase::Done { ok, failed });
-    if pill_on(app) {
-        emit_card(app, true);
-    }
-}
