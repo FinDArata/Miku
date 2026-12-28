@@ -26,3 +26,6 @@ NotchBuddy/Sources/App/Voice/GitHash.generated.swift
 # Tool artifacts
 .mimosa/
 .zcode/
+
+# Local copies of old installers
+/installer-backup/

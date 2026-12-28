@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Panggung lirik: 5 konsep</title>
+    <style>
+      /* Five new shapes for the island's lyrics stage, next to today's strip
+         (its CSS is read live from src/style.css). Chibi, skins and icons are the
+         real ones. Dev-only: open /dev/lyrics-stage-mockup.html. */
+      :root {
+        --teal: #39c5bb; --ink: #f2fbfa; --dim: #8fa3b8;
+        --miku: var(--skin-accent, #39c5bb); --miku-bright: var(--skin-accent-bright, #6fede3);
+        --miku-deep: var(--skin-accent-deep, #1f8c86); --miku-tint: var(--skin-accent-soft, rgba(57, 197, 187, 0.12));
+        --miku-line: var(--skin-accent-line, rgba(57, 197, 187, 0.28)); --on-miku: var(--skin-on-accent, #04211f);
+        --glow: rgba(var(--skin-accent-rgb, 57, 197, 187), 0.35);
+        --font: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+        --spring: cubic-bezier(0.3, 1.2, 0.4, 1);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: #1b1b1f; color: #c9d3d8; font: 13px/1.5 var(--font); }
+      main { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 12px; }
+      h1 { font-size: 18px; margin: 0; color: var(--ink); }
+      h2 { font-size: 15px; margin: 18px 0 0; color: var(--ink); }
+      h2 small { font: 12px var(--font); color: var(--dim); margin-left: 8px; }
+      p, ol { margin: 0; color: var(--dim); }
+      ol { padding-left: 20px; }
+      .bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; background: #1b1b1f; color: var(--dim); }
+      .bar button { font: inherit; color: var(--ink); background: #2a2f36; border: 1px solid #3a414a; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+      .bar button:hover, .bar button.on { border-color: var(--teal); }
+      button:focus-visible { outline: 2px solid var(--miku-bright); outline-offset: 1px; }
+
+      /* One row = the top edge of a screen. */
+      .desk { border-radius: 12px; overflow: hidden; background: var(--wall, linear-gradient(160deg, #26384a, #4d6f80 70%, #6c7f8f)); }
+      .row { position: relative; overflow: hidden; height: 116px; display: grid; justify-items: center; align-items: start; border-top: 2px solid #0a0b0d; }
+      .desk.low .row { height: 76px; }
+      .row > em { position: absolute; left: 10px; top: 8px; font: 600 11px var(--font); color: #fff; background: rgba(0, 0, 0, 0.55); border-radius: 999px; padding: 2px 9px; }
+      @media (max-width: 700px) { .row > em { top: auto; bottom: 4px; } .desk .row, .desk.low .row { height: 134px; } }
+
+      .isl { position: relative; width: 372px; }
+      .ink {
+        background: linear-gradient(90deg, var(--miku) var(--sung, 0%), #fff var(--sung, 0%));
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        -webkit-box-decoration-break: slice; box-decoration-break: slice;
+      }
+      .panel { background: var(--skin-panel, #0b101c); border: 1px solid var(--miku-line); border-top: 0; }
+      .ctl { display: flex; align-items: center; gap: 2px; }
+      .ctl button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--skin-secondary, #8fa3b8); font-size: 13px; display: grid; place-items: center; cursor: pointer; transition: color 0.15s, background 0.15s; }
+      .ctl button:hover { color: var(--skin-text, #fff); background: var(--miku-tint); }
+      .ctl .play { color: var(--miku); }
+      /* .on-hover comes with the pointer or the keyboard, .off-hover makes room for it. */
+      .on-hover { opacity: 0; pointer-events: none; transition: opacity 0.18s; }
+      .off-hover { transition: opacity 0.18s; }
+      .isl:is(:hover, :focus-within, .hov) .on-hover { opacity: 1; pointer-events: auto; }
+      .isl:is(:hover, :focus-within, .hov) .off-hover { opacity: 0; }
+      canvas { display: block; }
+
+      /* 1 · Pita Berjalan */
+      .c1 { height: 32px; border-radius: 0 0 14px 14px; overflow: hidden; }
+      .c1 .win { position: absolute; inset: 0 50px 0 0; overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 44px calc(100% - 26px), transparent); mask: linear-gradient(90deg, transparent, #000 44px calc(100% - 26px), transparent); }
+      .c1 .track { position: absolute; left: 0; top: 0; white-space: nowrap; font: 700 15px/31px var(--font); will-change: transform; }
+      .c1 .track i { margin: 0 14px; font-style: normal; color: var(--miku-deep); }
+      .c1 canvas { position: absolute; right: 4px; bottom: 0; width: 52px; height: 32px; }
+      .c1 .ctl { position: absolute; left: 0; top: 0; height: 31px; padding: 0 22px 0 8px; background: linear-gradient(90deg, var(--skin-panel, #0b101c) 82%, transparent); }
+
+      /* 2 · Ayunan */
+      .c2 { height: 98px; pointer-events: none; }
+      .c2 .swing { position: absolute; inset: 0; transform-origin: 50% 0; }
+      .c2 .board { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); height: 30px; min-width: 200px; max-width: 356px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--miku-line); box-shadow: 0 3px 14px rgba(0, 0, 0, 0.35); display: grid; align-items: center; justify-items: center; pointer-events: auto; transition: width 0.4s var(--spring); }
+      .c2 .clip { width: 100%; overflow: hidden; }
+      .c2 .clip.over { -webkit-mask: linear-gradient(90deg, transparent, #000 14px calc(100% - 14px), transparent); mask: linear-gradient(90deg, transparent, #000 14px calc(100% - 14px), transparent); }
+      .c2 .txt { display: inline-block; min-width: 100%; text-align: center; white-space: nowrap; font: 700 14.5px/28px var(--font); }
+      .c2 .rope { position: absolute; bottom: 29px; width: 2px; height: 74px; background: linear-gradient(var(--miku-deep), var(--miku)); border-radius: 2px; }
+      .c2 .rope.l { left: 20px; } .c2 .rope.r { right: 20px; }
+      .c2 canvas { position: absolute; left: 50%; bottom: 29px; width: 70px; height: 69px; margin-left: -35px; pointer-events: auto; }
+      .c2 .ctl { position: absolute; bottom: 40px; padding: 2px; border-radius: 999px; background: var(--skin-panel, #0b101c); }
+      .c2 .ctl.a { right: calc(50% + 34px); } .c2 .ctl.b { left: calc(50% + 34px); }
+
+      /* 3 · Lompat Nada */
+      .c3 { height: 84px; border-radius: 0 0 18px 18px; overflow: hidden; }
+      .c3::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 8px, var(--skin-line, rgba(255, 255, 255, 0.08)) 8px 9px); -webkit-mask: linear-gradient(transparent 45%, #000); mask: linear-gradient(transparent 45%, #000); }
+      .c3 .world { position: absolute; left: 0; bottom: 0; height: 100%; will-change: transform; }
+      .c3 .note { position: absolute; height: 19px; padding: 0 8px; border-radius: 6px; font: 700 12.5px/19px var(--font); white-space: nowrap; background: linear-gradient(90deg, var(--miku) var(--sung, 0%), var(--skin-field, #16232b) var(--sung, 0%)); box-shadow: inset 0 0 0 1px var(--miku-line); }
+      .c3 .note span { background: linear-gradient(90deg, var(--on-miku) var(--cut, 0%), #fff var(--cut, 0%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .c3 canvas { position: absolute; left: 86px; bottom: 0; width: 48px; height: 47px; }
+      .c3 .song { position: absolute; right: 14px; top: 7px; max-width: 180px; font-size: 11px; color: var(--skin-secondary, #8fa3b8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .c3 .ctl { position: absolute; right: 10px; top: 4px; }
+
+      /* 4 · Kiri Kanan */
+      .c4 { height: 62px; }
+      .c4 .wing { position: absolute; top: 0; width: 155px; height: 56px; display: grid; place-items: center; text-align: center; padding: 2px 12px; transition: opacity 0.25s, border-color 0.25s, box-shadow 0.25s; }
+      .c4 .wing.l { left: 0; border-radius: 0 0 28px 12px; } .c4 .wing.r { right: 0; border-radius: 0 0 12px 28px; }
+      .c4 .wing.on { border-color: var(--miku); box-shadow: 0 2px 14px var(--glow); }
+      .c4 .wing p { color: inherit; font: 700 14px/1.25 var(--font); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; transition: opacity 0.18s; }
+      .c4 .wing p.long { font-size: 11px; line-height: 12.5px; -webkit-line-clamp: 4; }
+      .c4 .wing:not(.on) p { opacity: 0.6; }
+      .c4 .wing .ctl { position: absolute; inset: 0; justify-content: center; }
+      .c4 .wing.on .ctl { display: none; }
+      .c4:is(:hover, :focus-within, .hov) .wing:not(.on) p { opacity: 0; }
+      .c4 canvas { position: absolute; left: 151px; bottom: 0; width: 70px; height: 62px; transform-origin: 50% 100%; transition: transform 0.4s var(--spring); }
+
+      /* 5 · Satu Kata */
+      .c5 { width: 184px; height: 40px; border-radius: 0 0 14px 14px; overflow: hidden; }
+      .c5 canvas { position: absolute; right: 0; bottom: 0; width: 68px; height: 40px; -webkit-mask: linear-gradient(90deg, transparent, #000 16px); mask: linear-gradient(90deg, transparent, #000 16px); }
+      .c5 .word { position: absolute; left: 6px; top: 0; width: 114px; height: 33px; display: grid; place-items: center; white-space: nowrap; font: 700 20px/1.2 var(--font); }
+      .c5 .ctl { position: absolute; left: 13px; top: 4px; }
+      .c5 .seg { position: absolute; left: 14px; width: 98px; bottom: 5px; height: 2px; display: flex; gap: 2px; }
+      .c5 .seg i { flex: 1; border-radius: 2px; background: var(--miku-line); } .c5 .seg i.on { background: var(--miku); }
+
+      /* 6 · Pita + Biasa. One number, --p (0 the ribbon, 1 the usual strip), drives the
+         shell, the words and Miku alike, so a change of mind halfway simply turns back. */
+      @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+      .c6 { --p: 0; height: calc(32px + 58px * var(--p)); border-radius: 0 0 calc(14px + 6px * var(--p)) calc(14px + 6px * var(--p)); overflow: hidden; transition: --p 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+      .c6.open { --p: 1; transition: --p 0.38s var(--spring); }
+      .c6 > .miku { z-index: 5; position: absolute; left: 0; top: 0; width: 94px; height: 90px; pointer-events: none; }
+      /* The words' own room starts right of her hair at every size she takes. */
+      .c6 > .win { position: absolute; left: calc(70px + 24px * var(--p)); right: 6px; top: calc(34px * var(--p)); height: 31px; overflow: hidden; opacity: calc(1 - 2.5 * var(--p)); -webkit-mask: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); mask: linear-gradient(90deg, transparent, #000 26px calc(100% - 26px), transparent); }
+      .c6 .track { position: absolute; left: 0; top: 0; white-space: nowrap; font: 700 15px/31px var(--font); will-change: transform; }
+      .c6 .track i { margin: 0 14px; font-style: normal; color: var(--miku-deep); }
+      .c6 > .isl { position: absolute; left: -1px; top: 0; opacity: calc(2.5 * var(--p) - 1.5); pointer-events: none; }
+      .c6.open > .isl { pointer-events: auto; }
+      .c6 .now { border-color: transparent; }
+      .c6 .ms-miku { display: none; }
+      .desk .row.try { height: 196px; } .row.try > em { top: auto; bottom: 6px; } .try .c6 { zoom: 1.7; }
+      @media (max-width: 700px) { .try .c6 { zoom: 1; } }
+      .pick { font: 600 11px var(--font); color: #06302d; background: var(--teal); border-radius: 999px; padding: 2px 9px; margin-left: 8px; vertical-align: 1px; }
+
+      @media (prefers-reduced-motion: reduce) { :root:not(.force) .isl, :root:not(.force) .isl * { transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Panggung lirik: 5 konsep baru</h1>
+      <p><b>Pilihanmu ada paling atas</b>: Pita Berjalan yang membesar jadi versi biasa saat kursor di atasnya. Di bawahnya tetap ada versi sekarang dan lima konsep awal.</p>
+      <p>Semuanya menempel di tepi atas layar dan paling besar 372 × 100 px. Tiap konsep ditampilkan tiga kali: biasa, saat kursor di atasnya, dan dengan lirik panjang. Baris "Biasa" juga bisa dicoba langsung dengan kursor. Kalau animasi Windows dimatikan, gerakannya ikut diam: pilih Gerak → Selalu untuk melihatnya.</p>
+      <ol>
+        <li><b>Pita Berjalan</b>: lirik mengalir dalam satu baris.</li>
+        <li><b>Ayunan</b>: papan lirik tergantung, Miku berdiri di atasnya.</li>
+        <li><b>Lompat Nada</b>: tiap kata jadi balok nada yang diinjak Miku.</li>
+        <li><b>Kiri Kanan</b>: Miku di tengah, baris bergantian di dua sisinya.</li>
+        <li><b>Satu Kata</b>: hanya kata yang sedang dinyanyikan.</li>
+      </ol>
+      <div class="bar" id="bar"></div>
+      <div id="list" style="display: grid; gap: 10px"></div>
+    </main>
+    <script type="module">
+      import { CHIBI_H, CHIBI_W, drawChibi } from "/src/mochi/chibi.ts";
+      import { applySkin } from "/src/theme/skins.ts";
+      import { ICONS } from "/src/views/icons.ts";
+      import appCss from "/src/style.css?raw";
+
+      // Today's strip wears the app's own rules, so the comparison cannot go stale.
+      const from = appCss.indexOf("#lyrics-pill {");
+      document.head.append(Object.assign(document.createElement("style"), {
+        textContent: appCss.slice(from, appCss.indexOf("#island {", from)).replaceAll("#lyrics-pill", ".now"),
+      }));
+
+      // Made-up lines, not from any real song.
+      const SHORT = ["hikari no tsubu ga odoru", "kimi no mado made todoke", "chiisana koe de utau yo", "ashita mo koko de matteru"];
+      const LONG = [
+        "yoru no machi wo koete hashiru denshi no kaze ni nosete kono uta wo kimi ni okuritai",
+        "tooku hanarete ite mo onaji sora no shita de onaji rizumu wo kizande iru kara",
+      ];
+      const TITLE = "Lagu Contoh · Miku Demo", LONG_TITLE = "Judul Lagu Contoh Yang Panjang Sekali · Produser Demo";
+      const system = matchMedia("(prefers-reduced-motion: reduce)");
+      // Windows with its animations off would show every concept standing still: the page can override it.
+      let force = false;
+      const still = { get matches() { return system.matches && !force; } };
+      let variant = "classic", playing = true, slow = 1, clock = 1.8;
+
+      const el = (tag, cls = "", ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+      const icon = (path, size = 11) => {
+        const t = document.createElement("template");
+        t.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
+        return t.content.firstChild;
+      };
+      const plays = [];
+      const BUTTONS = {
+        prev: ["Sebelumnya", () => icon(ICONS.backward), () => { clock = Math.max(0, clock - 4); }],
+        play: ["Jeda", () => icon(ICONS.pause), () => setPlaying(!playing)],
+        next: ["Berikutnya", () => icon(ICONS.forward), () => { clock += 4; }],
+        detach: ["Lepas lirik", () => "⇱", () => {}],
+      };
+      function ctl(cls = "", keys = ["prev", "play", "next", "detach"]) {
+        return el("div", `ctl ${cls}`, ...keys.map((k) => {
+          const [label, face, act] = BUTTONS[k];
+          const b = el("button", k, face());
+          b.title = label; b.setAttribute("aria-label", label); b.onclick = act;
+          if (k === "play") plays.push(b);
+          return b;
+        }));
+      }
+
+      /** Paints her with design point (260, footY) at the canvas's bottom centre, k px per unit. */
+      function miku(c, k, footY = 484, o = {}) {
+        const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1, x = c.getContext("2d");
+        if (c.width !== Math.round(w * dpr)) c.width = Math.round(w * dpr);
+        if (c.height !== Math.round(h * dpr)) c.height = Math.round(h * dpr);
+        x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+        x.setTransform(k * dpr, 0, 0, k * dpr, (w / 2 - 260 * k) * dpr, (h - footY * k) * dpr);
+        drawChibi(x, playing ? "singing" : "idle", playing && !still.matches ? clock : 0, variant, { noShadow: true, ...o });
+      }
+      const pct = (f) => `${(Math.max(0, Math.min(1, f)) * 100).toFixed(1)}%`;
+      const pen = document.createElement("canvas").getContext("2d");
+      const widthOf = (text, font) => { pen.font = `${font} system-ui, "Segoe UI"`; return pen.measureText(text).width; };
+      /** The word being sung and how far into it, by letters, as the app shares out a line's time. */
+      function wordAt(line, f) {
+        const words = line.split(" "), at = f * words.join("").length;
+        let n = 0;
+        for (let i = 0; i < words.length; i++) {
+          if (at < n + words[i].length || i === words.length - 1) return { words, i, f: Math.min(1, (at - n) / words[i].length) };
+          n += words[i].length;
+        }
+      }
+      /** Eases toward a moving target; snaps on a loop, and steps a page at a time under reduced motion. */
+      function glide(page) {
+        let cur = null;
+        return (to) => {
+          if (still.matches) return Math.round(to / page) * page;
+          cur = cur === null || Math.abs(to - cur) > 420 ? to : cur + (to - cur) * 0.14;
+          return cur;
+        };
+      }
+
+      // Each concept builds its island and returns what to do every frame.
+      const now = (root, lines, title) => {
+        root.className = "isl"; root.style.height = "90px";
+        const c = el("canvas", "ms-miku"), ink = el("span", "ms-ink"), cur = el("div", "ms-line current", ink), next = el("div", "ms-line next"), bar = el("i");
+        const song = el("div", "ms-song", title), buttons = ctl("ms-ctl");
+        root.append(el("div", "now", c, el("div", "ms-main", el("div", "ms-head", song, buttons), el("div", "ms-words", cur, next)), el("div", "ms-bar", bar)));
+        return ({ i, f }) => {
+          ink.textContent = lines[i]; next.textContent = lines[(i + 1) % lines.length];
+          cur.classList.toggle("long", widthOf(lines[i], "700 18px") > 258);
+          ink.style.setProperty("--sung", pct(f)); bar.style.width = pct((i + f) / lines.length);
+          miku(c, 80 / CHIBI_W, CHIBI_H);
+        };
+      };
+
+      const pita = (root, lines) => {
+        root.classList.add("c1", "panel");
+        const inks = lines.map((l) => el("span", "ink", l)), c = el("canvas"), track = el("div", "track");
+        inks.forEach((s) => track.append(s, el("i", "", "♪")));
+        root.append(el("div", "win", track), c, ctl("on-hover"));
+        const at = glide(120);
+        return ({ i, f }) => {
+          inks.forEach((s, n) => s.style.setProperty("--sung", n < i ? "100%" : n > i ? "0%" : pct(f)));
+          track.style.transform = `translateX(${190 - at(inks[i].offsetLeft + f * inks[i].offsetWidth)}px)`;
+          miku(c, 0.1, 345);
+        };
+      };
+
+      /** The ribbon, and the usual strip while the pointer or the keyboard is on it. `fixed` pins one of the two. */
+      const pitaBiasa = (root, lines, title, fixed) => {
+        root.classList.add("c6", "panel");
+        const inks = lines.map((l) => el("span", "ink", l)), track = el("div", "track"), win = el("div", "win", track);
+        const c = el("canvas", "miku"), strip = el("div"), paintStrip = now(strip, lines, title);
+        inks.forEach((s) => track.append(s, el("i", "", "♪")));
+        win.setAttribute("aria-hidden", "true"); // the strip holds the same words
+        root.append(win, strip, c);
+        const show = (on) => root.classList.toggle("open", on);
+        if (fixed) {
+          root.inert = true;
+          show(fixed === "open");
+        } else {
+          // A pointer crossing the screen's edge opens nothing; one that slips off comes back in time.
+          let timer = 0, over = false, keys = false;
+          const settle = (wait) => { clearTimeout(timer); timer = setTimeout(() => show(over || keys), wait); };
+          root.addEventListener("pointerenter", () => { over = true; settle(120); });
+          root.addEventListener("pointerleave", () => { over = false; settle(250); });
+          // Tab opens it at once; a mouse click's focus must not hold it open.
+          root.addEventListener("focusin", (e) => { keys = e.target.matches(":focus-visible"); if (keys) settle(0); });
+          root.addEventListener("focusout", () => { keys = false; settle(250); });
+        }
+        let seen = null;
+        return (at) => {
+          paintStrip(at);
+          const { i, f } = at, width = win.clientWidth, edge = f * inks[i].offsetWidth;
+          inks.forEach((s, n) => s.style.setProperty("--sung", n < i ? "100%" : n > i ? "0%" : pct(f)));
+          let x;
+          if (still.matches) {
+            // Pages that stand still, each starting with the last words of the one before.
+            const page = width - 110;
+            x = 26 - inks[i].offsetLeft - Math.floor(Math.max(0, edge - 1) / page) * page;
+            seen = null;
+          } else {
+            const to = inks[i].offsetLeft + edge;
+            seen = seen === null || Math.abs(to - seen) > 420 ? to : seen + (to - seen) * 0.14;
+            x = 120 - seen;
+          }
+          track.style.transform = `translateX(${x}px)`;
+
+          // The same Miku in both: a bust in the ribbon, growing down to the strip's floor.
+          const p = Number(getComputedStyle(root).getPropertyValue("--p")), mix = (a, b) => a + (b - a) * p;
+          const z = (devicePixelRatio || 1) * (root.currentCSSZoom ?? 1), pen = c.getContext("2d");
+          const w = Math.round(94 * z), h = Math.round(90 * z), k = mix(0.1, 80 / CHIBI_W);
+          if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+          pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
+          pen.setTransform(k * z, 0, 0, k * z, (mix(34, 46) - 260 * k) * z, (mix(44.5, 83.4) - 480 * k) * z);
+          drawChibi(pen, playing ? "singing" : "idle", playing && !still.matches ? clock : 0, variant, { noShadow: true });
+        };
+      };
+
+      const ayunan = (root, lines) => {
+        root.classList.add("c2");
+        const c = el("canvas"), txt = el("span", "txt ink"), clip = el("div", "clip", txt);
+        const board = el("div", "board panel", el("i", "rope l"), el("i", "rope r"), clip);
+        const swing = el("div", "swing", board, c, ctl("a on-hover", ["prev", "play"]), ctl("b on-hover", ["next", "detach"]));
+        root.append(swing);
+        return ({ i, f }) => {
+          if (txt.textContent !== lines[i]) {
+            txt.textContent = lines[i];
+            board.style.width = `${Math.ceil(widthOf(lines[i], "700 14.5px")) + 40}px`;
+          }
+          txt.style.setProperty("--sung", pct(f));
+          // A line longer than the board slides so the sung edge stays near its middle.
+          const over = Math.max(0, txt.offsetWidth - clip.clientWidth);
+          clip.classList.toggle("over", over > 2);
+          const x = Math.max(0, Math.min(over, f * txt.offsetWidth - clip.clientWidth * 0.5));
+          txt.style.transform = `translateX(${-(still.matches ? Math.min(over, Math.ceil(x / 120) * 120) : x)}px)`;
+          swing.style.transform = still.matches || !playing ? "" : `rotate(${1.1 * Math.sin(clock * 1.6)}deg)`;
+          miku(c, 0.135);
+        };
+      };
+
+      const nada = (root, lines, title) => {
+        root.classList.add("c3", "panel");
+        const world = el("div", "world"), c = el("canvas"), notes = [];
+        let x = 0;
+        lines.forEach((line, i) => {
+          line.split(" ").forEach((w, n) => {
+            const width = Math.ceil(widthOf(w, "700 12.5px")) + 17, y = 6 + [0, 1, 2, 1, 2, 0, 1][(n * 3 + i + w.length) % 7] * 8;
+            const e = el("div", "note", el("span", "", w));
+            e.style.cssText = `left:${x}px;bottom:${y}px;width:${width}px`;
+            world.append(e); notes.push({ e, i, n, x, y, width });
+            x += width + 3;
+          });
+          x += 22;
+        });
+        root.append(world, c, el("div", "song off-hover", title), ctl("on-hover"));
+        const at = glide(80);
+        return ({ i, f }) => {
+          const w = wordAt(lines[i], f), k = notes.findIndex((o) => o.i === i && o.n === w.i), here = notes[k], was = notes[k - 1] ?? here;
+          notes.forEach((o, n) => {
+            const part = n < k ? 1 : n > k ? 0 : w.f;
+            o.e.style.setProperty("--sung", pct(part));
+            // The letters start 8px into the note: their own edge follows the fill's.
+            o.e.firstChild.style.setProperty("--cut", pct((part * o.width - 8) / (o.width - 16)));
+          });
+          const to = here.x + w.f * here.width, seen = at(to);
+          world.style.transform = `translateX(${110 - seen}px)`;
+          // She hops during the first third of each word.
+          const hop = still.matches ? 1 : Math.min(1, w.f * 3);
+          const y = was.y + (here.y - was.y) * hop + (hop < 1 ? Math.sin(Math.PI * hop) * 6 : 0);
+          c.style.transform = `translate(${still.matches ? to - seen : 0}px, ${-(y + 17)}px)`;
+          miku(c, 0.087);
+        };
+      };
+
+      const kiriKanan = (root, lines) => {
+        root.classList.add("c4");
+        const wings = ["l", "r"].map((s) => { const ink = el("span", "ink"), p = el("p", "", ink), w = el("div", `wing panel ${s}`, p, ctl("on-hover")); return { w, p, ink }; });
+        const c = el("canvas");
+        root.append(wings[0].w, wings[1].w, c);
+        return ({ i, f }) => {
+          const side = i % 2;
+          wings.forEach((g, s) => {
+            const text = lines[s === side ? i : (i + 1) % lines.length];
+            if (g.ink.textContent !== text) { g.ink.textContent = text; g.p.classList.toggle("long", widthOf(text, "700 14px") > 235); }
+            g.w.classList.toggle("on", s === side);
+            g.ink.style.setProperty("--sung", s === side ? pct(f) : "0%");
+          });
+          c.style.transform = `rotate(${side ? 5 : -5}deg)`;
+          miku(c, 0.125, 484, { look: [side ? 12 : -12, 0] });
+        };
+      };
+
+      const satuKata = (root, lines) => {
+        root.classList.add("c5", "panel");
+        const c = el("canvas"), ink = el("span", "ink"), seg = el("div", "seg");
+        root.append(c, el("div", "word off-hover", ink), seg, ctl("on-hover"));
+        return ({ i, f }) => {
+          const w = wordAt(lines[i], f), text = w.words[w.i];
+          if (ink.textContent !== text) { ink.textContent = text; ink.style.fontSize = `${Math.min(20, (20 * 110) / widthOf(text, "700 20px"))}px`; }
+          ink.style.setProperty("--sung", pct(w.f));
+          if (seg.childElementCount !== w.words.length) seg.replaceChildren(...w.words.map(() => el("i")));
+          [...seg.children].forEach((s, n) => s.classList.toggle("on", n <= w.i));
+          miku(c, 0.155, 320, { skipFx: new Set(["notes"]) });
+        };
+      };
+
+      const CONCEPTS = [
+        ["6 · Pita + Biasa", "372 × 32 px, jadi 372 × 90 px saat hover", "Tanpa kursor hanya pita lirik, tanpa tombol. Saat kursor (atau tombol Tab) datang, pita membesar jadi versi biasa lengkap dengan tombolnya, lalu kembali jadi pita saat kursor pergi. Miku sekarang di kiri pita, jadi dia cukup membesar di tempat dan tidak pernah melewati teks.", pitaBiasa],
+        ["Sekarang", "372 × 90 px", "Pembanding, bukan pilihan baru: Miku di kiri, teks dan tombol di kanan.", now],
+        ["1 · Pita Berjalan", "372 × 32 px", "Lirik mengalir ke kiri dalam satu baris tanpa pernah terpotong, sementara Miku bernyanyi di ujung kanan. Tombol muncul di kiri, di atas kata yang sudah lewat.", pita, "low"],
+        ["2 · Ayunan", "paling besar 372 × 98 px", "Tanpa kotak: papan lirik tergantung dengan dua tali dan mengikuti panjang baris, Miku berdiri di atasnya. Ruang kosong di sekitarnya tembus pandang, tombol muncul di kiri dan kanan Miku.", ayunan],
+        ["3 · Lompat Nada", "372 × 84 px", "Tiap kata jadi balok nada seperti di editor Vocaloid. Miku melompat ke kata yang sedang dinyanyikan, dan judul lagu berganti jadi tombol saat kursor datang.", nada],
+        ["4 · Kiri Kanan", "372 × 62 px", "Dua sayap seperti pita dengan Miku di tengah. Baris bergantian kiri dan kanan, Miku condong ke yang aktif, tombol muncul di sayap yang sedang menunggu.", kiriKanan, "low"],
+        ["5 · Satu Kata", "184 × 40 px", "Selebar pulau yang tertutup: hanya kata yang sedang dinyanyikan, besar, dengan wajah Miku dari dekat. Garis kecil di bawah menunjukkan posisi kata dalam baris.", satuKata, "low"],
+      ];
+      const list = document.getElementById("list"), live = [];
+      for (const [name, size, idea, build, low = ""] of CONCEPTS) {
+        const h2 = el("h2", "", name, el("small", "", size)), desk = el("div", `desk ${low}`);
+        if (build === pitaBiasa) h2.append(el("span", "pick", "Pilihanmu"));
+        const states = build === pitaBiasa
+          ? [["Coba di sini", SHORT, TITLE], ["Pita", SHORT, TITLE, "", "closed"], ["Hover", SHORT, TITLE, "", "open"], ["Pita, lirik panjang", LONG, LONG_TITLE, "", "closed"], ["Hover, panjang", LONG, LONG_TITLE, "", "open"]]
+          : build === now ? [["Biasa", SHORT, TITLE]] : [["Biasa", SHORT, TITLE], ["Saat hover", SHORT, TITLE, "hov"], ["Lirik panjang", LONG, LONG_TITLE]];
+        list.append(h2, el("p", "", idea), desk);
+        for (const [label, lines, title, hov = "", fixed] of states) {
+          const root = el("div", "isl");
+          desk.append(el("div", build === pitaBiasa && !fixed ? "row try" : "row", el("em", "", label), root));
+          live.push({ paint: build(root, lines, title, fixed), lines });
+          if (hov) root.classList.add(hov);
+        }
+      }
+
+      // ── Buttons ──
+      const bar = document.getElementById("bar");
+      const group = (label, options, pick) => {
+        const all = options.map(([text, value], n) => {
+          const b = el("button", n ? "" : "on", text);
+          b.onclick = () => { all.forEach((o) => o.classList.toggle("on", o === b)); pick(value); };
+          return b;
+        });
+        bar.append(label, ...all);
+      };
+      const pause = el("button", "", "Jeda"), again = el("button", "", "Ulangi"), slower = el("button", "", "Pelan");
+      function setPlaying(v) {
+        playing = v;
+        pause.textContent = v ? "Jeda" : "Putar";
+        for (const b of plays) {
+          b.replaceChildren(icon(v ? ICONS.pause : ICONS.play));
+          b.title = v ? "Jeda" : "Putar"; b.setAttribute("aria-label", b.title);
+        }
+      }
+      pause.onclick = () => setPlaying(!playing);
+      again.onclick = () => { clock = 0; };
+      slower.onclick = () => { slow = slow === 1 ? 3 : 1; slower.classList.toggle("on", slow === 3); };
+      bar.append(again, pause, slower);
+      group("Gerak", [["Ikuti Windows", false], ["Selalu", true]], (v) => { force = v; document.documentElement.classList.toggle("force", v); });
+      group("Skin", [["Classic", "classic"], ["Snow", "snow"], ["Sakura", "sakura"]], (v) => { variant = v; applySkin(v, undefined, false); });
+      group("Latar", [["Biasa", ""], ["Gelap", "#0e1116"], ["Terang", "#e9edf1"], ["Ramai", "linear-gradient(120deg, #f6a5c0, #ffd479 40%, #6fc3ff)"]],
+        (v) => document.documentElement.style.setProperty("--wall", v || "linear-gradient(160deg, #26384a, #4d6f80 70%, #6c7f8f)"));
+      applySkin(variant, undefined, false);
+
+      // Four seconds a short line, nine a long one.
+      let last = performance.now();
+      function frame(t) {
+        if (playing) clock += Math.min(0.1, (t - last) / 1000) / slow;
+        last = t;
+        for (const { paint, lines } of live) {
+          const each = lines === LONG ? 9 : 4, at = (clock / each) % lines.length, i = Math.floor(at);
+          paint({ i, f: Math.min(1, (at - i) * 1.06) });
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

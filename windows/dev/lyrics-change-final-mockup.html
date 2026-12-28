@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ganti lirik: Kelompok</title>
+    <style>
+      /* "Ganti lirik", the chosen design: results in three groups, each card with its album
+         cover. Covers come from a second look-up, after the text, so every card keeps their
+         place from the start. Songs and covers are made up in this page, nothing is sent.
+         Ways in are in lyrics-change-mockup.html, the other designs in lyrics-change-5-mockup.html.
+         Dev-only: open /dev/lyrics-change-final-mockup.html. */
+      :root {
+        --teal: #39c5bb; --ink: #f2fbfa; --dim: #8fa3b8;
+        --miku: var(--skin-accent, #39c5bb); --miku-bright: var(--skin-accent-bright, #6fede3);
+        --miku-tint: var(--skin-accent-soft, rgba(57, 197, 187, 0.12)); --miku-line: var(--skin-accent-line, rgba(57, 197, 187, 0.28));
+        --on-miku: var(--skin-on-accent, #04211f); --amber: #f5a524;
+        --text: var(--skin-text, #f2fbfa); --body: var(--skin-body, #c9d3d8); --soft: var(--skin-secondary, #8fa3b8); --hair: var(--skin-line, rgba(255, 255, 255, 0.08));
+        --font: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+        --spring: cubic-bezier(0.3, 1.2, 0.4, 1); --out: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html, body { margin: 0; background: #1b1b1f; color: #c9d3d8; font: 13px/1.5 var(--font); }
+      main { max-width: 1104px; margin: 0 auto; padding: 20px 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      h1 { font-size: 18px; margin: 0; color: var(--ink); }
+      h2 { font-size: 15px; margin: 16px 0 0; color: var(--ink); }
+      main > p, main > ol { margin: 0; color: var(--dim); max-width: 760px; }
+      main > ol { padding-left: 20px; }
+      main b { color: var(--ink); }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--dim); }
+      .bar button { font: inherit; color: var(--ink); background: #2a2f36; border: 1px solid #3a414a; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+      .bar button:hover, .bar button.on { border-color: var(--teal); }
+      .used { font: 600 11px/1 var(--font); color: var(--on-miku); background: var(--miku); border-radius: 999px; padding: 4px 9px; }
+      button:focus-visible { outline: 2px solid var(--miku-bright); outline-offset: 2px; }
+
+      .desk { position: relative; border-radius: 12px; border-top: 2px solid #0a0b0d; background: var(--wall, linear-gradient(160deg, #26384a, #4d6f80 70%, #6c7f8f)); padding: 14px 16px 20px; }
+      /* The transparent lyrics card on the desktop: a result tried in the window shows here at once. */
+      .words { height: 84px; display: grid; align-content: center; text-align: center; filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.8)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+      .words div { min-height: 1.4em; font: 500 14px/1.4 var(--font); color: #dbe0e3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .words .cur { font-size: 19px; font-weight: 700; color: #fff; }
+      .ink { background: linear-gradient(90deg, var(--miku) var(--sung, 0%), #fff var(--sung, 0%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .again { display: block; margin: 40px auto; padding: 10px 18px; border: 1px solid var(--miku-line); border-radius: 8px; background: var(--skin-panel, #0b101c); color: var(--text); font: 600 13px var(--font); cursor: pointer; }
+
+      /* ── The window: the same frame for all five ── */
+      .win { container: win / inline-size; width: min(var(--w, 1040px), 100%); height: var(--h, 720px); margin: 10px auto 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--miku-line); border-radius: 12px; background: var(--skin-panel, #0b101c); color: var(--text); font-size: 13.5px; }
+      .title { flex: none; display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 8px 0 20px; font-weight: 600; font-size: 13px; }
+      .icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--soft); cursor: pointer; }
+      .icon:hover { background: var(--miku-tint); color: var(--text); }
+      .box { flex: none; display: flex; align-items: center; gap: 10px; height: 42px; margin: 2px 20px 0; padding: 0 8px 0 14px; border: 1px solid var(--hair); border-radius: 8px; background: var(--skin-field, #16232b); color: var(--soft); }
+      .box:focus-within { border-color: var(--miku); }
+      .box input { flex: 1; min-width: 0; height: 32px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 14px/32px var(--font); }
+      .box input::placeholder { color: var(--soft); }
+      .playing { flex: none; display: flex; align-items: center; gap: 14px; margin: 14px 20px 0; }
+      .playing .cover { --size: 64px; }
+      .playing .what { flex: 1; min-width: 0; }
+      .playing h3 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 600; }
+      .playing h3 span { margin-right: 10px; font-size: 12px; color: var(--miku-bright); }
+      .playing .facts { display: flex; flex-wrap: wrap; column-gap: 22px; }
+      .playing .facts span span { color: var(--soft); margin-right: 6px; }
+      .playing > canvas { flex: none; width: 62px; height: 60px; }
+      .stage { position: relative; flex: 1; min-height: 0; margin-top: 12px; }
+      .foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--hair); }
+      .foot button, .state button { height: 34px; padding: 0 18px; border: 1px solid var(--miku-line); border-radius: 8px; background: transparent; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
+      .foot button:hover, .state button:hover { background: var(--miku-tint); }
+      .foot .auto { margin-right: auto; border-color: transparent; padding: 0 8px; color: var(--miku-bright); }
+      .foot .yes { border-color: transparent; background: var(--miku); color: var(--on-miku); }
+      .foot .yes:hover { background: var(--miku-bright); }
+      .foot .yes:disabled { background: var(--miku-tint); color: var(--soft); cursor: default; }
+      .state { height: 100%; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 0 20px; color: var(--body); font-size: 14px; }
+      .state canvas { flex: none; width: 116px; height: 113px; }
+      .state button { display: block; margin-top: 10px; }
+
+      /* ── A result card and its facts ── */
+      .scroll { position: relative; height: 100%; overflow-y: auto; padding: 2px 20px 16px; scrollbar-width: thin; scrollbar-color: var(--miku-line) transparent; }
+      .card { min-width: 0; padding: 18px; border: 1px solid var(--hair); border-radius: 12px; background: var(--skin-field, #16232b); line-height: 1.5; overflow-wrap: anywhere; }
+      .card[role="option"] { cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+      .card[role="option"]:hover { border-color: var(--miku-line); }
+      .card[aria-selected="true"] { border-color: var(--miku); box-shadow: inset 0 0 0 1px var(--miku); background: linear-gradient(var(--miku-tint), var(--miku-tint)), var(--skin-field, #16232b); }
+      .card h3 { margin: 0; font-size: 15.5px; line-height: 1.4; font-weight: 600; color: var(--text); }
+      .field { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: 8px; padding: 2px 0; }
+      .field > span:first-child { color: var(--soft); }
+      .field .unknown { color: var(--soft); font-style: italic; }
+      .same, .far { display: inline-flex; align-items: center; gap: 4px; height: 20px; font-size: 12px; white-space: nowrap; }
+      .same { color: var(--miku-bright); } .far { color: var(--amber); }
+      .lyr { color: var(--body); }
+      .lyr p { margin: 0; }
+      .card .top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 12px; }
+      .card .top .used { display: inline-block; margin-top: 8px; }
+      .card .lyr { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+
+      /* A cover keeps its square whatever is in it: waiting, the picture, or Miku standing in. */
+      .cover { --size: 96px; position: relative; flex: none; width: var(--size); height: var(--size); border-radius: 8px; overflow: hidden; background: linear-gradient(150deg, var(--miku-line), var(--miku-tint)); box-shadow: inset 0 0 0 1px var(--hair); }
+      .cover > * { position: absolute; inset: 0; width: 100%; height: 100%; animation: arrive 0.25s var(--out); }
+      /* Dimmed and named, so she never passes for a real cover. */
+      .cover canvas { opacity: 0.4; }
+      .cover p { inset: auto 0 0; height: auto; margin: 0; padding: 3px 0; text-align: center; font-size: 11px; line-height: 1.3; color: var(--text); background: rgba(0, 0, 0, 0.55); }
+      .playing .cover p { display: none; }
+      .cover.wait::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%); animation: sweep 1.4s linear infinite; }
+      @keyframes arrive { from { opacity: 0; } }
+      @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+      /* Only groups with results get a column; a lone group spreads its cards over the row. */
+      .groups { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 16px; align-content: start; align-items: start; }
+      .groups section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .groups section.alone { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+      .groups header { grid-column: 1 / -1; padding: 0 2px; color: var(--soft); font-size: 12px; }
+      .groups header b { display: block; font-size: 15px; color: var(--text); }
+      .groups .none { grid-column: 1 / -1; margin: 0; padding: 0 2px; color: var(--soft); }
+
+      @container win (max-width: 860px) {
+        .playing { margin-top: 10px; } .playing .cover { --size: 52px; }
+        .groups { gap: 12px; } .groups section { gap: 10px; }
+        .card { padding: 14px; } .card .cover { --size: 72px; } .cover p { display: none; } .card .top { gap: 12px; margin-bottom: 8px; }
+        .card h3 { font-size: 14px; }
+        .card .field { grid-template-columns: 46px minmax(0, 1fr) auto; padding: 0; } .card .lyr { margin-top: 8px; padding-top: 8px; } .card .lyr p:nth-child(3), .card .mark span { display: none; }
+      }
+      @container win (max-width: 620px) {
+        .groups, .groups section.alone { grid-template-columns: minmax(0, 1fr); }
+        .playing > canvas { display: none; }
+      }
+      .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+      .states > div { height: 190px; border: 1px solid var(--miku-line); border-radius: 12px; background: var(--skin-panel, #0b101c); }
+      .states canvas { width: 84px; height: 82px; }
+      @media (prefers-reduced-motion: reduce) { :root:not(.force) .cover > *, :root:not(.force) .cover.wait::after { animation: none; } :root:not(.force) .card { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ganti lirik</h1>
+      <p>Hasil pencarian dibagi tiga: <b>Cocok</b>, <b>Versi lain</b>, dan <b>Artis lain</b>. Yang paling mungkin benar ada di kolom pertama. Tiap kartu punya sampul album. Semua lagu dan sampul di halaman ini karangan.</p>
+      <ol>
+        <li>Klik satu kartu: lirik di atas jendela langsung ikut berganti.</li>
+        <li><b>Pakai</b> menyimpan pilihan untuk lagu ini, <b>Batal</b> kembali ke lirik sebelumnya.</li>
+        <li>Keyboard: <b>↑ ↓</b> pindah hasil, <b>Enter</b> pakai, <b>Esc</b> batal.</li>
+      </ol>
+      <div class="bar" id="demo"></div>
+      <div class="bar" id="look"></div>
+      <div class="desk" id="try"></div>
+      <h2>Keadaan lain</h2>
+      <div class="states" id="states"></div>
+    </main>
+    <script type="module">
+      import { CHIBI_H, CHIBI_W, drawChibi } from "/src/mochi/chibi.ts";
+      import { applySkin } from "/src/theme/skins.ts";
+      import { ICONS } from "/src/views/icons.ts";
+
+      // ── A made-up song and the records a search would answer with ──
+      const song = { title: "Lagu Contoh", artist: "Miku Demo", album: "Album Contoh", duration: 64, auto: 1 }; // the automatic answer got another artist's song of the same name
+      const every = (seconds, ...lines) => lines.map((text, i) => [i * seconds, text]);
+      const RIGHT = ["hikari no tsubu ga odoru", "kimi no mado made todoke", "chiisana koe de utau yo", "ashita mo koko de matteru",
+        "yoru no iro ga kawaru toki", "futari no oto ga kasanaru", "te wo nobaseba sugu soko ni", "atarashii asa ga kuru"];
+      const RECORDS = [
+        { id: 1, title: "Lagu Contoh", artist: "Grup Lain", album: "Album Lain", duration: 67, timed: every(5, "neon rain on my window", "count the beats until the morning", "nobody sleeps on this train", "turn the city upside down", "we were louder than the thunder", "leave the lights on for me") },
+        { id: 2, title: "Lagu Contoh", artist: "Miku Demo", album: "Album Contoh", duration: 64, timed: every(8, ...RIGHT) },
+        { id: 3, title: "Lagu Contoh", artist: "Miku Demo", album: "Kumpulan Lagu Terbaik Miku Demo Edisi Ulang Tahun", duration: 65, plain: RIGHT },
+        { id: 4, title: "Lagu Contoh (Cover)", artist: "Penyanyi Contoh", album: "", duration: 70, timed: every(8, ...RIGHT) },
+        { id: 5, title: "Lagu Contoh (Live)", artist: "Miku Demo", album: "Konser Contoh", duration: 101, timed: every(12, "minna, genki?", ...RIGHT) },
+        { id: 7, title: "例の歌 〜とても長い題名のための見本〜 (Lagu Contoh)", artist: "みくデモ (Miku Demo) feat. 見本の歌い手・試しの合唱団", album: "見本曲集 第一巻", duration: 78, timed: every(8, "光の粒が踊る", "君の窓まで届け", "小さな声で歌うよ", "明日もここで待ってる", "夜の色が変わるとき、二人の音が重なって遠くまで響く", "新しい朝が来る") },
+        { id: 6, title: "Malam Digital", artist: "Miku Demo", album: "Album Contoh", duration: 72, timed: every(9, "denshi no umi wo oyogu", "zero to ichi no hoshi") },
+      ];
+      const linesOf = (r) => r.plain ?? r.timed.map(([, text]) => text);
+      const record = (id) => RECORDS.find((r) => r.id === id) ?? null;
+      let online = true, pool = () => true; // `pool` lets the page show answers with fewer groups
+      /** Stands in for LRCLIB's search plus NetEase's one best match: every word is in the record, or the record's bare title is in the question. The nearest length first. */
+      const search = (q) => new Promise((resolve, reject) => setTimeout(() => {
+        if (!online) return reject(new Error("offline"));
+        const words = q.toLowerCase().split(/\s+/);
+        const gap = (r) => Math.abs(r.duration - song.duration);
+        resolve(RECORDS.filter((r) => pool(r) && ( words.every((w) => `${r.title} ${r.artist}`.toLowerCase().includes(w)) || q.toLowerCase().includes(r.title.replace(/ \(.*/, "").toLowerCase()))).sort((a, b) => gap(a) - gap(b)));
+      }, 600));
+
+      const el = (tag, cls = "", ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+      const svg = (inner, size) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`; return t.content.firstChild; };
+      const icon = (path, size = 11) => svg(`<path fill="currentColor" d="${path}"/>`, size);
+      const glass = (size) => svg('<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m15 15 5.5 5.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>', size);
+      const press = (cls, label, act, ...face) => { const b = el("button", cls, ...(face.length ? face : [label])); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.onclick = act; return b; };
+      const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+      const plainName = (text) => text.normalize("NFKC").toLowerCase().trim();
+      /** A check or a "not equal" sign with its word; a small window keeps only the sign, a screen reader always gets the word. */
+      const mark = (same, text) => {
+        const m = el("span", `mark ${same ? "same" : "far"}`, svg(`<path d="${same ? "m5 12.5 4.5 4.5L19 7.5" : "M5 9h14M5 15h14M16 4 8 20"}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`, 12), el("span", "", text));
+        m.title = text; m.setAttribute("role", "img"); m.setAttribute("aria-label", text);
+        return m;
+      };
+      /** One labelled fact; `playing` is the same fact of the song on air, when the two can be compared. */
+      const field = (label, value, playing) => el("div", "field", el("span", "", label), value ? el("div", "", value) : el("div", "unknown", "Tidak ada data"),
+        ...(value && playing ? [mark(plainName(value) === plainName(playing), plainName(value) === plainName(playing) ? "Sama" : "Beda")] : []));
+      const facts = (r) => {
+        const gap = Math.round(r.duration - song.duration), near = Math.abs(gap) <= 3;
+        const length = field("Durasi", clockText(r.duration) + (gap ? ` (${gap > 0 ? "+" : "−"}${Math.abs(gap)} dtk)` : ""));
+        length.append(mark(near, near ? "Pas" : "Beda"));
+        return [field("Artis", r.artist, song.artist), field("Album", r.album, song.album), length];
+      };
+
+      const lyr = (r, n) => el("div", "lyr", ...linesOf(r).slice(0, n).map((text) => el("p", "", text)));
+      // ── Covers ──
+      /** Made-up art, one per album: the picture is worked out from the album's name, so the same album always looks the same. */
+      const ART = {
+        "Album Contoh": ["#0f4c5c", "#f6bd60", "#f7ede2", '<circle cx="50" cy="56" r="26" fill="B"/><path d="M0 70h100v30H0z" fill="A"/><path d="M0 74h100M0 81h100M0 88h100" stroke="C" stroke-width="1.6"/>'],
+        "Album Lain": ["#d62839", "#1d1a31", "#ffd6e0", '<path d="M0 100 100 0v100z" fill="B"/><path d="m18 78 60-60M30 90l60-60" stroke="C" stroke-width="5"/>'],
+        "Kumpulan Lagu Terbaik Miku Demo Edisi Ulang Tahun": ["#f4a259", "#5b2a86", "#fff3d6", '<g fill="B"><circle cx="26" cy="26" r="17"/><circle cx="74" cy="74" r="17"/></g><g fill="C"><circle cx="74" cy="26" r="17"/><circle cx="26" cy="74" r="17"/></g>'],
+        "見本曲集 第一巻": ["#e8e4f0", "#7a5ea8", "#c33c54", '<path d="M50 10 88 84H12z" fill="B"/><circle cx="50" cy="60" r="13" fill="C"/>'],
+      };
+      const COVER_WAIT = 900;
+      let covers = "found"; // or "wait" / "none", to look at each on its own
+      const seen = new Set(); // albums whose look-up has answered
+      const boxes = new Set(); // covers on screen
+      const picture = ([a, b, c, shapes]) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="${a}"/>${shapes.replace(/"([ABC])"/g, (_, k) => `"${{ A: a, B: b, C: c }[k]}"`)}</svg>`; return t.content.firstChild; };
+      function fill(box) {
+        const { album } = box, art = ART[album], waiting = album && (covers === "wait" || (covers === "found" && !seen.has(album)));
+        const look = waiting ? "wait" : art && covers === "found" ? "art" : "none";
+        if (box.look === look) return;
+        box.look = look; box.classList.toggle("wait", look === "wait");
+        const miku = el("canvas");
+        box.replaceChildren(...(look === "art" ? [picture(art)] : look === "none" ? [miku, el("p", "", "Tanpa sampul")] : []));
+        box.title = look === "none" ? "Sampul tidak ada" : "";
+        if (look === "none") box.miku = miku; else delete box.miku;
+      }
+      /** The album's name stands next to it, so a screen reader skips the picture. */
+      function cover(album) {
+        const box = el("div", "cover");
+        box.album = album; box.setAttribute("aria-hidden", "true"); boxes.add(box); fill(box);
+        if (album && !seen.has(album)) setTimeout(() => { seen.add(album); boxes.forEach(fill); }, COVER_WAIT + (Object.keys(ART).indexOf(album) + 1) * 250);
+        return box;
+      }
+      /** Miku's face, dimmed, for a song without a cover. */
+      function standIn(box) {
+        const c = box.miku, z = devicePixelRatio || 1, size = Math.round(c.clientWidth * z), key = `${variant}${size}`;
+        if (!size || c.dataset.key === key) return;
+        c.dataset.key = key; c.width = c.height = size;
+        const x = c.getContext("2d"), k = size / 340;
+        x.setTransform(k, 0, 0, k, size / 2 - 260 * k, size / 2 - 225 * k);
+        drawChibi(x, "idle", 0, variant, { noShadow: true });
+      }
+
+      const option = (r, ...kids) => {
+        const n = hits.indexOf(r), e = el("div", "card", ...kids);
+        e.id = `hit-${n}`; e.setAttribute("role", "option");
+        e.onclick = () => { pick(n); input.focus({ preventScroll: true }); };
+        e.ondblclick = () => { if (!yes.disabled) close(hits[n]); };
+        return e;
+      };
+      const listbox = (cls, ...kids) => { const e = el("div", cls, ...kids); e.id = "hits"; e.setAttribute("role", "listbox"); e.setAttribute("aria-label", "Hasil pencarian"); return e; };
+
+      // ── The groups ──
+      const near = (r) => Math.abs(r.duration - song.duration) <= 3.5;
+      const GROUPS = [
+        ["Cocok", "Artis sama, durasi pas", (r) => plainName(r.artist) === plainName(song.artist) && near(r)],
+        ["Versi lain", "Artis sama, durasi beda", (r) => plainName(r.artist) === plainName(song.artist) && !near(r)],
+        ["Artis lain", "Nama artisnya tidak sama", (r) => plainName(r.artist) !== plainName(song.artist)],
+      ];
+      function build() {
+        const full = GROUPS.map(([name, why, test]) => [name, why, hits.filter(test)]), kept = full.filter(([, , mine]) => mine.length), empty = full.filter(([, , mine]) => !mine.length);
+        const groups = listbox("scroll groups", ...kept.map(([name, why, mine]) => {
+          const s = el("section", kept.length === 1 ? "alone" : "", el("header", "", el("b", "", `${name} (${mine.length})`), why), ...mine.map((r) => {
+            const head = el("div", "", el("h3", "", r.title));
+            if (r.id === used().id) head.append(el("span", "used", "Dipakai"));
+            return option(r, el("div", "top", cover(r.album), head), ...facts(r), lyr(r, 3));
+          }));
+          s.setAttribute("role", "group"); s.setAttribute("aria-label", `${name}: ${why}`);
+          return s;
+        }));
+        groups.style.setProperty("--n", kept.length);
+        if (empty.length) groups.append(el("p", "none", `Tidak ada hasil di kelompok ${empty.map(([name]) => name).join(" dan ")}.`));
+        stage.replaceChildren(groups);
+      }
+
+      // ── The window ──
+      let choice = null, hits = [], sel = -1, asked = 0, timer = 0;
+      const used = () => record(choice ?? song.auto);
+      let shown = used();
+      const input = Object.assign(el("input"), { type: "text", placeholder: "Cari judul atau artis", spellcheck: false, autocomplete: "off" });
+      for (const [k, v] of Object.entries({ role: "combobox", "aria-label": "Cari judul atau artis", "aria-expanded": "true", "aria-controls": "hits" })) input.setAttribute(k, v);
+      const clear = press("icon", "Hapus tulisan", () => { input.value = ""; input.focus(); void ask(); }, icon(ICONS.xmark, 11));
+      const miku = el("canvas"), stage = el("div", "stage");
+      const playingBar = el("div", "playing", cover(song.album), el("div", "what", el("h3", "", el("span", "", "Sedang diputar"), song.title),
+        el("div", "facts", ...[["Artis", song.artist], ["Album", song.album], ["Durasi", clockText(song.duration)]].map(([k, v]) => el("span", "", el("span", "", k), v)))), miku);
+      const auto = press("auto", "Kembali ke otomatis", () => close("auto")), yes = press("yes", "Pakai", () => close(hits[sel]));
+      const win = el("div", "win", el("div", "title", "Ganti lirik", press("icon", "Tutup", () => close(null), icon(ICONS.xmark, 11))),
+        el("div", "box", glass(16), input, clear), playingBar, stage, el("div", "foot", auto, press("no", "Batal", () => close(null)), yes));
+      win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Ganti lirik");
+      const past = el("div"), ink = el("span", "ink"), next = el("div");
+      const again = press("again", "Buka Ganti lirik lagi", () => open()), desk = document.getElementById("try");
+      desk.append(el("div", "words", past, el("div", "cur", ink), next), win, again);
+
+      function open() {
+        win.hidden = false; again.hidden = true; auto.hidden = choice === null;
+        input.value = `${song.title} ${song.artist}`;
+        input.focus({ preventScroll: true }); input.select();
+        void ask();
+      }
+      function close(result) {
+        asked++; clearTimeout(timer);
+        if (result === "auto") choice = null; else if (result) choice = result.id;
+        shown = used(); win.hidden = true; again.hidden = false; again.focus({ preventScroll: true });
+      }
+      const chibis = new Map(); // canvas → pose
+      const stateOf = (pose, text, ...more) => { const c = el("canvas"); chibis.set(c, pose); return el("div", "state", c, el("div", "", text, ...more)); };
+      const say = (...what) => { hits = []; sel = -1; const s = stateOf(...what); s.setAttribute("role", "status"); stage.replaceChildren(s); settle(); };
+      const offline = (act) => ["error", "Layanan lirik tidak bisa dihubungi atau sedang sibuk.", press("", "Coba lagi", act)];
+      function settle() {
+        yes.disabled = sel < 0 || hits[sel].id === used().id;
+        stage.querySelectorAll('[role="option"]').forEach((e) => e.setAttribute("aria-selected", e.id === `hit-${sel}`));
+        if (sel >= 0) input.setAttribute("aria-activedescendant", `hit-${sel}`); else input.removeAttribute("aria-activedescendant");
+      }
+      /** Scrolls the results only, never the page around the window. */
+      function reveal() {
+        const e = document.getElementById(`hit-${sel}`), box = e?.closest(".scroll");
+        if (!box) return;
+        const head = e.previousElementSibling?.tagName === "HEADER" ? e.parentElement : e; // the first card brings its group's name along
+        const a = { top: head.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom }, b = box.getBoundingClientRect();
+        if (a.top < b.top + 2) box.scrollTop += a.top - b.top - 2; else if (a.bottom > b.bottom - 8) box.scrollTop += Math.min(a.bottom - b.bottom + 8, a.top - b.top - 2);
+      }
+      function pick(n) { sel = n; shown = hits[n]; settle(); reveal(); }
+      const step = (by) => { if (hits.length) pick((sel + (sel < 0 && by < 0 ? 0 : by) + hits.length) % hits.length); };
+      async function ask() {
+        clearTimeout(timer);
+        const mine = ++asked, q = input.value.trim();
+        clear.hidden = !input.value; shown = used();
+        if (!q) return say("idle", "Tulis judul lagu atau nama artisnya.");
+        say("searching", "Mencari lirik…");
+        try {
+          const answer = await search(q);
+          if (mine !== asked) return;
+          if (!answer.length) return say("question", "Tidak ketemu. Coba judulnya saja, tanpa nama artis.");
+          hits = GROUPS.flatMap(([, , test]) => answer.filter(test)); sel = hits.findIndex((r) => r.id === used().id);
+          build(); settle(); reveal();
+        } catch {
+          if (mine === asked) say(...offline(() => { input.focus({ preventScroll: true }); void ask(); }));
+        }
+      }
+      input.oninput = () => { clear.hidden = !input.value; asked++; yes.disabled = true; clearTimeout(timer); timer = setTimeout(ask, 350); };
+      win.onkeydown = (e) => {
+        if (e.isComposing) return;
+        if (e.key === "Escape") { e.preventDefault(); close(null); }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); }
+        if (e.key === "Enter" && e.target === input && !yes.disabled) { e.preventDefault(); close(hits[sel]); }
+      };
+
+      // ── Page controls ──
+      const system = matchMedia("(prefers-reduced-motion: reduce)");
+      let force = false, variant = "classic", playing = true, clock = 13;
+      const group = (bar, label, options, act) => {
+        const all = options.map(([text, value], n) => {
+          const b = el("button", n ? "" : "on", text);
+          b.type = "button"; b.setAttribute("aria-pressed", !n);
+          b.onclick = () => { all.forEach((o) => { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b); }); act(value); };
+          return b;
+        });
+        document.getElementById(bar).append(label, ...all);
+        return all;
+      };
+      const plays = (r) => plainName(r.artist) === plainName(song.artist);
+      group("demo", "Contoh hasil", [["Lengkap", () => true], ["Tanpa Versi lain", (r) => !plays(r) || near(r)], ["Artis lain saja", (r) => !plays(r)]], (v) => { pool = v; if (win.hidden) open(); else void ask(); });
+      group("demo", "Sampul", [["Datang menyusul", "found"], ["Masih dimuat", "wait"], ["Tidak ada", "none"]], (v) => { covers = v; if (v === "found") { seen.clear(); setTimeout(() => { Object.keys(ART).concat("Konser Contoh").forEach((a) => seen.add(a)); boxes.forEach(fill); }, COVER_WAIT); } boxes.forEach(fill); });
+      group("look", "Jendela", [["1040 × 720", [1040, 720]], ["760 × 560", [760, 560]]], ([w, h]) => { win.style.setProperty("--w", `${w}px`); win.style.setProperty("--h", `${h}px`); reveal(); });
+      group("look", "Skin", [["Classic", "classic"], ["Snow", "snow"], ["Sakura", "sakura"]], (v) => { variant = v; applySkin(v, undefined, false); });
+      group("look", "Latar", [["Biasa", ""], ["Gelap", "#0e1116"], ["Terang", "#ffffff"]], (v) => document.documentElement.style.setProperty("--wall", v || "linear-gradient(160deg, #26384a, #4d6f80 70%, #6c7f8f)"));
+      group("look", "Internet", [["Nyala", true], ["Mati", false]], (v) => { online = v; if (!win.hidden) void ask(); });
+      group("look", "Gerak", [["Ikuti Windows", false], ["Selalu", true]], (v) => { force = v; document.documentElement.classList.toggle("force", v); });
+      const pause = press("", "Jeda", () => { playing = !playing; pause.textContent = pause.title = playing ? "Jeda" : "Putar"; pause.setAttribute("aria-label", pause.title); });
+      document.getElementById("look").append(pause);
+      for (const s of [["searching", "Mencari lirik…"], ["question", "Tidak ketemu. Coba judulnya saja, tanpa nama artis."], offline(() => {})]) { const d = el("div", "", stateOf(...s)); d.inert = true; document.getElementById("states").append(d); }
+      applySkin(variant, undefined, false);
+
+      function paint(c, pose) {
+        const z = devicePixelRatio || 1, k = c.clientWidth / CHIBI_W;
+        if (!k) return;
+        c.width = Math.round(c.clientWidth * z); c.height = Math.round(c.clientHeight * z);
+        const x = c.getContext("2d");
+        x.setTransform(k * z, 0, 0, k * z, 0, c.height - CHIBI_H * k * z);
+        drawChibi(x, pose, playing && (force || !system.matches) ? performance.now() / 1000 : 0, variant, { noShadow: true });
+      }
+      /** The line being sung in a record, and how far into it. Plain words have no times, so they stay on the first. */
+      function at(r) {
+        if (r.plain) return { i: 0, f: 0 };
+        const t = clock % song.duration;
+        let i = 0;
+        while (i + 1 < r.timed.length && r.timed[i + 1][0] <= t) i++;
+        return { i, f: Math.min(1, ((t - r.timed[i][0]) / ((r.timed[i + 1]?.[0] ?? r.duration) - r.timed[i][0])) * 1.1) };
+      }
+      const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+      let last = performance.now();
+      function frame(t) {
+        if (playing) clock += Math.min(0.1, (t - last) / 1000);
+        last = t;
+        const { i, f } = at(shown), lines = linesOf(shown);
+        put(past, lines[i - 1] ?? ""); put(ink, lines[i]); put(next, lines[i + 1] ?? ""); ink.style.setProperty("--sung", `${f * 100}%`);
+        paint(miku, playing ? "singing" : "idle");
+        for (const b of boxes) if (b.isConnected) { if (b.miku) standIn(b); } else boxes.delete(b);
+        for (const [c, pose] of chibis) if (c.isConnected) paint(c, pose); else chibis.delete(c);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      open();
+    </script>
+  </body>
+</html>

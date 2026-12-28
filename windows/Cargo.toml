@@ -15,3 +15,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Line numbers in backtraces, without the full debug info that bloats target/.
+[profile.dev]
+debug = "line-tables-only"

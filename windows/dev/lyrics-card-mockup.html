@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kartu lirik: transparan, cuma lirik</title>
+    <style>
+      /* The floating lyrics card with "Transparent card" on, today and proposed.
+         Every card is an iframe wearing the real src/lyrics/lyrics.css; the new
+         ones add only the rules in #baru, ready to move into that file.
+         Dev-only: open /dev/lyrics-card-mockup.html. */
+      :root {
+        --teal: #39c5bb; --ink: #f2fbfa; --dim: #8fa3b8;
+        --font: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: #1b1b1f; color: #c9d3d8; font: 13px/1.5 var(--font); }
+      /* Wider than the other mockups: two 500 px cards stand side by side. */
+      main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 12px; }
+      h1 { font-size: 18px; margin: 0; color: var(--ink); }
+      h2 { font-size: 15px; margin: 16px 0 0; color: var(--ink); }
+      p, ol { margin: 0; color: var(--dim); max-width: 760px; }
+      ol { padding-left: 20px; }
+      b { color: #c9d3d8; }
+      .bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; background: #1b1b1f; color: var(--dim); }
+      button { font: inherit; color: var(--ink); background: #2a2f36; border: 1px solid #3a414a; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+      button:hover, button.on { border-color: var(--teal); }
+      button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+      .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 510px), 1fr)); gap: 12px; }
+      .stage { position: relative; overflow: hidden; border-radius: 12px; height: 130px; background: var(--wall, #fff); }
+      .stage.big { height: 270px; }
+      .stage > em { position: absolute; z-index: 2; right: 8px; bottom: 8px; font: 600 11px var(--font); color: #fff; background: rgba(0, 0, 0, 0.6); border-radius: 999px; padding: 2px 9px; pointer-events: none; }
+      .stage > em.new { background: var(--teal); color: #06302d; }
+      iframe { position: absolute; border: 0; background: transparent; color-scheme: normal; }
+      .zoom iframe { transform: scale(3); transform-origin: 0 0; }
+
+      /* The card's own menu, as src/lyrics/lyrics.css dresses it. */
+      #menu { position: absolute; z-index: 30; width: 220px; padding: 6px; border-radius: 14px; background: #0e1424; border: 1px solid #26324c; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5); font: 500 11px var(--font); }
+      #menu[hidden] { display: none; }
+      #menu button { display: flex; justify-content: space-between; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #e9f6f5; text-align: left; }
+      #menu button:hover, #menu button:focus-visible { background: #18213a; }
+      #menu button i { font-style: normal; color: #8fa3b8; } #menu button i.on { color: #39c5bb; }
+      #menu hr { border: 0; height: 1px; margin: 4px 6px; background: #1d2742; }
+      #menu label { display: flex; align-items: center; gap: 8px; padding: 3px 10px; color: #9398a1; }
+      #menu input { flex: 1; min-width: 0; accent-color: #39c5bb; }
+    </style>
+
+    <!-- The proposal: what lyrics.css gains, under body.see-through only. -->
+    <style id="baru" media="not all">
+      /* Transparent: the sung words and nothing else. */
+      body.see-through #lyrics,
+      body.see-through #lyrics:hover { border-color: transparent; }
+      body.see-through #lyrics { padding: 6px 22px; }
+      body.see-through #song-art,
+      body.see-through #song-text { display: none; }
+
+      /* One outline drawn around the finished letters. On #rows, outside every
+         box that cuts long lines, so no shadow is ever cut into a rectangle. */
+      body.see-through #rows {
+        padding-top: 0;
+        filter:
+          drop-shadow(0 0 max(0.5px, 0.03em) rgba(0, 0, 0, 0.8))
+          drop-shadow(0 0 max(0.5px, 0.03em) rgba(0, 0, 0, 0.6))
+          drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+      }
+      body.see-through .row,
+      body.see-through .row .line,
+      body.see-through .note { text-shadow: none; }
+      /* Solid, not faded: a see-through letter would show its own outline inside. */
+      body.see-through .row.past,
+      body.see-through .row.next,
+      body.see-through .note { color: color-mix(in srgb, var(--lyrics-ink) 80%, #4a5a66); }
+      /* A long neighbour ends in an ellipsis: the row is a flex box, so its own never showed. */
+      body.see-through .row.past .line,
+      body.see-through .row.next .line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+      body.see-through .row.current .ink.sing {
+        background-image: linear-gradient(90deg, var(--skin-accent, #39c5bb) var(--sung), var(--lyrics-ink) var(--sung));
+        filter: none;
+      }
+
+      /* The handle: only under the pointer, in the margin the words never use. */
+      body.see-through #song,
+      body.see-through #song.empty { display: flex; inset: 0 2px 0 auto; }
+      body.see-through #song-grip {
+        padding: 5px 4px 5px 2px;
+        border-radius: 8px;
+        background: rgba(8, 9, 12, 0.72);
+        color: #e9f6f5;
+        text-shadow: none;
+        font-size: 12px;
+        line-height: 1;
+        opacity: 0;
+        transition: opacity 0.18s;
+      }
+      body.see-through #lyrics:hover #song-grip { opacity: 1; }
+
+      @media (prefers-reduced-motion: reduce) {
+        :root:not(.force) .row.current.enter .line { animation: none; }
+        :root:not(.force) #song-grip { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Kartu lirik: transparan berarti cuma lirik</h1>
+      <p>Kiri: yang ada di aplikasi sekarang, dengan CSS aslinya. Kanan: usulan baru. Tidak ada toggle baru, cukup <b>Mode transparan</b> yang sudah ada.</p>
+      <ol>
+        <li><b>Judul, artis, sampul, pegangan, dan garis tepi hilang.</b> Yang tersisa hanya lirik.</li>
+        <li><b>Noda gelap di belakang teks hilang.</b> Bayangan lama terpotong jadi kotak, sekarang diganti garis tipis yang mengikuti huruf.</li>
+        <li><b>Miku tetap ikut toggle-nya sendiri.</b></li>
+        <li><b>Masih bisa digeser dan diklik kanan di mana saja.</b> Pegangan kecil muncul di kanan hanya saat kursor di atas lirik.</li>
+        <li><b>Mode transparan mati</b>: kartunya sama persis seperti sekarang.</li>
+      </ol>
+      <div class="bar" id="bar"></div>
+      <h2>Coba di sini</h2>
+      <p>Klik kanan salah satu kartu untuk membuka menunya, seret untuk memindahkan. Menu berlaku untuk keduanya.</p>
+      <div class="pair" id="try"></div>
+      <div id="list" style="display: grid; gap: 10px"></div>
+    </main>
+    <div id="menu" role="menu" hidden></div>
+    <script type="module">
+      import { CHIBI_H, CHIBI_W, drawChibi } from "/src/mochi/chibi.ts";
+      import { SKIN_THEMES, skinProperties } from "/src/theme/skins.ts";
+      import cardCss from "/src/lyrics/lyrics.css?raw";
+
+      const newCss = document.getElementById("baru").textContent;
+      // Made-up lines, not from any real song: [as written, romaji]. null is an instrumental break.
+      const SONG = [
+        ["光の粒が踊る", "hikari no tsubu ga odoru"],
+        ["君の窓まで届け", "kimi no mado made todoke"],
+        null,
+        ["小さな声で歌うよ", "chiisana koe de utau yo"],
+        ["明日もここで待ってる", "ashita mo koko de matteru"],
+      ];
+      const TWO = [SONG[0], ["夜の街を越えて走る電子の風に乗せてこの歌を君に贈りたい", "yoru no machi wo koete hashiru denshi no kaze ni nosete kono uta wo okuritai"], SONG[1]];
+      const HUGE = [SONG[0], ["", `${TWO[1][1]} soshite asa ga kuru made zutto zutto kimi no soba de utai tsudzukete itai kara`], ["", TWO[1][1]]];
+      const COVER = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#25305c"/><circle cx="14" cy="14" r="8" fill="#ff8fb5"/><circle cx="26" cy="26" r="9" fill="#39c5bb"/></svg>')}`;
+
+      const system = matchMedia("(prefers-reduced-motion: reduce)");
+      let force = false, variant = "classic", playing = true, clock = 1.6;
+      const moves = () => playing && (force || !system.matches);
+      /** What the user has set today: transparent on, Miku and the cover off, 500 px wide, 19 px words. */
+      const look = { transparent: true, romaji: true, miku: false, cover: false, locked: false, through: false, size: 19, opacity: 0.25 };
+
+      const el = (tag, cls = "", ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+      const cards = [];
+
+      /** One card: the page of lyrics.html in an iframe, drawn as src/lyrics/main.ts draws it. */
+      function card(stage, isNew, { lines = SONG, at = null, set = {}, hover = false } = {}) {
+        const frame = el("iframe");
+        frame.title = isNew ? "Kartu lirik baru" : "Kartu lirik sekarang";
+        frame.tabIndex = -1;
+        frame.srcdoc = `<!doctype html><html><head><style>${cardCss}</style><style>${isNew ? newCss : ""}
+          #lyrics.hov { border-color: rgba(57, 197, 187, 0.35); } body.see-through #lyrics.hov #song-grip { opacity: 1; }
+          ${isNew ? "body.see-through #lyrics.hov { border-color: transparent; }" : ""}</style></head><body>
+          <div id="lyrics"><div id="song"><span id="song-art" class="has-art"><img alt="" draggable="false" src='${COVER}'></span>
+          <span id="song-text"><b id="song-title">Lagu Contoh</b><span id="song-artist">Miku Demo</span></span>
+          <span id="song-grip" aria-hidden="true">⋮⋮</span></div><canvas id="song-miku" aria-hidden="true"></canvas><div id="rows"></div></div></body></html>`;
+        stage.append(frame);
+        const c = { stage, frame, lines, at, set, shown: "", x: null, y: null };
+        frame.addEventListener("load", () => {
+          c.doc = frame.contentDocument;
+          if (hover) c.doc.getElementById("lyrics").classList.add("hov");
+          if (at === null) wire(c);
+          cards.push(c);
+        });
+        return c;
+      }
+
+      function wire(c) {
+        const { doc, frame } = c;
+        let from = null;
+        doc.addEventListener("pointerdown", (e) => {
+          closeMenu();
+          if (e.button || look.locked) return;
+          from = [e.screenX - c.x, e.screenY - c.y];
+          doc.documentElement.setPointerCapture(e.pointerId);
+        });
+        doc.addEventListener("pointermove", (e) => {
+          if (!from) return;
+          c.x = e.screenX - from[0]; c.y = e.screenY - from[1];
+        });
+        for (const end of ["pointerup", "pointercancel"]) doc.addEventListener(end, () => { from = null; });
+        doc.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          const b = frame.getBoundingClientRect();
+          openMenu(b.left + e.clientX, b.top + e.clientY);
+        });
+      }
+
+      function paint(c) {
+        const o = { ...look, ...c.set }, { doc, frame, lines } = c, root = doc.documentElement, body = doc.body;
+        const each = 4, pos = c.at ?? (clock / each) % lines.length, i = Math.floor(pos), f = Math.min(1, (pos - i) * 1.08);
+        for (const [k, v] of Object.entries({ "--lyrics-size": `${o.size}px`, "--lyrics-opacity": o.opacity })) root.style.setProperty(k, v);
+        for (const [k, v] of Object.entries(skinProperties(SKIN_THEMES[variant]))) root.style.setProperty(k, v);
+        root.classList.toggle("force", force);
+        for (const [k, on] of Object.entries({ "see-through": o.transparent, "no-miku": !o.miku, "no-cover": !o.cover, locked: o.locked })) body.classList.toggle(k, on);
+        frame.style.pointerEvents = c.at !== null || o.through ? "none" : "";
+
+        const rows = doc.getElementById("rows"), key = `${i}|${o.romaji}`;
+        if (key !== c.shown) {
+          const read = (l) => (l ? (o.romaji && l[1]) || l[0] || l[1] : "♪ …");
+          // The lines around the sung one skip the instrumental breaks.
+          const near = (d) => { for (let n = i + d; n >= 0 && n < lines.length; n += d) if (lines[n]) return read(lines[n]); return ""; };
+          const row = (kind, text) => {
+            const r = doc.createElement("div");
+            r.className = `row ${kind}`;
+            if (text) {
+              const line = doc.createElement("span"), ink = doc.createElement("span");
+              line.className = "line"; ink.className = kind === "current" ? "ink sing" : "ink"; ink.textContent = text;
+              line.append(ink); r.append(line);
+            }
+            return r;
+          };
+          rows.replaceChildren(row("past", near(-1)), row("current", read(lines[i])), row("next", near(1)));
+          if (c.shown && c.shown.split("|")[0] !== String(i)) rows.children[1].classList.add("enter");
+          c.shown = key;
+        }
+        rows.querySelector(".sing").style.setProperty("--sung", lines[i] ? `${(f * 100).toFixed(1)}%` : "0%");
+
+        // main.ts fitWindow: the window is as tall as what the card holds.
+        const style = doc.defaultView.getComputedStyle(doc.getElementById("lyrics"));
+        const tall = Math.ceil(Math.max(90, rows.scrollHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom), o.miku ? 66 : 0));
+        frame.style.width = "500px"; frame.style.height = `${tall}px`;
+        if (c.at !== null || c.x === null) { c.x = c.zoom ? c.zoom[0] : (c.stage.clientWidth - 500) / 2; c.y = c.zoom ? c.zoom[1] : (c.stage.clientHeight - tall) / 2; }
+        frame.style.left = `${c.x}px`; frame.style.top = `${c.y}px`;
+
+        const m = doc.getElementById("song-miku"), z = (devicePixelRatio || 1);
+        if (o.miku) {
+          m.width = Math.round(58 * z); m.height = Math.round(58 * z);
+          const x = m.getContext("2d"), k = 58 / CHIBI_W * z;
+          x.setTransform(k, 0, 0, k, 0, m.height - CHIBI_H * k);
+          drawChibi(x, playing ? "singing" : "idle", moves() ? clock : 0, variant, { noShadow: true });
+        }
+      }
+
+      function pair(host, options = {}, cls = "") {
+        return [["Sekarang", false], ["Baru", true]].map(([name, isNew]) => {
+          const stage = el("div", `stage ${cls}`, el("em", isNew ? "new" : "", name));
+          host.append(stage);
+          return card(stage, isNew, options);
+        });
+      }
+      pair(document.getElementById("try"), {}, "big");
+      const list = document.getElementById("list");
+      const row = (title, about, options, cls) => {
+        const host = el("div", "pair");
+        list.append(el("h2", "", title), el("p", "", about), host);
+        return pair(host, options, cls);
+      };
+      const mine = { transparent: true, miku: false, cover: false, romaji: true, size: 19 };
+      // Close-ups of one spot: the end of the sung line and what is around it.
+      for (const [n, c] of row("Diperbesar 3×", "Perhatikan tepi noda gelap di kiri: lurus seperti kotak, bukan mengikuti huruf.", { at: 1.55, set: mine }, "big zoom").entries()) c.zoom = [-330, n ? -50 : -168];
+      row("Saat kursor di atasnya", "Pegangan kecil muncul di pinggir kanan, di luar area lirik. Kalau posisi dikunci, pegangan tidak muncul.", { at: 1.5, set: mine, hover: true });
+      row("Lirik dua baris", "Baris yang tidak muat turun ke baris kedua.", { lines: TWO, at: 1.6, set: mine }, "tall");
+      row("Lirik sangat panjang", "Lebih dari dua baris dipotong dengan tanda titik tiga.", { lines: HUGE, at: 1.4, set: mine }, "tall");
+      row("Jeda instrumental", "Hanya not musik, tanpa karaoke.", { at: 2.5, set: mine });
+      row("Teks 10 px", "Ukuran paling kecil.", { at: 1.5, set: { ...mine, size: 10 } });
+      row("Teks 40 px", "Ukuran paling besar.", { at: 1.5, set: { ...mine, size: 40 } }, "huge");
+      row("Miku dinyalakan", "Mode transparan dengan toggle Miku menyala.", { at: 1.5, set: { ...mine, miku: true } });
+      row("Mode transparan mati", "Kartu biasa: keduanya harus sama.", { at: 1.5, set: { ...mine, transparent: false, miku: true, cover: true } }, "tall");
+      document.head.append(Object.assign(document.createElement("style"), { textContent: ".stage.tall { height: 170px; } .stage.huge { height: 270px; }" }));
+
+      // ── The menu ──
+      const menu = document.getElementById("menu");
+      const closeMenu = () => { menu.hidden = true; };
+      function openMenu(x, y) {
+        const item = (label, key) => {
+          const tag = el("i", look[key] ? "on" : "", look[key] ? "on" : "off"), b = el("button", "", label, tag);
+          b.setAttribute("role", "menuitemcheckbox"); b.setAttribute("aria-checked", look[key]);
+          b.onclick = () => { look[key] = !look[key]; closeMenu(); syncBar(); };
+          return b;
+        };
+        const slider = (label, key, min, max, step) => {
+          const input = Object.assign(document.createElement("input"), { type: "range", min, max, step });
+          input.value = look[key]; input.oninput = () => { look[key] = Number(input.value); };
+          return el("label", "", label, input);
+        };
+        menu.replaceChildren(item("Kunci posisi", "locked"), item("Tembus klik", "through"), el("hr"),
+          slider("Ukuran teks", "size", 10, 40, 1), slider("Opasitas", "opacity", 0, 1, 0.05), el("hr"),
+          item("Mode transparan", "transparent"), item("Romaji", "romaji"), item("Tampilkan Miku di card", "miku"), item("Tampilkan cover album", "cover"));
+        menu.hidden = false;
+        menu.style.left = `${Math.max(8, Math.min(x, innerWidth - 236)) + scrollX}px`;
+        menu.style.top = `${Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + scrollY}px`;
+      }
+      document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target)) closeMenu(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+
+      // ── Buttons ──
+      const bar = document.getElementById("bar");
+      const group = (label, options, pick) => {
+        const all = options.map(([text, value], n) => {
+          const b = el("button", n ? "" : "on", text);
+          b.onclick = () => { all.forEach((o) => o.classList.toggle("on", o === b)); pick(value); };
+          return b;
+        });
+        bar.append(label, ...all);
+      };
+      const pause = el("button", "", "Jeda"), through = el("button", "", "Matikan tembus klik");
+      pause.onclick = () => { playing = !playing; pause.textContent = playing ? "Jeda" : "Putar"; };
+      // A card the pointer goes through cannot open its own menu: in the app this switch is in Settings.
+      through.onclick = () => { look.through = false; syncBar(); };
+      function syncBar() { through.hidden = !look.through; }
+      syncBar();
+      bar.append(pause);
+      group("Latar", [["Terang", "#ffffff"], ["Gelap", "#0e1116"], ["Ramai", "repeating-linear-gradient(115deg, #fff 0 26px, #ffd479 26px 60px, #f6719c 60px 92px, #14233c 92px 130px, #6fc3ff 130px 170px)"]],
+        (v) => document.documentElement.style.setProperty("--wall", v));
+      group("Skin", [["Classic", "classic"], ["Snow", "snow"], ["Sakura", "sakura"]], (v) => { variant = v; });
+      group("Gerak", [["Ikuti Windows", false], ["Selalu", true]], (v) => { force = v; });
+      bar.append(through);
+
+      let last = performance.now();
+      function frame(t) {
+        if (playing) clock += Math.min(0.1, (t - last) / 1000);
+        last = t;
+        cards.forEach(paint);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
